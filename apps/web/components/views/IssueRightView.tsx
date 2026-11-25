@@ -13,6 +13,7 @@ import { useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { issuanceSteps, predictedRight, rightDraftKey, type RightDraft } from "@/data/rightsFlows";
 import { IS_ACTIONS } from "@/lib/deployment";
+import { holdingCollections } from "@/lib/env";
 import type { ExecutionMode } from "@/data/txflow";
 import styles from "./Rights.module.css";
 
@@ -29,7 +30,7 @@ export function IssueRightView() {
   const [predicted, setPredicted] = useState<Address | null>(null);
   const key = address ? rightDraftKey(address) : null;
   const collections = useIndexer<ApiCollection[]>(paths.collections({})).data ?? [];
-  const owned = useApi<{ nft: Address; tokenId: string; collectionName?: string }[]>(address && collections.length ? `/api/nfts/owned?owner=${address}&${collections.map(c => `collection=${c.address}`).join("&")}` : null);
+  const owned = useApi<{ nft: Address; tokenId: string; collectionName?: string }[]>(address && holdingCollections(collections).length ? `/api/nfts/owned?owner=${address}&${holdingCollections(collections).slice(0, 50).map((a) => `collection=${a}`).join("&")}` : null);
   useEffect(() => {
     if (!key) return;
     let restored = fresh();

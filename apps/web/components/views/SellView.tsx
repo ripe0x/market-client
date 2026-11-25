@@ -20,7 +20,7 @@ import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { escrowListingSteps, depositStep, previewSplits } from "@/data/flows";
 import { buildSaleSpec, parseEth } from "@/lib/listingConfig";
-import { CHAIN_ID } from "@/lib/env";
+import { CHAIN_ID, holdingCollections } from "@/lib/env";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { Button } from "@/components/ui";
 
@@ -42,7 +42,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const head = useHead();
 
   const collections = useIndexer<ApiCollection[]>(paths.collections({})).data ?? [];
-  const colQuery = collections.slice(0, 50).map((c) => `collection=${c.address}`).join("&");
+  const colQuery = holdingCollections(collections).slice(0, 50).map((a) => `collection=${a}`).join("&");
   const holdingsQuery = useApi<Owned[]>(address && colQuery ? `/api/nfts/owned?owner=${address}&${colQuery}` : null);
   const holdings = holdingsQuery.data ?? [];
   const positions = useIndexer<ApiPositions>(address ? paths.positions(address) : null).data;

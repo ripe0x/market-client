@@ -17,3 +17,14 @@ export const ARTWORK_ADDRESS = process.env.NEXT_PUBLIC_ARTWORK || undefined;
 /** Release selection is independent of chain; production defaults to verified legacy. */
 export const RELEASE_ID = process.env.NEXT_PUBLIC_MARKET_RELEASE || undefined;
 export const LEGACY_MARKET_URL = process.env.NEXT_PUBLIC_LEGACY_MARKET_URL || "https://ripe-market-v1.netlify.app/positions";
+
+/** Comma-separated ERC721 addresses whose holdings are read even before the indexer has seen an
+ * order for them. Without ALCHEMY_API_KEY, wallet holdings come only from collections listed here or
+ * already indexed, so a fresh deployment shows an empty wallet unless its collections are seeded. */
+export const SEED_COLLECTIONS = (process.env.NEXT_PUBLIC_COLLECTIONS ?? "").split(",").map((a) => a.trim()).filter(Boolean);
+
+/** Indexed collections plus seeded ones, deduplicated case-insensitively. */
+export function holdingCollections(indexed: { address: string }[]): string[] {
+  const seen = new Set<string>();
+  return [...indexed.map((c) => c.address), ...SEED_COLLECTIONS].filter((a) => !seen.has(a.toLowerCase()) && !!seen.add(a.toLowerCase()));
+}
