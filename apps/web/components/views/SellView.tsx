@@ -18,7 +18,8 @@ import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
-import { escrowListingSteps, depositStep, previewSplits } from "@/data/flows";
+import { escrowListingSteps, depositStep, previewSplits, presentSteps, recoverPresentSteps, type PresentToken } from "@/data/flows";
+import { FlowModal } from "./FlowModal";
 import { buildSaleSpec, parseEth } from "@/lib/listingConfig";
 import { CHAIN_ID, holdingCollections } from "@/lib/env";
 import { DEPLOYMENT } from "@/lib/deployment";
@@ -194,11 +195,14 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const startOk = parseEth(value.startPrice) > 0n;
   const endOk = !value.changeOverTime || parseEth(value.endPrice) > 0n;
   const kindError = kind && kind !== "erc721" ? KIND_COPY[kind] : null;
-  const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length;
+  // Wait for the collection royalty read: listing before it lands would cap the royalty at 0% and
+  // the listing could not go live for a collection that asks one.
+  const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length && askedBps !== undefined;
 
   return (
     <>
       <LagBanner />
+      <PresentBanner owner={address} colQuery={colQuery} />
       <CreateListingForm
         now={head}
         walletNfts={walletNfts}
@@ -259,5 +263,42 @@ function ManualEntry({ nft, id, onNft, onId, onUse }: { nft: string; id: string;
         </button>
       </div>
     </details>
+  );
+}
+
+type PresentJson = Omit<PresentToken, "spec"> & { spec: Omit<PresentToken["spec"], "deadline"> & { deadline: string }; name: string | null };
+
+/** Tokens this wallet sent to a listing that never went live (the second transaction did not land).
+ * Rebuilt from the transfer's own transaction, so it survives a cleared browser. */
+function PresentBanner({ owner, colQuery }: { owner: Address; colQuery: string }) {
+  const router = useRouter();
+  const q = useApi<PresentJson[]>(colQuery ? `/api/nfts/present?owner=${owner}&${colQuery}` : null);
+  const [action, setAction] = useState<{ title: string; label: string; steps: ReturnType<typeof presentSteps>; done?: string } | null>(null);
+  const items: (PresentToken & { name: string | null })[] = (q.data ?? []).map((p) => ({ ...p, spec: { ...p.spec, deadline: BigInt(p.spec.deadline) } }));
+  if (!items.length) return null;
+  return (
+    <>
+      {items.map((p) => {
+        const tok = `${p.name ?? "#" + p.tokenId}`;
+        const what = p.kind === "sale" ? "listing" : "purchase right";
+        return (
+          <ErrorNote key={`${p.nft}:${p.tokenId}`}>
+            {`${tok} is in its ${what}, but the ${what} isn't live yet.`}{" "}
+            <Button onClick={() => setAction({ title: `Finish ${what}`, label: `Finish ${what}`, steps: presentSteps(p, tok), done: `/c/${p.nft}/${p.tokenId}` })}>{`Finish ${what}`}</Button>{" "}
+            <Button variant="secondary" onClick={() => setAction({ title: `Recover ${tok}`, label: `Recover ${tok}`, steps: recoverPresentSteps(p, tok) })}>{`Recover ${tok}`}</Button>
+          </ErrorNote>
+        );
+      })}
+      {action && (
+        <FlowModal
+          title={action.title}
+          ctaLabel={action.label}
+          ctx={{ kind: "sale", owner: true }}
+          steps={action.steps}
+          onClose={() => setAction(null)}
+          onDone={() => { void q.refetch(); if (action.done) router.push(action.done); }}
+        />
+      )}
+    </>
   );
 }

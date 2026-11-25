@@ -38,10 +38,12 @@ async function explainRefusal(pub: PublicClient, order: Address, q: Quote) {
 
 // ------------------------------------------------------------------------------------------------
 // Creation + activation.
-// Sale and covered orders escrow an NFT (or Actions token) before activation: create (Pending),
-// move the token into the predicted address, then activate (activation checks custody). Resumable
-// from chain state and collapsible into one atomic batch. A bid needs no custody, so it is created
-// and activated in a single funded call.
+// Sale and covered orders escrow an NFT (or Actions token). Two transactions: send the token to the
+// order's predicted address with the spec and salt in the transfer data, then `createAndActivate`
+// (activation checks custody). Resumable from chain state and collapsible into one atomic batch.
+// If the second transaction never lands, the transfer's input still holds everything needed to
+// create the order and finish or recover (`presentSteps`, `recoverPresentSteps`; Market D512
+// accepts a late create). A bid needs no custody, so it is created and activated in one funded call.
 
 export type EscrowKind = Extract<ActionKind, "sale" | "covered">;
 
@@ -54,49 +56,81 @@ export function escrowListingSteps(
   const orderOf = (pub: PublicClient, issuer: Address) => predict(pub, issuer, spec, salt);
   return [
     {
-      key: "create",
-      label: o.kind === "sale" ? "Create the listing" : "Create the purchase right",
-      done: async ({ pub, account }) => codeExists(pub, await orderOf(pub, account)),
+      key: "deposit",
+      label: `Move ${tokenLabel} into the ${o.kind === "sale" ? "listing" : "purchase right"}`,
+      done: async ({ pub, account }) => sameAddress(await ownerOf(pub, o.nft, o.tokenId), await orderOf(pub, account)),
       call: async ({ pub, account }) => {
         requireActions();
         if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), account)) throw new Stop(`You no longer hold ${tokenLabel}.`);
-        return tx.create(d, spec, salt);
+        if (isExpiredAt(spec.deadline, await head(pub))) throw new Stop("This deadline has already passed. Choose a later one.");
+        return tx.presendNft(o.nft, account, await orderOf(pub, account), o.tokenId, spec, salt);
       },
     },
+    goLiveStep(spec, salt, o, tokenLabel),
+  ];
+}
+
+/** Create and activate an order whose token is already at its address (or activate it, if an
+ * earlier `create` already deployed it). */
+function goLiveStep(spec: OrderSpec, salt: Hex, o: { nft: Address; tokenId: bigint; kind: EscrowKind }, tokenLabel: string): Step {
+  const orderOf = (pub: PublicClient, issuer: Address) => predict(pub, issuer, spec, salt);
+  return {
+    key: "activate",
+    label: o.kind === "sale" ? "Create the listing" : "Create the purchase right",
+    done: async ({ pub, account }) => {
+      const order = await orderOf(pub, account);
+      if (!(await codeExists(pub, order))) return false;
+      const info = await readOrder(pub, d, order).catch(() => null);
+      return !!info && info.state !== 0;
+    },
+    call: async ({ pub, account, batch }) => {
+      requireActions();
+      const order = await orderOf(pub, account);
+      const exists = await codeExists(pub, order);
+      if (!batch) {
+        if (isExpiredAt(spec.deadline, await head(pub))) throw new Stop("This deadline has passed, so it can't go live. Recover the token instead.");
+        if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), order)) throw new Stop(`Move ${tokenLabel} in before creating it.`);
+        if (exists && (await readOrder(pub, d, order, { kind: o.kind, issuer: account })).state !== 0) throw new Stop("This order is no longer pending.");
+      }
+      return exists ? tx.activate(order) : tx.createAndActivate(d, spec, salt);
+    },
+  };
+}
+
+/** A token sent to its order's address by `presendNft` whose order is not live yet. */
+export type PresentToken = { nft: Address; tokenId: string; order: Address; spec: OrderSpec; salt: Hex; kind: EscrowKind };
+
+/** Finish a pre-sent listing from the spec its transfer carried. */
+export const presentSteps = (p: PresentToken, tokenLabel: string): Step[] =>
+  [goLiveStep(p.spec, p.salt, { nft: p.nft, tokenId: BigInt(p.tokenId), kind: p.kind }, tokenLabel)];
+
+/** Return a pre-sent token: create its order if it has no code (a past deadline is accepted), then
+ * release the token to the issuer. A pending order needs no cancel before release. */
+export function recoverPresentSteps(p: PresentToken, tokenLabel: string): Step[] {
+  const nft = p.nft;
+  const tokenId = BigInt(p.tokenId);
+  return [
     {
-      key: "deposit",
-      label: `Move ${tokenLabel} into it`,
-      done: async ({ pub, account }) => sameAddress(await ownerOf(pub, o.nft, o.tokenId), await orderOf(pub, account)),
-      call: async ({ pub, account, results }) => {
+      key: "create",
+      label: "Open the order",
+      done: async ({ pub }) => codeExists(pub, p.order),
+      call: async ({ pub, account }) => {
         requireActions();
-        const order = await orderOf(pub, account);
-        if (results.create || (await codeExists(pub, order))) {
-          const info = await readOrder(pub, d, order, { kind: o.kind, issuer: account });
-          if (info.state !== 0) throw new Stop("This order is no longer pending. Start a new one before depositing.");
-        }
-        if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), account)) throw new Stop(`You no longer hold ${tokenLabel}.`);
-        return tx.depositNft(o.nft, account, order, o.tokenId);
+        if (!sameAddress(await predict(pub, account, p.spec, p.salt), p.order)) throw new Stop("This token was sent by a different wallet.");
+        return tx.create(d, p.spec, p.salt);
       },
     },
     {
-      key: "activate",
-      label: "Activate it",
-      done: async ({ pub, account }) => {
-        const order = await orderOf(pub, account);
-        if (!(await codeExists(pub, order))) return false;
-        const info = await readOrder(pub, d, order).catch(() => null);
-        return !!info && info.state !== 0;
-      },
+      key: "release",
+      label: `Recover ${tokenLabel}`,
+      done: async ({ pub }) => !sameAddress(await ownerOf(pub, nft, tokenId), p.order),
       call: async ({ pub, account, batch }) => {
         requireActions();
-        const order = await orderOf(pub, account);
         if (!batch) {
-          const info = await readOrder(pub, d, order, { kind: o.kind, issuer: account });
-          if (info.state !== 0) throw new Stop("This order is no longer pending.");
-          if (isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has already reached its deadline. Cancel and recover instead.");
-          if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), order)) throw new Stop(`Move ${tokenLabel} into the order before activating.`);
+          const info = await readOrder(pub, d, p.order, { issuer: account });
+          if (info.isLive) throw new Stop("This listing is live. Cancel it from Positions instead.");
         }
-        return tx.activate(order);
+        return tx.release(p.order, account);
       },
     },
   ];
