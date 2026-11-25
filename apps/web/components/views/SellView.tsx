@@ -41,7 +41,8 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const pub = usePublicClient();
   const head = useHead();
 
-  const collections = useIndexer<ApiCollection[]>(paths.collections({})).data ?? [];
+  const collectionsQuery = useIndexer<ApiCollection[]>(paths.collections({}));
+  const collections = collectionsQuery.data ?? [];
   const colQuery = holdingCollections(collections).slice(0, 50).map((a) => `collection=${a}`).join("&");
   const holdingsQuery = useApi<Owned[]>(address && colQuery ? `/api/nfts/owned?owner=${address}&${colQuery}` : null);
   const holdings = holdingsQuery.data ?? [];
@@ -201,6 +202,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
       <CreateListingForm
         now={head}
         walletNfts={walletNfts}
+        walletLoading={holdingsQuery.isLoading || collectionsQuery.isLoading}
         selectedTokenId={selId}
         onSelectToken={setSelectedId}
         value={value}

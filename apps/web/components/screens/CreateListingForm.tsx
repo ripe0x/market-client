@@ -4,6 +4,7 @@ import { useState } from "react";
 import { parseEther } from "viem";
 import { eth, pct, when, type Schedule } from "@market/protocol";
 import { Toggle, Segmented, StepList, Button, PriceScheduleChart, TokenMedia, type Step } from "@/components/ui";
+import { Loading } from "./states";
 import { cx } from "@/lib/cx";
 import styles from "./CreateListingForm.module.css";
 
@@ -35,6 +36,8 @@ export type RoyaltyOption = { label: string; bps: number };
 export type CreateListingFormProps = {
   now: bigint;
   walletNfts: WalletNft[];
+  /** Wallet holdings are still being read; shows a loading state instead of an empty wallet. */
+  walletLoading?: boolean;
   selectedTokenId?: string;
   onSelectToken?: (tokenId: string) => void;
   value: CreateListingValue;
@@ -77,7 +80,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
     { label: "Create the listing", state: "todo" },
     { label: `Move ${tok} into it`, state: "todo" },
   ];
-  const listedNote = `${walletNfts.length} NFTs · ${walletNfts.filter((n) => n.listed).length} listed`;
+  const listedNote = props.walletLoading ? "Loading NFTs…" : `${walletNfts.length} NFTs · ${walletNfts.filter((n) => n.listed).length} listed`;
 
   return (
     <div className={styles.layout}>
@@ -86,6 +89,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
           <span className={styles.strong}>Your wallet</span>
           <span className={styles.muted}>{listedNote}</span>
         </div>
+        {props.walletLoading && walletNfts.length === 0 && <Loading label="Loading your NFTs" />}
         <div className={styles.nftGrid}>
           {walletNfts.map((n) => (
             <button
