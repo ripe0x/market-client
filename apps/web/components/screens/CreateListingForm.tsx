@@ -192,7 +192,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
         </div>
 
         <StepList steps={steps} className={styles.steps} />
-        <div className={styles.gasNote}>Two wallet confirmations, each with network gas.</div>
+        <div className={styles.gasNote}>{steps.length} wallet confirmations, or one if your wallet batches them. Each pays network gas.</div>
         <div className={styles.cta}>{props.cta ?? <Button size="desktop" block>List {tok}</Button>}</div>
       </div>
     </div>
