@@ -287,14 +287,16 @@ export function cancelSteps(o: ApiOrder): Step[] {
   const close: Step = {
     key: "close",
     label: kind === "bid" ? "Cancel the offer" : kind === "covered" ? "Cancel the purchase right" : "Cancel the listing",
+    // Ends the order: `cancel` before the deadline, `finalizeExpiry` after it (cancel reverts past
+    // the deadline, and release / withdrawSurplus revert while the state is still Live).
     done: async ({ pub }) => {
       const info = await readOrder(pub, d, o.address).catch(() => null);
-      return !!info && !info.isLive;
+      return !!info && info.state > 1;
     },
     call: async ({ pub, account }) => {
       requireActions();
-      await readOrder(pub, d, o.address, { issuer: account });
-      return tx.cancel(o.address);
+      const info = await readOrder(pub, d, o.address, { issuer: account });
+      return isExpiredAt(info.deadline, await head(pub)) ? tx.finalizeExpiry(o.address) : tx.cancel(o.address);
     },
   };
   if (kind === "bid") {
