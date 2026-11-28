@@ -38,76 +38,94 @@ async function explainRefusal(pub: PublicClient, order: Address, q: Quote) {
 
 // ------------------------------------------------------------------------------------------------
 // Creation + activation.
-// Sale and covered orders escrow an NFT (or Actions token) before activation: create (Pending),
-// move the token into the predicted address, then activate (activation checks custody). Resumable
-// from chain state and collapsible into one atomic batch. A bid needs no custody, so it is created
-// and activated in a single funded call.
+// Sale and covered orders escrow an NFT (or Actions token). The issuer approves the action once per
+// collection; activation then moves the token from the issuer into its own order (D513), so each
+// listing is one createAndActivate, and many are createAndActivateMany. A bid needs no custody: it
+// is created and activated in a single funded call.
 
 export type EscrowKind = Extract<ActionKind, "sale" | "covered">;
+export type ListItem = { spec: OrderSpec; salt: Hex; tokenId: bigint };
 
-export function escrowListingSteps(
-  spec: OrderSpec,
-  salt: Hex,
-  o: { nft: Address; tokenId: bigint; kind: EscrowKind; isActions?: boolean; key?: string; group?: number },
-  tokenLabel: string,
-): Step[] {
-  // One prediction per issuer, shared by the three steps.
-  const predicted = new Map<Address, Promise<Address>>();
-  const orderOf = (pub: PublicClient, issuer: Address) => {
-    if (!predicted.has(issuer))
-      predicted.set(issuer, predict(pub, issuer, spec, salt).catch((e) => { predicted.delete(issuer); throw e; }));
-    return predicted.get(issuer)!;
+/** Listings per createAndActivateMany. One measured 1,563,120 gas on Sepolia and about 340k on
+ * mainnet; the counts keep a transaction under the 16,777,216 per-transaction gas cap.
+ * ponytail: per-chain constant, size from simulated gas if another chain prices creation differently. */
+export const LISTINGS_PER_TX = d.chainId === 11155111 ? 8 : 40;
+
+const operatorOf = (kind: EscrowKind) => (kind === "sale" ? d.exchange! : d.coveredNFTPurchase!);
+
+/** Whether `owner` has approved the action that escrows `kind` orders for all of `nft`. */
+export const isApprovedToList = (pub: PublicClient, nft: Address, owner: Address, kind: EscrowKind) =>
+  pub.readContract({ address: nft, abi: erc721Abi, functionName: "isApprovedForAll", args: [owner, operatorOf(kind)] }).catch(() => false);
+
+/**
+ * Approve the collection once (omitted when `approved`), then list in chunks of
+ * LISTINGS_PER_TX. Batching wallets send the approval with the first chunk. Every step re-reads
+ * the chain: a chunk is done when all its orders are live, and an order that already exists is
+ * left out rather than recreated.
+ */
+export function listingSteps(nft: Address, kind: EscrowKind, items: ListItem[], approved: boolean, label: (id: bigint) => string): Step[] {
+  const operator = operatorOf(kind);
+  const predicted = new Map<string, Promise<Address>>();
+  const orderOf = (pub: PublicClient, issuer: Address, it: ListItem) => {
+    const k = `${issuer}:${it.salt}`;
+    if (!predicted.has(k)) predicted.set(k, predict(pub, issuer, it.spec, it.salt).catch((e) => { predicted.delete(k); throw e; }));
+    return predicted.get(k)!;
   };
-  const k = o.key ?? "";
-  const steps: Step[] = [
-    {
-      key: `${k}create`,
-      label: o.kind === "sale" ? "Create the listing" : "Create the purchase right",
-      done: async ({ pub, account }) => codeExists(pub, await orderOf(pub, account)),
-      call: async ({ pub, account }) => {
+  const steps: Step[] = [];
+  if (!approved)
+    steps.push({
+      key: "approve",
+      label: kind === "sale" ? "Allow listing from this collection" : "Allow purchase rights from this collection",
+      group: 0,
+      done: async ({ pub, account }) => !!(await isApprovedToList(pub, nft, account, kind)),
+      call: async () => {
         requireActions();
-        if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), account)) throw new Stop(`You no longer hold ${tokenLabel}.`);
-        return tx.create(d, spec, salt);
+        return tx.approveAll(nft, operator);
       },
-    },
-    {
-      key: `${k}deposit`,
-      label: `Move ${tokenLabel} into it`,
-      done: async ({ pub, account }) => sameAddress(await ownerOf(pub, o.nft, o.tokenId), await orderOf(pub, account)),
-      call: async ({ pub, account, results }) => {
-        requireActions();
-        const order = await orderOf(pub, account);
-        if (results[`${k}create`] || (await codeExists(pub, order))) {
-          const info = await readOrder(pub, d, order, { kind: o.kind, issuer: account });
-          if (info.state !== 0) throw new Stop("This order is no longer pending. Start a new one before depositing.");
-        }
-        if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), account)) throw new Stop(`You no longer hold ${tokenLabel}.`);
-        return tx.depositNft(o.nft, account, order, o.tokenId);
-      },
-    },
-    {
-      key: `${k}activate`,
-      label: "Activate it",
+    });
+  for (let c = 0; c * LISTINGS_PER_TX < items.length; c++) {
+    const chunk = items.slice(c * LISTINGS_PER_TX, (c + 1) * LISTINGS_PER_TX);
+    const what = kind === "sale" ? "listing" : "purchase right";
+    steps.push({
+      key: `list:${c}`,
+      label: chunk.length === 1 ? `Create the ${what} for ${label(chunk[0]!.tokenId)}` : `List ${chunk.map((x) => label(x.tokenId)).join(", ")}`,
+      group: c,
       done: async ({ pub, account }) => {
-        const order = await orderOf(pub, account);
-        if (!(await codeExists(pub, order))) return false;
-        const info = await readOrder(pub, d, order).catch(() => null);
-        return !!info && info.state !== 0;
+        for (const it of chunk) {
+          const o = await orderOf(pub, account, it);
+          if (!(await codeExists(pub, o))) return false;
+          const info = await readOrder(pub, d, o).catch(() => null);
+          if (!info || info.state === 0) return false;
+        }
+        return true;
       },
       call: async ({ pub, account, batch }) => {
         requireActions();
-        const order = await orderOf(pub, account);
-        if (!batch) {
-          const info = await readOrder(pub, d, order, { kind: o.kind, issuer: account });
-          if (info.state !== 0) throw new Stop("This order is no longer pending.");
-          if (isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has already reached its deadline. Cancel and recover instead.");
-          if (!sameAddress(await ownerOf(pub, o.nft, o.tokenId), order)) throw new Stop(`Move ${tokenLabel} into the order before activating.`);
+        const todo: ListItem[] = [];
+        for (const it of chunk) {
+          const o = await orderOf(pub, account, it);
+          if (await codeExists(pub, o)) {
+            const info = await readOrder(pub, d, o, { kind, issuer: account });
+            if (info.state === 0) throw new Stop(`${label(it.tokenId)} already has an order that isn't active. Finish or cancel it from Positions.`);
+            continue;
+          }
+          const owner = await ownerOf(pub, nft, it.tokenId);
+          if (!sameAddress(owner, account) && !sameAddress(owner, o)) throw new Stop(`You no longer hold ${label(it.tokenId)}.`);
+          todo.push(it);
         }
-        return tx.activate(order);
+        if (!todo.length) throw new Stop("Already listed.");
+        if (!batch && !(await isApprovedToList(pub, nft, account, kind))) {
+          for (const it of todo) {
+            const a = await pub.readContract({ address: nft, abi: erc721Abi, functionName: "getApproved", args: [it.tokenId] }).catch(() => null);
+            if (!sameAddress(a, operator)) throw new Stop("Allow this collection first.");
+          }
+        }
+        if (todo.length === 1) return tx.createAndActivate(d, todo[0]!.spec, todo[0]!.salt);
+        return tx.createAndActivateMany(d, todo.map((x) => x.spec), todo.map((x) => x.salt));
       },
-    },
-  ];
-  return o.group === undefined ? steps : steps.map((st) => ({ ...st, group: o.group }));
+    });
+  }
+  return steps;
 }
 
 /** Resume an awaiting-NFT listing/right: deposit, then activate. */

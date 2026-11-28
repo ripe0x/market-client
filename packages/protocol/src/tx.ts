@@ -108,6 +108,9 @@ export const create = (d: Deployment, spec: OrderSpec, salt: Hex, value = 0n) =>
   ({ address: d.market, abi: marketAbi, functionName: "create", args: [spec, salt], value }) as const;
 export const createAndActivate = (d: Deployment, spec: OrderSpec, salt: Hex, value = 0n) =>
   ({ address: d.market, abi: marketAbi, functionName: "createAndActivate", args: [spec, salt], value }) as const;
+/** Create and activate many orders issued by the caller, all or nothing. No ETH. */
+export const createAndActivateMany = (d: Deployment, specs: readonly OrderSpec[], salts: readonly Hex[]) =>
+  ({ address: d.market, abi: marketAbi, functionName: "createAndActivateMany", args: [specs, salts] }) as const;
 
 // ---- lifecycle ----
 export const activate = (order: Address) => ({ address: order, abi: orderAbi, functionName: "activate", args: [] }) as const;
@@ -137,7 +140,12 @@ export const exerciseCovered = (order: Address, recipient: Address, price: bigin
 export const executeReserved = (order: Address, input: Hex, price: bigint) =>
   ({ address: order, abi: orderAbi, functionName: "execute", args: [input], value: price }) as const;
 
-// ---- approvals (incoming bid NFT approval goes to ExchangeAction, NEVER to an order: A1) ----
+// ---- approvals: always to an action, NEVER to an order (A1). ExchangeAction uses them for bid
+// fills and to move a seller's token into its own listing at activation; CoveredNFTPurchase to
+// move an issuer's token into its own right (D513). ----
+/** Let `operator` (an action) move the caller's tokens of `nft`, as above. */
+export const approveAll = (nft: Address, operator: Address) =>
+  ({ address: nft, abi: erc721Abi, functionName: "setApprovalForAll", args: [operator, true] }) as const;
 export const approveForBids = (d: Deployment, nft: Address, tokenId: bigint) =>
   ({ address: nft, abi: erc721Abi, functionName: "approve", args: [d.exchange!, tokenId] }) as const;
 export const revokeTokenApproval = (nft: Address, tokenId: bigint) =>
@@ -179,7 +187,8 @@ export const artworkReserve = (artwork: Address, executor: Address, tokenId: big
   ({ address: artwork, abi: artworkAbi, functionName: "reserve", args: [executor, tokenId, kind, allowedMask, deadline, value] }) as const;
 
 export type ContractCall =
-  | ReturnType<typeof create> | ReturnType<typeof createAndActivate> | ReturnType<typeof activate>
+  | ReturnType<typeof create> | ReturnType<typeof createAndActivate> | ReturnType<typeof createAndActivateMany>
+  | ReturnType<typeof approveAll> | ReturnType<typeof activate>
   | ReturnType<typeof cancel> | ReturnType<typeof surrender> | ReturnType<typeof finalizeExpiry>
   | ReturnType<typeof depositNft> | ReturnType<typeof buy> | ReturnType<typeof sellToBid>
   | ReturnType<typeof exerciseCovered> | ReturnType<typeof executeReserved>

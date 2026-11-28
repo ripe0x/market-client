@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { injectWallet } from "./wallet";
-import { ACC, collections, mint, positionsOf, ownerOf, waitFor, connect, mineBlocks, listFixed, eth } from "./helpers";
+import { ACC, D, collections, mint, positionsOf, ownerOf, waitFor, connect, mineBlocks, listFixed, eth, setApprovalForAll, isApprovedForAll } from "./helpers";
 
 const lower = (a?: string) => (a ?? "").toLowerCase();
 const prompts = (page: Page) => page.evaluate(() => (window as unknown as { __walletPrompts: number }).__walletPrompts);
@@ -30,26 +30,53 @@ async function expectAllLive(ids: bigint[], nft: string) {
   }
 }
 
-test("a batching wallet lists 10 NFTs in two confirmations of up to 8", async ({ page }) => {
+// Activation moves each token in with the seller's approval to ExchangeAction (D513), so a
+// listing is one createAndActivate and many are one createAndActivateMany.
+async function revoke(nft: `0x${string}`) {
+  if (await isApprovedForAll(nft, ACC.me, D.exchange!)) await setApprovalForAll(ACC.me, nft, D.exchange!, false);
+}
+
+test("a batching wallet approves and lists 10 NFTs in one confirmation", async ({ page }) => {
   test.setTimeout(240_000);
   const c = await collections();
   const ids: bigint[] = [];
   for (let i = 0; i < 10; i++) ids.push(await mint(c.driftlines, ACC.me));
+  await revoke(c.driftlines);
   await injectWallet(page, undefined, undefined, { atomic: true });
   await bulkList(page, ids);
-  await expect(page.getByText("30 wallet confirmations, or 2 if your wallet batches them", { exact: false })).toBeVisible();
+  await expect(page.getByText("2 wallet confirmations, or 1 if your wallet batches them", { exact: false })).toBeVisible();
   await expectAllLive(ids, c.driftlines);
-  expect(await prompts(page)).toBe(2);
+  expect(await prompts(page)).toBe(1);
 });
 
-test("a wallet without batching lists 2 NFTs in six confirmations", async ({ page }) => {
+test("a wallet without batching approves, then lists 2 NFTs in one transaction", async ({ page }) => {
   test.setTimeout(240_000);
   const c = await collections();
   const ids = [await mint(c.driftlines, ACC.me), await mint(c.driftlines, ACC.me)];
+  await revoke(c.driftlines);
   await injectWallet(page);
   await bulkList(page, ids);
   await expectAllLive(ids, c.driftlines);
-  expect(await prompts(page)).toBe(6);
+  expect(await prompts(page)).toBe(2);
+  expect(await isApprovedForAll(c.driftlines, ACC.me, D.exchange!)).toBe(true);
+});
+
+test("once approved, a single listing is one transaction", async ({ page }) => {
+  test.setTimeout(240_000);
+  const c = await collections();
+  const id = await mint(c.driftlines, ACC.me);
+  if (!(await isApprovedForAll(c.driftlines, ACC.me, D.exchange!))) await setApprovalForAll(ACC.me, c.driftlines, D.exchange!, true);
+  await injectWallet(page);
+  await page.goto("/sell");
+  await connect(page);
+  await page.locator("button", { hasText: `#${id}` }).first().click();
+  await page.getByLabel("Price in ETH").first().fill("0.5");
+  await expect(page.getByText("1 wallet confirmation.", { exact: false })).toBeVisible();
+  const list = page.getByRole("button", { name: `List #${id}`, exact: true });
+  await expect(list).toBeEnabled({ timeout: 20_000 });
+  await list.click();
+  await expectAllLive([id], c.driftlines);
+  expect(await prompts(page)).toBe(1);
 });
 
 test("a deposited but unactivated listing is pending, not live, and activates from Positions", async ({ page }) => {

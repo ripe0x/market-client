@@ -4,7 +4,7 @@ import { ACC, collections, mint, positionsOf, ownerOf, waitFor, connect } from "
 
 const lower = (a?: string) => (a ?? "").toLowerCase();
 
-test("create a listing in two steps, then it is live", async ({ page }, info) => {
+test("create a listing, then it is live", async ({ page }, info) => {
   const c = await collections();
   const id = await mint(c.driftlines, ACC.me);
 
