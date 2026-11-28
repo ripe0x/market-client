@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import type { ErrorContext } from "@market/protocol";
@@ -66,9 +66,12 @@ export function FlowButton({
   // here (PLAN.md §8.4): no CTA is offered against contracts that don't match the pinned build.
   const guard = useTradingGuard();
 
+  // Once per completion: callers pass a fresh closure each render, and onDone often changes state.
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
   useEffect(() => {
-    if (flow.done) onDone?.();
-  }, [flow.done, onDone]);
+    if (flow.done) onDoneRef.current?.();
+  }, [flow.done]);
 
   return (
     <div className={styles.wrap}>

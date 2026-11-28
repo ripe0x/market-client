@@ -9,13 +9,14 @@ import type { ActionKind } from "./orders";
 export type Wei = string;
 
 /**
- * Status at the `at` time of the request. Sales: live, awaiting_nft, not_started, expired,
+ * Status at the `at` time of the request. Sales: live, awaiting_nft, pending, not_started, expired,
  * blocked, sold, cancelled, invalid. Bids: live, not_started, expired, underfunded, blocked,
- * sold_out, cancelled, invalid. Covered: live, awaiting_nft, expired, exercised, surrendered,
+ * sold_out, cancelled, invalid. Covered: live, awaiting_nft, pending, expired, exercised, surrendered,
  * cancelled, invalid.
+ * pending: created and holding its NFT, not yet activated, so it can't be filled.
  */
 export type OrderStatus =
-  | "live" | "awaiting_nft" | "not_started" | "expired" | "blocked" | "underfunded"
+  | "live" | "awaiting_nft" | "pending" | "not_started" | "expired" | "blocked" | "underfunded"
   | "sold" | "sold_out" | "exercised" | "surrendered" | "cancelled" | "invalid";
 
 export type ApiSchedule = { startPrice: Wei; endPrice: Wei; startTime: number; endTime: number };

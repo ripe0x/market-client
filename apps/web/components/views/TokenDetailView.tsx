@@ -21,6 +21,8 @@ const statusNote = (o: ApiOrder, now: bigint): string | null => {
       return `This listing expired ${when(deadlineOf(o), now)}.`;
     case "awaiting_nft":
       return "This listing isn't ready: its NFT hasn't been deposited yet.";
+    case "pending":
+      return "This listing isn't active yet.";
     case "blocked":
       return "Sale stopped: the collection's royalty is above the seller's limit.";
     default:

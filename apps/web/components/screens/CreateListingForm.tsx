@@ -49,6 +49,13 @@ export type CreateListingFormProps = {
   /** Live StepList states from the tx flow; falls back to the default two todo steps. */
   steps?: Step[];
   cta?: React.ReactNode;
+  /** Bulk listing: these token ids are selected and the panel describes one listing per NFT. */
+  bulkIds?: string[];
+  /** Cards that can't be added to the current bulk selection. */
+  isUnavailable?: (n: WalletNft) => boolean;
+  /** Replaces the confirmation count line under the steps. */
+  gasNote?: string;
+  walletAction?: React.ReactNode;
 };
 
 const parse = (s: string): bigint => {
@@ -75,6 +82,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
     endTime: value.changeOverTime ? now + DURATION_SECONDS[value.duration] : now,
   };
 
+  const bulk = props.bulkIds;
   const tok = sel ? `#${sel.tokenId}` : "#—";
   const steps: Step[] = props.steps ?? [
     { label: "Create the listing", state: "todo" },
@@ -88,6 +96,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
         <div className={styles.walletHead}>
           <span className={styles.strong}>Your wallet</span>
           <span className={styles.muted}>{listedNote}</span>
+          {props.walletAction}
         </div>
         {props.walletLoading && walletNfts.length === 0 && <Loading label="Loading your NFTs" />}
         <div className={styles.nftGrid}>
@@ -96,13 +105,13 @@ export function CreateListingForm(props: CreateListingFormProps) {
               key={n.tokenId}
               type="button"
               className={styles.nftCard}
-              disabled={n.listed}
+              disabled={n.listed || props.isUnavailable?.(n)}
               onClick={() => {
                 setInternalSel(n.tokenId);
                 onSelectToken?.(n.tokenId);
               }}
             >
-              <span className={styles.nftMedia} data-selected={n.tokenId === selected}>
+              <span className={styles.nftMedia} data-selected={bulk ? bulk.includes(n.tokenId) : n.tokenId === selected}>
                 <TokenMedia src={n.mediaSrc} alt={`#${n.tokenId}`} />
               </span>
               <span className={styles.nftMeta}>
@@ -119,7 +128,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
 
       <div className={styles.panel}>
         <div className={styles.collection}>{sel?.collectionName ?? "Collection"}</div>
-        <div className={styles.title}>{tok}</div>
+        <div className={styles.title}>{bulk ? `${bulk.length} NFT${bulk.length === 1 ? "" : "s"}` : tok}</div>
 
         <div className={styles.cells}>
           <div className={styles.cellBaseline}>
@@ -178,7 +187,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
 
         <div className={styles.receiveBlock}>
           <div className={styles.receiveHead}>
-            <span className={styles.muted}>You receive at least</span>
+            <span className={styles.muted}>You receive at least{bulk ? " per NFT" : ""}</span>
             <span className={styles.receiveFig}>
               {eth((breakdown.atEnd ?? breakdown.atStart).receive)} <span className={styles.unit}>ETH</span>
             </span>
@@ -187,12 +196,17 @@ export function CreateListingForm(props: CreateListingFormProps) {
         </div>
 
         <div className={styles.copy}>
-          Listing creates an order that holds {tok} until it sells. If the collection&apos;s royalty rises above your
-          limit, the sale stops instead of paying you less. Cancel any time to get {tok} back.
+          {bulk ? (
+            <>Each NFT gets its own listing at these terms, which holds it until it sells. If the collection&apos;s royalty
+            rises above your limit, that sale stops instead of paying you less. Cancel any listing any time to get its NFT back.</>
+          ) : (
+            <>Listing creates an order that holds {tok} until it sells. If the collection&apos;s royalty rises above your
+            limit, the sale stops instead of paying you less. Cancel any time to get {tok} back.</>
+          )}
         </div>
 
         <StepList steps={steps} className={styles.steps} />
-        <div className={styles.gasNote}>{steps.length} wallet confirmations, or one if your wallet batches them. Each pays network gas.</div>
+        <div className={styles.gasNote}>{props.gasNote ?? `${steps.length} wallet confirmations, or one if your wallet batches them. Each pays network gas.`}</div>
         <div className={styles.cta}>{props.cta ?? <Button size="desktop" block>List {tok}</Button>}</div>
       </div>
     </div>

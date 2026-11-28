@@ -71,7 +71,7 @@ export function PositionsView() {
       ctx: ctxOf(o),
     });
   const onMoveNft = (o: ApiOrder) =>
-    setAction({ title: "Move into listing", label: `Move #${o.tokenId} into it`, steps: depositStep(o, `#${o.tokenId}`), ctx: ctxOf(o) });
+    setAction({ title: o.status === "pending" ? "Activate listing" : "Move into listing", label: o.status === "pending" ? "Activate" : `Move #${o.tokenId} into it`, steps: depositStep(o, `#${o.tokenId}`), ctx: ctxOf(o) });
 
   const suggested = topUp
     ? (() => {

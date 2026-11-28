@@ -57,14 +57,15 @@ export async function mint(nft: Address, to: Address, count = 1n): Promise<bigin
   return result as bigint;
 }
 
-/** Create a live fixed-price sale on chain (create → deposit → activate), returning the order. */
-export async function listFixed(seller: Address, nft: Address, tokenId: bigint, priceWei: bigint, maxRoyaltyBps = 10000): Promise<Address> {
+/** Create a live fixed-price sale on chain (create → deposit → activate), returning the order.
+ * `activate: false` stops after the deposit, leaving a pending order that holds the NFT. */
+export async function listFixed(seller: Address, nft: Address, tokenId: bigint, priceWei: bigint, maxRoyaltyBps = 10000, activate = true): Promise<Address> {
   const spec = tx.saleSpec(D, { issuer: seller, nft, tokenId, schedule: fixedSchedule(priceWei), proceedsTo: seller, maxRoyaltyBps });
   const salt = randomSalt();
   const order = await predict(seller, spec, salt);
   await send(seller, tx.create(D, spec, salt));
   await send(seller, tx.depositNft(nft, seller, order, tokenId));
-  await send(seller, tx.activate(order));
+  if (activate) await send(seller, tx.activate(order));
   await mineBlocks();
   await waitIndexer();
   return order;

@@ -48,13 +48,20 @@ export type EscrowKind = Extract<ActionKind, "sale" | "covered">;
 export function escrowListingSteps(
   spec: OrderSpec,
   salt: Hex,
-  o: { nft: Address; tokenId: bigint; kind: EscrowKind; isActions?: boolean },
+  o: { nft: Address; tokenId: bigint; kind: EscrowKind; isActions?: boolean; key?: string; group?: number },
   tokenLabel: string,
 ): Step[] {
-  const orderOf = (pub: PublicClient, issuer: Address) => predict(pub, issuer, spec, salt);
-  return [
+  // One prediction per issuer, shared by the three steps.
+  const predicted = new Map<Address, Promise<Address>>();
+  const orderOf = (pub: PublicClient, issuer: Address) => {
+    if (!predicted.has(issuer))
+      predicted.set(issuer, predict(pub, issuer, spec, salt).catch((e) => { predicted.delete(issuer); throw e; }));
+    return predicted.get(issuer)!;
+  };
+  const k = o.key ?? "";
+  const steps: Step[] = [
     {
-      key: "create",
+      key: `${k}create`,
       label: o.kind === "sale" ? "Create the listing" : "Create the purchase right",
       done: async ({ pub, account }) => codeExists(pub, await orderOf(pub, account)),
       call: async ({ pub, account }) => {
@@ -64,13 +71,13 @@ export function escrowListingSteps(
       },
     },
     {
-      key: "deposit",
+      key: `${k}deposit`,
       label: `Move ${tokenLabel} into it`,
       done: async ({ pub, account }) => sameAddress(await ownerOf(pub, o.nft, o.tokenId), await orderOf(pub, account)),
       call: async ({ pub, account, results }) => {
         requireActions();
         const order = await orderOf(pub, account);
-        if (results.create || (await codeExists(pub, order))) {
+        if (results[`${k}create`] || (await codeExists(pub, order))) {
           const info = await readOrder(pub, d, order, { kind: o.kind, issuer: account });
           if (info.state !== 0) throw new Stop("This order is no longer pending. Start a new one before depositing.");
         }
@@ -79,7 +86,7 @@ export function escrowListingSteps(
       },
     },
     {
-      key: "activate",
+      key: `${k}activate`,
       label: "Activate it",
       done: async ({ pub, account }) => {
         const order = await orderOf(pub, account);
@@ -100,6 +107,7 @@ export function escrowListingSteps(
       },
     },
   ];
+  return o.group === undefined ? steps : steps.map((st) => ({ ...st, group: o.group }));
 }
 
 /** Resume an awaiting-NFT listing/right: deposit, then activate. */
