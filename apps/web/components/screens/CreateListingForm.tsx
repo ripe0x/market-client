@@ -77,8 +77,8 @@ export function CreateListingForm(props: CreateListingFormProps) {
 
   const tok = sel ? `#${sel.tokenId}` : "#—";
   const steps: Step[] = props.steps ?? [
-    { label: `Move ${tok} into the listing`, state: "todo" },
     { label: "Create the listing", state: "todo" },
+    { label: `Move ${tok} into it`, state: "todo" },
   ];
   const listedNote = props.walletLoading ? "Loading NFTs…" : `${walletNfts.length} NFTs · ${walletNfts.filter((n) => n.listed).length} listed`;
 

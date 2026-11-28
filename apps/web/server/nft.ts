@@ -4,8 +4,8 @@
 // (not RPC: chain reads stay on Tenderly's public gateway, D31); otherwise read from the chain
 // (tokenURI, Transfer logs, totalSupply), which is complete on local chains and best-effort
 // elsewhere.
-import { deploymentFor, erc721Abi, MULTICALL3, orderAbi, predictOrderAddress, sameAddress, tx, type OrderSpec } from "@market/protocol";
-import { createPublicClient, getAddress, http, parseAbiItem, type Address, type Hex } from "viem";
+import { deploymentFor, erc721Abi, MULTICALL3 } from "@market/protocol";
+import { createPublicClient, getAddress, http, parseAbiItem, type Address } from "viem";
 import { safeUrl } from "./media";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
@@ -148,38 +148,4 @@ export async function collectionCounts(nft: Address): Promise<{ items: number | 
   }
   const supply = await client.readContract({ address: nft, abi: erc721Abi, functionName: "totalSupply" }).catch(() => null);
   return { items: supply == null ? null : Number(supply), owners: null };
-}
-
-export type PresentToken = OwnedToken & { order: Address; spec: OrderSpec; salt: Hex; kind: "sale" | "covered" };
-
-/** Tokens `owner` sent to an order's predicted address with `presendNft` whose order is not live:
- * no code yet, or created and still Pending. The spec and salt come from the transfer's own
- * transaction input and must predict the receiving address for `owner`. A transfer sent through a
- * smart-wallet batch has other calldata and is not found here. */
-export async function presentTokens(owner: Address, collections: Address[]): Promise<PresentToken[]> {
-  const d = deploymentFor(chainId, process.env.NEXT_PUBLIC_MARKET_RELEASE);
-  if (!d.market) return [];
-  const out: PresentToken[] = [];
-  for (const nft of collections) {
-    const logs = await client.getLogs({ address: nft, event: transfer, args: { from: owner }, fromBlock: d.startBlock ?? 0n });
-    const latest = new Map<bigint, (typeof logs)[number]>();
-    for (const l of logs) latest.set(l.args.tokenId!, l);
-    for (const [id, l] of latest) {
-      const to = getAddress(l.args.to!);
-      const holder = await client.readContract({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [id] }).catch(() => null);
-      if (!holder || getAddress(holder) !== to) continue;
-      const p = tx.decodePresend((await client.getTransaction({ hash: l.transactionHash! })).input);
-      if (!p || getAddress(p.from) !== getAddress(owner) || getAddress(p.to) !== to || p.tokenId !== id) continue;
-      if (getAddress(await predictOrderAddress(client, d, owner, p.spec, p.salt)) !== to) continue;
-      const kind = sameAddress(p.spec.action, d.exchange) ? "sale" : sameAddress(p.spec.action, d.coveredNFTPurchase) ? "covered" : null;
-      if (!kind) continue;
-      if (await client.getCode({ address: to })) {
-        const state = await client.readContract({ address: to, abi: orderAbi, functionName: "state" });
-        if (Number(state) !== 0) continue;
-      }
-      const m = await tokenMeta(nft, id);
-      out.push({ nft, tokenId: id.toString(), name: m.name, collectionName: null, image: m.image, order: to, spec: p.spec, salt: p.salt, kind });
-    }
-  }
-  return out;
 }

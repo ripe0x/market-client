@@ -3,13 +3,13 @@
 // simulated, estimated, sent and tested. Preset builders assemble an `OrderSpec` and validate
 // user input at the trust boundary before any transaction is prepared.
 import {
-  decodeAbiParameters, decodeFunctionData, encodeAbiParameters, encodeFunctionData, zeroAddress, type Address, type Hex,
+  encodeFunctionData, zeroAddress, type Address, type Hex,
 } from "viem";
 import { acquireAndExecuteAbi, artworkAbi, marketAbi, orderAbi } from "./abis";
 import type { Deployment } from "./addresses";
 import {
   Admission, Side, encodeBidTerms, encodeCoveredConfig, encodeExchangeConfig, encodeReservedConfig,
-  encodeSaleTerms, saleInput, bidInput, coveredInput, orderSpecParam, type OrderSpec, type Schedule,
+  encodeSaleTerms, saleInput, bidInput, coveredInput, type OrderSpec, type Schedule,
 } from "./config";
 import { erc721Abi } from "./erc721";
 
@@ -120,30 +120,6 @@ export const finalizeExpiry = (order: Address) => ({ address: order, abi: orderA
 export const depositNft = (nft: Address, from: Address, order: Address, tokenId: bigint) =>
   ({ address: nft, abi: erc721Abi, functionName: "transferFrom", args: [from, order, tokenId] }) as const;
 
-/** Send the listed NFT to its order's predicted address before the order exists, carrying the
- * order's spec and salt in the transfer data. The receiver has no code, so the data is not
- * delivered anywhere; it is kept in the transaction input so the issuer can always rebuild the
- * order from chain history and finish or recover it (Market D512 accepts a late create). */
-export const presendNft = (nft: Address, from: Address, order: Address, tokenId: bigint, spec: OrderSpec, salt: Hex) =>
-  ({
-    address: nft, abi: erc721Abi, functionName: "safeTransferFrom",
-    args: [from, order, tokenId, encodeAbiParameters([orderSpecParam, { type: "bytes32" }], [spec, salt])],
-  }) as const;
-
-/** The spec and salt a `presendNft` transaction carried, or null for any other calldata. The
- * caller must still check that they predict the receiving address for the sender. */
-export function decodePresend(input: Hex): { from: Address; to: Address; tokenId: bigint; spec: OrderSpec; salt: Hex } | null {
-  try {
-    const f = decodeFunctionData({ abi: erc721Abi, data: input });
-    if (f.functionName !== "safeTransferFrom" || f.args.length !== 4) return null;
-    const [from, to, tokenId, data] = f.args as readonly [Address, Address, bigint, Hex];
-    const [spec, salt] = decodeAbiParameters([orderSpecParam, { type: "bytes32" }], data);
-    return { from, to, tokenId, spec: spec as OrderSpec, salt };
-  } catch {
-    return null;
-  }
-}
-
 // ---- execution ----
 /** Buy from a sale: `execute(saleInput)`, sending `maxPrice`; the excess returns to the buyer. */
 export const buy = (order: Address, recipient: Address, maxPrice: bigint, minActionTimeLeft = 0n) =>
@@ -205,7 +181,7 @@ export const artworkReserve = (artwork: Address, executor: Address, tokenId: big
 export type ContractCall =
   | ReturnType<typeof create> | ReturnType<typeof createAndActivate> | ReturnType<typeof activate>
   | ReturnType<typeof cancel> | ReturnType<typeof surrender> | ReturnType<typeof finalizeExpiry>
-  | ReturnType<typeof depositNft> | ReturnType<typeof presendNft> | ReturnType<typeof buy> | ReturnType<typeof sellToBid>
+  | ReturnType<typeof depositNft> | ReturnType<typeof buy> | ReturnType<typeof sellToBid>
   | ReturnType<typeof exerciseCovered> | ReturnType<typeof executeReserved>
   | ReturnType<typeof approveForBids> | ReturnType<typeof revokeTokenApproval> | ReturnType<typeof revokeAllForBids>
   | ReturnType<typeof transferAction> | ReturnType<typeof releaseCredit> | ReturnType<typeof withdrawCredit>

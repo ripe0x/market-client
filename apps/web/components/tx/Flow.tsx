@@ -38,6 +38,8 @@ function phaseOf(flow: Flow): TxPhase | null {
       const hash = flow.hashes[flow.hashes.length - 1];
       return { kind: "pending", txUrl: EXPLORER && hash ? `${EXPLORER}/tx/${hash}` : undefined };
     }
+    // Confirmed on chain; the flow is waiting for the indexer before it finishes.
+    if (st === "done") return { kind: "confirmed", note: "Updating…" };
     return { kind: "confirm" };
   }
   return null;
