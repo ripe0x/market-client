@@ -4,8 +4,8 @@
   "chainId": 11155111,
   "name": "Sepolia",
   "protocolCommit": "5f6fb87b4ff92b09356166bc3a5c7fdc3e61d091",
-  "status": "candidate",
-  "startBlock": null,
+  "status": "deployed",
+  "startBlock": "12233732",
   "contracts": {
     "market": {
       "address": "0xeC1bFe59b151b1A0B60867C2B769040d25291f50",
