@@ -13,7 +13,7 @@ export function Providers({ children }: { children: React.ReactNode; nonce?: str
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider theme={marketRainbowTheme} modalSize="compact">
+        <RainbowKitProvider theme={marketRainbowTheme} modalSize="compact" showRecentTransactions>
           {children}
         </RainbowKitProvider>
       </QueryClientProvider>

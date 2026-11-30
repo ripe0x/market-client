@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAccount, useChainId, usePublicClient, useSwitchChain } from "wagmi";
+import { useAccount, useChainId, usePublicClient } from "wagmi";
+import { useChainModal } from "@rainbow-me/rainbowkit";
 import { royaltyOf, verifyDeployment } from "@market/protocol";
 import { DEPLOYMENT, CHAIN_NAME } from "@/lib/deployment";
 import { CHAIN_ID } from "@/lib/env";
@@ -44,7 +45,7 @@ type GuardState = "checking" | "ok" | "wrong_network" | "not_deployed" | "mismat
 export function useTradingGuard(): { state: GuardState; switchChain?: () => void; chainName: string } {
   const { isConnected } = useAccount();
   const chainId = useChainId();
-  const { switchChain } = useSwitchChain();
+  const { openChainModal } = useChainModal();
   const pub = usePublicClient();
   const [verified, setVerified] = useState<boolean | null>(null);
 
@@ -64,7 +65,7 @@ export function useTradingGuard(): { state: GuardState; switchChain?: () => void
   else if (verified === false) state = "mismatch";
   else if (verified === null) state = "checking";
   else if (isConnected && chainId !== CHAIN_ID) state = "wrong_network";
-  return { state, switchChain: () => switchChain({ chainId: CHAIN_ID }), chainName: CHAIN_NAME };
+  return { state, switchChain: openChainModal, chainName: CHAIN_NAME };
 }
 
 /** Renders the blocking state for a bad guard, or `children` when trading is allowed. */

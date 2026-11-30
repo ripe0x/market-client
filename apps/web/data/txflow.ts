@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { encodeFunctionData, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
 import { usePublicClient, useWalletClient } from "wagmi";
+import { useAddRecentTransaction } from "@rainbow-me/rainbowkit";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { indexer, paths } from "./indexer";
 
@@ -87,6 +88,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
   const pub = usePublicClient();
   const { data: wallet } = useWalletClient();
   const qc = useQueryClient();
+  const addRecentTx = useAddRecentTransaction();
   const results = useRef<Record<string, unknown>>({});
   const [s, set] = useState<FlowState>({
     states: steps.map(() => "todo"),
@@ -156,6 +158,8 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
           if (status.status !== "success") throw new Error(hashes.length ? "The last batch failed and changed nothing. The earlier batches went through." : "The transaction failed. Nothing changed.");
           block = receipts.reduce((m, r) => (r.blockNumber > m ? r.blockNumber : m), block);
           hashes.push(...receipts.map((r) => r.transactionHash));
+          const description = group.map((i) => steps[i]!.label).join(", ");
+          for (const r of receipts) addRecentTx({ hash: r.transactionHash, description });
           set((p) => ({ ...p, states: p.states.map((x, j) => (group.includes(j) ? "done" : x)), hashes: [...hashes] }));
         }
         set((p) => ({ ...p, current: null }));
@@ -182,6 +186,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
         const hash = isContract(call)
           ? await wallet.writeContract({ ...(sim.request as object), gas: sim.gas, account, chain: pub.chain } as never)
           : await wallet.sendTransaction({ to: call.to, value: call.value, gas: sim.gas, account, chain: pub.chain });
+        addRecentTx({ hash, description: steps[i]!.label });
         set((p) => ({ ...p, hashes: [...p.hashes, hash], states: p.states.map((x, j) => (j === i ? "pending" : x)) }));
         const receipt = await pub.waitForTransactionReceipt({ hash });
         if (receipt.status !== "success") {
@@ -203,7 +208,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
       fail(null, e);
       set((p) => ({ ...p, states: p.states.map((x) => (x === "wallet" || x === "pending" ? "todo" : x)) }));
     }
-  }, [pub, wallet, steps, ctx, qc, mode]);
+  }, [pub, wallet, steps, ctx, qc, mode, addRecentTx]);
 
   const reset = () => set({ states: steps.map(() => "todo"), current: null, error: null, note: null, hashes: [], running: false, done: false });
   return { ...s, run, reset, ready: !!wallet?.account && !!pub };
