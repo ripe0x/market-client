@@ -15,5 +15,10 @@
   "devDependencies": {
     "typescript": "5.9.3",
     "@types/node": "22.20.5"
+  },
+  "pnpm": {
+    "overrides": {
+      "@rainbow-me/rainbowkit>cuer": "0.0.4"
+    }
   }
 }
