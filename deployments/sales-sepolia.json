@@ -4,8 +4,8 @@
   "chainId": 11155111,
   "name": "Sepolia",
   "protocolCommit": "419243206dad840818d2b3ec538747a042790196",
-  "status": "candidate",
-  "startBlock": null,
+  "status": "deployed",
+  "startBlock": "12252708",
   "contracts": {
     "market": {
       "address": "0x32327f3ae9a71D67684F9B1C0DeDBa24527a9f3A",
@@ -46,5 +46,6 @@
     "reservedAction.market": "0x32327f3ae9a71D67684F9B1C0DeDBa24527a9f3A"
   },
   "rpcUrl": "https://sepolia.gateway.tenderly.co",
-  "explorer": "https://sepolia.etherscan.io"
+  "explorer": "https://sepolia.etherscan.io",
+  "artwork": "0x4B5fd42434f16198f6F2fDd0916E99150FB87a36"
 }

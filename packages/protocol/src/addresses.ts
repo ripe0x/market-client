@@ -7,7 +7,7 @@ import actionsCandidate from "../../../deployments/actions-sepolia.json" with { 
 import ownedLocal from "../../../deployments/owned-local.json" with { type: "json" };
 import ownedCandidate from "../../../deployments/owned-sepolia.json" with { type: "json" };
 import salesLocal from "../../../deployments/sales-local.json" with { type: "json" };
-import salesCandidate from "../../../deployments/sales-sepolia.json" with { type: "json" };
+import salesSepolia from "../../../deployments/sales-sepolia.json" with { type: "json" };
 
 // legacy-v1 (order-only), rights-v1, actions-v1 (D513, Sepolia 2026-11-28) and owned-v1 (D514,
 // Sepolia 2026-12-01) are historical and kept loadable as evidence, but this client cannot operate
@@ -52,13 +52,13 @@ export function fromManifest(m: DeploymentManifest): Deployment {
 }
 
 /** Which release a chain uses by default. Local runs the current release; public Sepolia keeps its
- * historical legacy release unless a release id is selected. sales-v1 on Sepolia is an undeployed
- * candidate until its manifest says deployed. */
+ * historical legacy release unless a release id is selected. sales-v1 is deployed on Sepolia from
+ * block 12,252,708. */
 export function deploymentFor(chainId: number, releaseId?: string): Deployment {
   const id = releaseId ?? (chainId === 31337 ? "sales-v1" : "legacy-v1");
   if (id === "sales-v1") {
     if (chainId === 31337) return fromManifest(salesLocal);
-    if (chainId === 11155111) return fromManifest(salesCandidate);
+    if (chainId === 11155111) return fromManifest(salesSepolia);
   }
   if (id === "owned-v1") {
     if (chainId === 31337) return fromManifest(ownedLocal);
