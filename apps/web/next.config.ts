@@ -9,6 +9,8 @@ import type { NextConfig } from "next";
 const STUB = "./stubs/empty.ts";
 
 const nextConfig: NextConfig = {
+  // A separate build dir lets a test build run beside a served build without replacing it.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   transpilePackages: ["@market/protocol"],
   reactStrictMode: true,
   // Don't auto-generate AGENTS.md; this repo manages its own agent docs.

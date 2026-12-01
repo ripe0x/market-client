@@ -1,5 +1,22 @@
 # Status
 
+## Owned orders (owned-v1, D514 and D515), 2026-12-01
+
+Protocol submodule pinned to `208d9d5` (ripe0x/market#21, `claude/owned-orders-impl`). New release `owned-v1`: local manifest deployed by the devchain, Sepolia manifest an undeployed candidate. `actions-v1` manifests stay as evidence of the 2026-11-28 Sepolia deployment; this client cannot operate them.
+
+- Protocol package: codecs for the fixed-size `SaleConfig`/`BidConfig`, `create(spec, value, owner)`/`createMany`, `approveToken`; no salt, prediction, activate, surrender or deposit. `readOrder` returns `owner` and `residual`.
+- Indexer: owner tracked from Actions `Transfer` (burn keeps the ending owner), `ownerExecutes`, derived payee, no Pending statuses, positions `{listings, offers, purchases}`.
+- Web: one approval then one create for listings (single and bulk, EIP-5792 batch kept), covered purchases and reserved actions; owner-gated cancel and execution; Rights renamed Purchases (`/purchases`, `/purchases/new`, `/purchases/[account]`). `NEXT_DIST_DIR` lets a test build sit beside a served one.
+
+Run at this pin:
+- `pnpm -r typecheck`: protocol, indexer and web pass.
+- Per package: protocol 34/34, indexer 13/13 (real Anvil, devchain and Ponder), web 2/2.
+- `pnpm --filter @market/protocol rehearse:actions`: 28 signed local transactions, 5 flows, 2 reverts; sale proceeds 0.94 ETH to the order owner, covered execution 0.4875 ETH credited to the issuer, reserved surplus 0.05 ETH to the order owner. Evidence `packages/protocol/evidence/owned-local.json`.
+- Playwright, desktop and mobile, fresh `dev:chain` (8645), fresh `ponder start` schema (42169), `next build` in `.next-e2e` served on 3400: first full run 36/40. Both `reserved.spec.ts` failures were the runner omitting `NEXT_PUBLIC_ARTWORK` (as in the 2026-11-19 run); both `recover-expired.spec.ts` failures were the spec simulating `create` before approving the token. After fixing the runner and the spec, those two specs passed 4/4 on a fresh stack; the other 36 ran on the first build.
+
+Not run: the protocol's ActionsMetadata renderer is not set on the local devchain (its admin is not the devchain signer), so token cards were not checked in the app; `apps/indexer/evidence/indexer-api.json` is stale (regenerate with `apps/indexer/scripts/capture-api.ts`); no Sepolia deployment of owned-v1; real-wallet runs.
+
+
 ## Unified Actions candidate (actions-v1): frozen protocol pin and full client verification, 2026-11-19
 
 Protocol submodule pinned to `9f50355aef855241654eb3e8c6ae808a0e38c64f` (ripe0x/market `claude/unified-actions`, draft PR #18). Its production contracts are byte-identical to `152bf41`; regeneration (`pnpm build:contracts && pnpm --filter @market/protocol gen`) changed only `protocolCommit` in both manifests, no ABI or code hash. The nine Sepolia CREATE2 addresses in `deployments/actions-sepolia.json` match the protocol's `docs/DEPLOYMENT.md`. Undeployed local candidate; public Sepolia still defaults to `legacy-v1`.

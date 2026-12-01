@@ -11,12 +11,16 @@ test("recover the NFT from a live listing past its deadline", async ({ page }) =
   const deadline = (await blockTime()) + 3600n;
   const spec = tx.saleSpec(D, { nft: c.driftlines, tokenId: id, schedule: fixedSchedule(eth("1")), maxRoyaltyBps: 10000, deadline });
   const create = tx.create(D, spec);
+  const send = async (call: object) => {
+    const hash = await wallet(ACC.me).writeContract({ ...call, account: ACC.me, chain } as never);
+    await pub.waitForTransactionReceipt({ hash });
+  };
+  // The listing pulls the token during create, so approve first; then the simulated address is the
+  // one create deploys (approval does not move Market's nonce).
+  await send(tx.approveToken(c.driftlines, D.exchange!, id));
   const { result } = await pub.simulateContract({ ...(create as object), account: ACC.me } as never);
   const order = result as `0x${string}`;
-  for (const call of [tx.approveToken(c.driftlines, D.exchange!, id), create]) {
-    const hash = await wallet(ACC.me).writeContract({ ...(call as object), account: ACC.me, chain } as never);
-    await pub.waitForTransactionReceipt({ hash });
-  }
+  await send(create);
   await warpPast(deadline);
   await mineBlocks();
   await waitIndexer(process.env.E2E_INDEXER_URL);
