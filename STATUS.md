@@ -1,8 +1,15 @@
 # Status
 
+## owned-v1 deployed on Sepolia, 2026-12-01
+
+Deployed by the owner from protocol `main` at `af33093` (merge of ripe0x/market#21; same tree as the pinned `208d9d5`), signer `ripe0x` (`0xCB43…17F9`). Market block 12250743; core transactions in blocks 12250742–12250750, Artwork in 12250819. `deployments/owned-sepolia.json` is now `status: "deployed"`, `startBlock: "12250743"`, with `artwork` `0x4B5f…7a36`.
+
+- Readback from chain: every address holds code, and all nine runtime code hashes match the manifest; Market, Actions, Order implementation, action, AcquireAndExecute and renderer relationships match. ActionsMetadata renderer is set, admin `0xCB43…17F9`, not frozen. FeeConfig (reused from D513): 100 bps to `0xD4ba…7e72`.
+- Not yet run: the owned-v1 indexer and web app against Sepolia, and any public walkthrough. Public Sepolia still defaults to `legacy-v1`; select `NEXT_PUBLIC_MARKET_RELEASE=owned-v1`.
+
 ## Owned orders (owned-v1, D514 and D515), 2026-12-01
 
-Protocol submodule pinned to `208d9d5` (ripe0x/market#21, `claude/owned-orders-impl`). New release `owned-v1`: local manifest deployed by the devchain, Sepolia manifest an undeployed candidate. `actions-v1` manifests stay as evidence of the 2026-11-28 Sepolia deployment; this client cannot operate them.
+Protocol submodule pinned to `208d9d5` (ripe0x/market#21, `claude/owned-orders-impl`). New release `owned-v1`: local manifest deployed by the devchain; Sepolia deployed later the same day (above). `actions-v1` manifests stay as evidence of the 2026-11-28 Sepolia deployment; this client cannot operate them.
 
 - Protocol package: codecs for the fixed-size `SaleConfig`/`BidConfig`, `create(spec, value, owner)`/`createMany`, `approveToken`; no salt, prediction, activate, surrender or deposit. `readOrder` returns `owner` and `residual`.
 - Indexer: owner tracked from Actions `Transfer` (burn keeps the ending owner), `ownerExecutes`, derived payee, no Pending statuses, positions `{listings, offers, purchases}`.

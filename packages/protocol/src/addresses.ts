@@ -50,8 +50,8 @@ export function fromManifest(m: DeploymentManifest): Deployment {
 }
 
 /** Which release a chain uses by default. Local runs the current release; public Sepolia keeps its
- * historical legacy release unless a release id is selected. owned-v1 on Sepolia is an undeployed
- * candidate until its manifest says otherwise. */
+ * historical legacy release unless a release id is selected; select owned-v1 there explicitly
+ * (deployed on Sepolia 2026-12-01 from protocol main af33093, Market block 12250743). */
 export function deploymentFor(chainId: number, releaseId?: string): Deployment {
   const id = releaseId ?? (chainId === 31337 ? "owned-v1" : "legacy-v1");
   if (id === "owned-v1") {
