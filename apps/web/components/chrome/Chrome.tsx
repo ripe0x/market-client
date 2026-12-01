@@ -34,7 +34,6 @@ export function Chrome({
           <Link href="/sell" className={cx(styles.sell, sellActive && styles.sellActive)}>
             Sell
           </Link>
-          <Link href="/purchases" className={styles.sell}>Fixed-price</Link>
           <Link href="/positions" className={styles.sell}>Positions</Link>
           {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <a href={LEGACY_MARKET_URL} className={styles.sell}>Legacy positions</a> : null}
           <WalletButton />
@@ -52,7 +51,7 @@ export function Chrome({
             <Logo size={20} />
             <WalletButton />
           </div>
-          <div className={styles.mobileSearch}><Link href="/purchases">Fixed-price</Link> · <Link href="/purchases/new">New</Link> · <Link href="/positions">Positions</Link>
+          <div className={styles.mobileSearch}><Link href="/positions">Positions</Link>
             {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <> · <a href={LEGACY_MARKET_URL}>Legacy positions</a></> : null}
             <SearchField mobile />
           </div>

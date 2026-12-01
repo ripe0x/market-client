@@ -8,7 +8,6 @@ import { Positions, ApprovalsRow, Loading, ErrorNote } from "@/components/screen
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
-import { CoveredSection } from "./PurchasesView";
 import { FlowModal } from "./FlowModal";
 import { cancelSteps, topUpSteps, revokeAllSteps } from "@/data/flows";
 import type { Step as FlowStep } from "@/data/txflow";
@@ -90,9 +89,6 @@ export function PositionsView() {
         onWithdraw={onWithdraw}
         onAddFunds={(o) => setTopUp(o)}
       />
-      {IS_ACTIONS && positions.purchases && positions.purchases.length ? (
-        <div className="gutter"><CoveredSection items={positions.purchases} viewer={address} /></div>
-      ) : null}
       <ApprovalsRow
         items={approvals.map((a) => ({
           label: `Approval for all ${a.name ?? "this collection"}`,
