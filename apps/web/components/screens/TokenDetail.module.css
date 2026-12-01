@@ -116,6 +116,13 @@
   font: 500 11px/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
 }
+.actionsCard {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin-top: 16px;
+}
+
 .meta {
   margin-top: 40px;
   font-size: 14px;

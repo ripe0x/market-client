@@ -5,7 +5,7 @@ export { CollectionHeader, type CollectionHeaderProps } from "./CollectionHeader
 export { CollectionListingsTable } from "./CollectionListingsTable";
 export { OffersTable } from "./OffersTable";
 export { AcceptOffer, type AcceptOfferProps, type EligibleNft, type AcceptBreakdown } from "./AcceptOffer";
-export { TokenDetail, type TokenDetailProps, type TokenOffer, type HistoryEvent } from "./TokenDetail";
+export { TokenDetail, type TokenDetailProps, type TokenOffer, type HistoryEvent, type ActionsTokenCard } from "./TokenDetail";
 export {
   CreateListingForm,
   type CreateListingValue,

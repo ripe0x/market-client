@@ -5,7 +5,7 @@ import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
 import { eth, when, until, sameAddress, priceAt, marketAbi, fixedSchedule, type ApiFill, type ApiOrder } from "@market/protocol";
-import { TokenDetail, ErrorNote, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
+import { TokenDetail, ErrorNote, Loading, type TokenOffer, type HistoryEvent, type ActionsTokenCard } from "@/components/screens";
 import { Button, Input } from "@/components/ui";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
@@ -31,6 +31,35 @@ const statusNote = (o: ApiOrder, now: bigint): string | null => {
 };
 
 const transferEvent = getAbiItem({ abi: erc721Abi, name: "Transfer" });
+
+/** The on-chain card of the Actions token for `order` (its id is the order address). The renderer
+ * returns a data: URI, so it is decoded here; anything else shows nothing. Rendered as text and an
+ * <img> only. */
+function useActionsTokenCard(order: Address | undefined): ActionsTokenCard | null {
+  const { data: uri } = useReadContract({
+    address: DEPLOYMENT.actions,
+    abi: erc721Abi,
+    functionName: "tokenURI",
+    args: order ? [BigInt(order)] : undefined,
+    query: { enabled: !!order && !!DEPLOYMENT.actions, refetchInterval: 12_000 },
+  });
+  if (typeof uri !== "string" || !uri.startsWith("data:application/json")) return null;
+  try {
+    const comma = uri.indexOf(",");
+    const body = uri.slice(comma + 1);
+    const json = uri.slice(0, comma).endsWith(";base64") ? new TextDecoder().decode(Uint8Array.from(atob(body), (c) => c.charCodeAt(0))) : decodeURIComponent(body);
+    const j = JSON.parse(json) as { name?: unknown; image?: unknown; attributes?: unknown };
+    const image = typeof j.image === "string" && j.image.startsWith("data:image/") ? j.image : null;
+    const attributes = Array.isArray(j.attributes)
+      ? j.attributes.flatMap((a: { trait_type?: unknown; value?: unknown }) =>
+          typeof a?.trait_type === "string" ? [{ trait_type: a.trait_type, value: String(a.value) }] : [],
+        )
+      : [];
+    return { name: typeof j.name === "string" ? j.name : null, image, attributes };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The token's ownership history, newest first, from its own Transfer logs on chain (the indexer
@@ -97,6 +126,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
   const own = !!(listing && address && sameAddress(controllerOf(listing), address));
   // A live listing order still holds the NFT whether or not it is for sale (D516).
   const holding = !!listing && listing.closedAt === null;
+  const actionsCard = useActionsTokenCard(holding && listing ? listing.address : undefined);
   const ctx = { kind: "sale" as const, token: `#${tokenId}`, owner: own };
   const { flow } = useFlowUi(listing ? buySteps(listing) : [], ctx);
   const { flow: tokenFlow } = useFlowUi(listing ? buySteps(listing, 0n, false) : [], ctx);
@@ -219,6 +249,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         totalListed={moreFrom.length}
         cta={cta}
         payNote={payNote}
+        actionsToken={actionsCard}
       />
     </>
   );

@@ -24,6 +24,12 @@ export type HistoryEvent = {
   tx: `0x${string}`;
 };
 
+export type ActionsTokenCard = {
+  name: string | null;
+  image: string | null;
+  attributes: { trait_type: string; value: string }[];
+};
+
 export type TokenDetailProps = {
   nft: Addr;
   tokenId: string;
@@ -48,10 +54,12 @@ export type TokenDetailProps = {
   cta?: React.ReactNode;
   /** Show the "You pay at most…" note; hide it when the listing isn't buyable. */
   payNote?: boolean;
+  /** The Actions token of the order holding this NFT, as its on-chain tokenURI describes it. */
+  actionsToken?: ActionsTokenCard | null;
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true } =
+  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken } =
     props;
   const royaltyText = royaltyBps ? `${pct(royaltyBps)}, paid from the sale` : "No royalty";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -197,6 +205,22 @@ export function TokenDetail(props: TokenDetailProps) {
                 </div>
               ))}
             </div>
+          </>
+        )}
+
+        {actionsToken && (
+          <>
+            <div className={styles.offersHead}>
+              <span className={styles.offersTitle}>Listing's Actions token</span>
+            </div>
+            {actionsToken.image && <img className={styles.actionsCard} src={actionsToken.image} alt={actionsToken.name ?? "Actions token"} />}
+            <KeyValueRows
+              className={styles.meta}
+              rows={[
+                ...(actionsToken.name ? [{ key: "Name", value: actionsToken.name }] : []),
+                ...actionsToken.attributes.map((a) => ({ key: a.trait_type, value: a.value })),
+              ]}
+            />
           </>
         )}
 
