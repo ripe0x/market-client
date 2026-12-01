@@ -8,9 +8,9 @@ import { Positions, ApprovalsRow, Loading, ErrorNote } from "@/components/screen
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
-import { CoveredSection } from "./RightsView";
+import { CoveredSection } from "./PurchasesView";
 import { FlowModal } from "./FlowModal";
-import { cancelSteps, depositStep, topUpSteps, revokeAllSteps } from "@/data/flows";
+import { cancelSteps, topUpSteps, revokeAllSteps } from "@/data/flows";
 import type { Step as FlowStep } from "@/data/txflow";
 import { priceNow, remaining } from "@/lib/orderDisplay";
 import { DEPLOYMENT, IS_ACTIONS } from "@/lib/deployment";
@@ -70,9 +70,6 @@ export function PositionsView() {
       steps: cancelSteps(o),
       ctx: ctxOf(o),
     });
-  const onMoveNft = (o: ApiOrder) =>
-    setAction({ title: o.status === "pending" ? "Activate listing" : "Move into listing", label: o.status === "pending" ? "Activate" : `Move #${o.tokenId} into it`, steps: depositStep(o, `#${o.tokenId}`), ctx: ctxOf(o) });
-
   const suggested = topUp
     ? (() => {
         const need = priceNow(topUp, now) * BigInt(remaining(topUp)) - BigInt(topUp.balance);
@@ -91,11 +88,10 @@ export function PositionsView() {
         now={now}
         onCancel={onCancel}
         onWithdraw={onWithdraw}
-        onMoveNft={onMoveNft}
         onAddFunds={(o) => setTopUp(o)}
       />
-      {IS_ACTIONS && positions.rights && positions.rights.length ? (
-        <div className="gutter"><CoveredSection items={positions.rights} viewer={address} /></div>
+      {IS_ACTIONS && positions.purchases && positions.purchases.length ? (
+        <div className="gutter"><CoveredSection items={positions.purchases} viewer={address} /></div>
       ) : null}
       <ApprovalsRow
         items={approvals.map((a) => ({

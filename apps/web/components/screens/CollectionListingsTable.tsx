@@ -41,7 +41,7 @@ export function CollectionListingsTable({
               {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}
             </div>
             <span className={common.right}>—</span>
-            <span className={cx(common.right, common.monoMeta)}>{shortAddress(o.issuer)}</span>
+            <span className={cx(common.right, common.monoMeta)}>{shortAddress(o.owner)}</span>
             <a href={href} className={common.pill}>
               Buy
             </a>

@@ -15,7 +15,6 @@ type Action = { href?: string; label: string; primary?: boolean; onClick?: () =>
 export type PositionsCallbacks = {
   onCancel?: (o: ApiOrder) => void;
   onWithdraw?: (o: ApiOrder) => void;
-  onMoveNft?: (o: ApiOrder) => void;
   onAddFunds?: (o: ApiOrder) => void;
 };
 
@@ -30,8 +29,6 @@ export type PositionsProps = PositionsCallbacks & {
 
 const LISTING_STATUS: Record<OrderStatus, string> = {
   live: "Listed",
-  awaiting_nft: "Awaiting NFT",
-  pending: "Not active",
   not_started: "Not started",
   expired: "Expired",
   blocked: "Sale stopped",
@@ -39,7 +36,6 @@ const LISTING_STATUS: Record<OrderStatus, string> = {
   sold: "Sold",
   sold_out: "Sold out",
   exercised: "Exercised",
-  surrendered: "Surrendered",
   cancelled: "Cancelled",
   invalid: "Invalid",
 };
@@ -49,16 +45,6 @@ function listingActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
   if (isClosed(o) && !o.withdrawable) return [];
   if (o.withdrawable) return [{ label: `Withdraw ${tok}`, primary: true, onClick: () => cb.onWithdraw?.(o) }];
   if (o.status === "sold" || o.status === "exercised") return [];
-  if (o.status === "awaiting_nft")
-    return [
-      { label: `Move ${tok} into it`, primary: true, onClick: () => cb.onMoveNft?.(o) },
-      { label: "Cancel", onClick: () => cb.onCancel?.(o) },
-    ];
-  if (o.status === "pending")
-    return [
-      { label: "Activate", primary: true, onClick: () => cb.onMoveNft?.(o) },
-      { label: "Cancel and withdraw", onClick: () => cb.onCancel?.(o) },
-    ];
   // live, expired, blocked, not_started — cancel then recover (DECISIONS D15).
   return [{ label: "Cancel and withdraw", onClick: () => cb.onCancel?.(o) }];
 }

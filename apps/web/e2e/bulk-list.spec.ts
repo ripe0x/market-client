@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { injectWallet } from "./wallet";
-import { ACC, D, collections, mint, positionsOf, ownerOf, waitFor, connect, mineBlocks, listFixed, eth, setApprovalForAll, isApprovedForAll } from "./helpers";
+import { ACC, D, collections, mint, positionsOf, ownerOf, waitFor, connect, mineBlocks, setApprovalForAll, isApprovedForAll } from "./helpers";
 
 const lower = (a?: string) => (a ?? "").toLowerCase();
 const prompts = (page: Page) => page.evaluate(() => (window as unknown as { __walletPrompts: number }).__walletPrompts);
@@ -31,7 +31,7 @@ async function expectAllLive(ids: bigint[], nft: string) {
 }
 
 // Activation moves each token in with the seller's approval to ExchangeAction (D513), so a
-// listing is one createAndActivate and many are one createAndActivateMany.
+// listing is one create and many are one createMany.
 async function revoke(nft: `0x${string}`) {
   if (await isApprovedForAll(nft, ACC.me, D.exchange!)) await setApprovalForAll(ACC.me, nft, D.exchange!, false);
 }
@@ -76,23 +76,5 @@ test("once approved, a single listing is one transaction", async ({ page }) => {
   await expect(list).toBeEnabled({ timeout: 20_000 });
   await list.click();
   await expectAllLive([id], c.driftlines);
-  expect(await prompts(page)).toBe(1);
-});
-
-test("a deposited but unactivated listing is pending, not live, and activates from Positions", async ({ page }) => {
-  const c = await collections();
-  const id = await mint(c.driftlines, ACC.me);
-  const order = await listFixed(ACC.me, c.driftlines, id, eth("1"), 10000, false);
-  const status = async () => (await positionsOf(ACC.me)).listings.find((l) => lower(l.address) === lower(order))?.status;
-  // Wait for the indexer to see the deposit, then the order must still not be live.
-  expect(await waitFor(async () => (await mineBlocks(1), status()), (x) => x !== undefined && x !== "awaiting_nft", 120)).toBe("pending");
-
-  await injectWallet(page);
-  await page.goto("/positions");
-  await connect(page);
-  const row = page.locator("div", { hasText: `#${id}` }).filter({ has: page.getByRole("button", { name: "Activate", exact: true }) }).last();
-  await row.getByRole("button", { name: "Activate", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Activate", exact: true }).click();
-  await waitFor(async () => (await mineBlocks(1), status()), (s) => s === "live", 120);
   expect(await prompts(page)).toBe(1);
 });

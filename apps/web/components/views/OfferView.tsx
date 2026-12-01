@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAccount, useBalance } from "wagmi";
 import type { Address } from "viem";
 import {
-  eth, until, fixedSchedule, randomSalt, sameAddress, tx,
+  eth, until, fixedSchedule, sameAddress, tx,
   type ApiCollection, type ApiOrder, type OrderSpec,
 } from "@market/protocol";
 import { MakeOfferForm, ErrorNote, Loading, type MakeOfferValue, type LadderRow } from "@/components/screens";
@@ -39,16 +39,15 @@ export function OfferView({ nft, tokenId }: { nft: Address; tokenId?: string }) 
   const qty = single ? 1 : value.quantity;
   const amountWei = parseEth(value.amount);
   const total = amountWei * BigInt(qty);
-  // Salt and deadline anchor stay fixed while the form is open so a retry targets the same order
-  // address (bidSteps' done check); the anchor follows the chain until a flow starts.
-  const [salt] = useState(() => randomSalt());
+  // The deadline anchor stays fixed while the form is open so the offer's expiry doesn't drift each
+  // block; the anchor follows the chain until a flow starts.
   const [anchor, setAnchor] = useState(now);
   const deadline = value.expires === "Never" ? 0n : anchor + EXPIRY_SECONDS[value.expires];
 
   const spec: OrderSpec | null = address && amountWei > 0n
-    ? buildBidSpec({ issuer: address, nft, anyToken: !single, tokenId, isActions, amountWei, qty, deadline })
+    ? buildBidSpec({ nft, anyToken: !single, tokenId, isActions, amountWei, qty, deadline })
     : null;
-  const flowSteps = spec ? bidSteps(spec, salt, total) : [];
+  const flowSteps = spec ? bidSteps(spec, total) : [];
   const { flow } = useFlowUi(flowSteps, { kind: "bid" });
   useEffect(() => {
     if (!flow.running && !flow.done && !flow.error && now - anchor > 30n) setAnchor(now);
@@ -100,17 +99,16 @@ export function OfferView({ nft, tokenId }: { nft: Address; tokenId?: string }) 
   );
 }
 
-/** Build a Public bid spec funded by the order's balance (ExchangeAction). The incoming-token
- * approval a seller gives always targets ExchangeAction, never this order (A1). */
+/** Build a bid spec funded by the order's balance (ExchangeAction). Each bought token goes to the
+ * order's owner; the incoming-token approval a seller gives always targets ExchangeAction, never
+ * this order (A1). */
 function buildBidSpec(a: {
-  issuer: Address; nft: Address; anyToken: boolean; tokenId?: string; isActions: boolean;
+  nft: Address; anyToken: boolean; tokenId?: string; isActions: boolean;
   amountWei: bigint; qty: number; deadline: bigint;
 }): OrderSpec {
   return tx.bidSpec(DEPLOYMENT, {
-    issuer: a.issuer,
     nft: a.nft,
     schedule: fixedSchedule(a.amountWei),
-    recipient: a.issuer,
     maxExecutions: BigInt(a.qty),
     anyToken: a.anyToken,
     tokenId: a.anyToken ? undefined : BigInt(a.tokenId!),

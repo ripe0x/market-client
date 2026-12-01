@@ -20,13 +20,12 @@ export const deadlineOf = (o: Pick<ApiOrder, "deadline">): bigint => BigInt(o.de
 /** Whether the order has reached its deadline at `now` (exclusive boundary, chain time). */
 export const isExpired = (o: Pick<ApiOrder, "deadline">, now: bigint): boolean => isExpiredAt(deadlineOf(o), now);
 
-/** Terminal (sold/cancelled/surrendered/…) — closed on chain. */
+/** Terminal (sold/cancelled/exercised/expired) — closed on chain. */
 export const isClosed = (o: Pick<ApiOrder, "closedAt">): boolean => o.closedAt !== null;
 
-/** The party who controls a live order from the viewer's angle: a Holder (covered) order's current
- * token holder, otherwise the issuer. Used to gate "this is yours" and maintenance actions. */
-export const controllerOf = (o: Pick<ApiOrder, "issuer" | "holder" | "admission">): Address =>
-  (o.admission === "holder" && o.holder ? o.holder : o.issuer);
+/** The party who controls an order from the viewer's angle: its owner (the Actions-token holder
+ * while live, the residual once ended). Used to gate "this is yours" and maintenance actions. */
+export const controllerOf = (o: Pick<ApiOrder, "owner">): Address => o.owner;
 
 /** Executions a bid still allows (maxExecutions 0 and 1 both mean one). */
 export const remaining = (o: Pick<ApiOrder, "maxExecutions" | "executions">): number => {

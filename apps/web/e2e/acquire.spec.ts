@@ -26,7 +26,7 @@ test("buy and exercise a listed right in one transaction, delivering to an expli
   const premiumToBefore = await pub.getBalance({ address: PREMIUM_TO });
 
   await injectWallet(page); // connects as ME (account 1), the non-holder buyer
-  await page.goto(`/rights/${account}`);
+  await page.goto(`/purchases/${account}`);
   await connect(page);
 
   // The acquire section shows premium, trading fee, execution price, royalty credit, recipients

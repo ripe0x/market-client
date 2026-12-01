@@ -48,7 +48,7 @@ export function TokenDetail(props: TokenDetailProps) {
   const changing = s ? !isFixed(s) : false;
 
   const metaRows: KeyValueRow[] = [];
-  if (order) metaRows.push({ key: "Seller", value: <Address value={order.issuer} explorer={EXPLORER} /> });
+  if (order) metaRows.push({ key: "Seller", value: <Address value={order.owner} explorer={EXPLORER} /> });
   metaRows.push({ key: "Artist royalty", value: royaltyText });
   if (order)
     metaRows.push({

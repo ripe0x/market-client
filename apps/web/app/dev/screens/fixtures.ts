@@ -52,9 +52,8 @@ function sale(o: SaleOverrides): ApiOrder {
     issuer,
     action: addr(),
     actionCodehash: codehash(),
-    admission: "public",
-    holder: null,
-    residual: issuer,
+    owner: issuer,
+    ownerExecutes: false,
     config: "0x",
     deadline: "0",
     state: 1,
@@ -91,9 +90,8 @@ function bid(o: BidOverrides): ApiOrder {
     kind: "bid",
     action: addr(),
     actionCodehash: codehash(),
-    admission: "public",
-    holder: null,
-    residual: issuer,
+    owner: issuer,
+    ownerExecutes: false,
     config: "0x",
     deadline: "0",
     state: 1,
@@ -243,7 +241,7 @@ export const OFFER_LADDER = [
 // --- Positions (screen 08) ---
 export const POS_LISTINGS: ApiOrder[] = [
   sale({ nft: COLL.meridian, collectionName: "Meridian", tokenId: "15", schedule: moving(2.0, 1.0, 0.95, 20000), issuer: VIEWER as `0x${string}`, status: "live" }),
-  sale({ nft: COLL.driftlines, collectionName: "Orbitals", tokenId: "8", schedule: fixed(4.8), issuer: VIEWER as `0x${string}`, status: "awaiting_nft", escrowed: false }),
+  sale({ nft: COLL.driftlines, collectionName: "Orbitals", tokenId: "8", schedule: fixed(4.8), issuer: VIEWER as `0x${string}`, status: "live", escrowed: true }),
   sale({ nft: COLL.driftlines, collectionName: "Weave", tokenId: "3", schedule: fixed(2.1), issuer: VIEWER as `0x${string}`, status: "cancelled", closedAt: nowN - 600, withdrawable: true, escrowed: true }),
 ];
 

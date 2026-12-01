@@ -69,7 +69,7 @@ export function AcceptOffer({
         <span className={styles.num}>{eth(breakdown.offer)}</span> <span className={styles.unit}>ETH</span>
       </div>
       <div className={styles.from}>
-        From <span className={styles.mono}>{shortAddress(offer.issuer)}</span> · {remaining} remaining · {expText}
+        From <span className={styles.mono}>{shortAddress(offer.owner)}</span> · {remaining} remaining · {expText}
       </div>
 
       <div className={styles.chooseLabel}>Choose an NFT</div>
