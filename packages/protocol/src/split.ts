@@ -1,4 +1,4 @@
-// Money split for a trade, mirroring ExchangeAction/CoveredNFTPurchase. `fee` is `price*bps/1e4`
+// Money split for a trade, mirroring ExchangeAction. `fee` is `price*bps/1e4`
 // floored; `royalty` is the collection's ERC2981 answer capped at `price - fee` so a large
 // royalty cannot block trading; `proceeds = price - fee - royalty`.
 
@@ -18,7 +18,7 @@ export function split(price: bigint, feeBps: bigint | number, royaltyAsked: bigi
   return { price, fee, royalty, proceeds: price - fee - royalty };
 }
 
-/** A sale/covered limit: `price * maxRoyaltyBps / 10000`, rounded down. */
+/** A sale's royalty limit: `price * maxRoyaltyBps / 10000`, rounded down. */
 export const royaltyLimit = (price: bigint, maxRoyaltyBps: bigint | number) => (price * bps(maxRoyaltyBps)) / 10_000n;
 
 /**

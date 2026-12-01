@@ -1,4 +1,4 @@
-// Codecs for owned orders (ripe0x/market D514). An order commits an `OrderSpec` (action, deadline,
+// Codecs for owned orders (ripe0x/market D514, D516). An order commits an `OrderSpec` (action, deadline,
 // config) and is owned through its Actions token; the action-specific `config` and each execution
 // `input` are opaque `bytes`. The struct shapes for the action configs are DERIVED FROM THE
 // CONTRACT AST (src/configStructs.gen.ts, written by scripts/gen-abis.ts from `forge build --ast`),
@@ -15,14 +15,18 @@ import {
 } from "viem";
 import { exchangeActionAbi, marketAbi } from "./abis";
 import {
-  bidConfigParam, coveredConfigParam, reservedConfigParam, saleConfigParam, scheduleParam,
+  bidConfigParam, reservedConfigParam, saleConfigParam, scheduleParam,
 } from "./configStructs.gen";
 
-export { bidConfigParam, coveredConfigParam, reservedConfigParam, saleConfigParam, scheduleParam };
+export { bidConfigParam, reservedConfigParam, saleConfigParam, scheduleParam };
 
 // ---- enums (match the Solidity enums; numeric values are part of the ABI) ----
 export const Side = { Sale: 0, Bid: 1 } as const;
 export type Side = (typeof Side)[keyof typeof Side];
+/** ExchangeAction sale modes (D516): buy the order's Actions token and claim the NFT, buy only the
+ * order's Actions token, or claim as its owner. */
+export const SaleMode = { BuyAndClaim: 0, Buy: 1, Claim: 2 } as const;
+export type SaleMode = (typeof SaleMode)[keyof typeof SaleMode];
 export enum OrderState { None, Live, Completed, Canceled, Expired }
 export enum Phase { Idle, Activating, Executing, Releasing, Withdrawing }
 
@@ -37,7 +41,6 @@ export type Schedule = AbiParameterToPrimitiveType<typeof scheduleParam>;
 export type SaleConfig = AbiParameterToPrimitiveType<typeof saleConfigParam>;
 export type BidConfig = AbiParameterToPrimitiveType<typeof bidConfigParam>;
 export type ExchangeConfig = SaleConfig | BidConfig;
-export type CoveredConfig = AbiParameterToPrimitiveType<typeof coveredConfigParam>;
 export type ReservedConfig = AbiParameterToPrimitiveType<typeof reservedConfigParam>;
 
 export const encodeSaleConfig = (c: Omit<SaleConfig, "side">): Hex =>
@@ -52,19 +55,18 @@ export const exchangeSide = (b: Hex): Side => Number(decodeAbiParameters([{ type
 export const decodeExchangeConfig = (b: Hex): ExchangeConfig =>
   exchangeSide(b) === Side.Sale ? decodeSaleConfig(b) : decodeBidConfig(b);
 export const isSaleConfig = (c: ExchangeConfig): c is SaleConfig => c.side === Side.Sale;
-export const encodeCoveredConfig = (c: CoveredConfig): Hex => encodeAbiParameters([coveredConfigParam], [c]);
-export const decodeCoveredConfig = (b: Hex): CoveredConfig => decodeAbiParameters([coveredConfigParam], b)[0];
 export const encodeReservedConfig = (c: ReservedConfig): Hex => encodeAbiParameters([reservedConfigParam], [c]);
 export const decodeReservedConfig = (b: Hex): ReservedConfig => decodeAbiParameters([reservedConfigParam], b)[0];
 // ---- execution inputs (opaque bytes to Order.execute) ----
-/** ExchangeAction sale: (recipient, maxPrice, minActionTimeLeft). */
-export const saleInput = (recipient: Address, maxPrice: bigint, minActionTimeLeft = 0n): Hex =>
-  encodeAbiParameters([{ type: "address" }, { type: "uint256" }, { type: "uint64" }], [recipient, maxPrice, minActionTimeLeft]);
+/** ExchangeAction sale: (mode, recipient, maxPrice, minActionTimeLeft). */
+export const saleInput = (mode: SaleMode, recipient: Address, maxPrice: bigint, minActionTimeLeft = 0n): Hex =>
+  encodeAbiParameters(
+    [{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "uint64" }],
+    [mode, recipient, maxPrice, minActionTimeLeft],
+  );
 /** ExchangeAction bid: (tokenId, minProceeds, proceedsTo). */
 export const bidInput = (tokenId: bigint, minProceeds: bigint, proceedsTo: Address): Hex =>
   encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "address" }], [tokenId, minProceeds, proceedsTo]);
-/** CoveredNFTPurchase: (recipient). */
-export const coveredInput = (recipient: Address): Hex => encodeAbiParameters([{ type: "address" }], [recipient]);
 /** Artwork reserved operation: one change of `kind` among the `allowed` bitmask (Artwork.operation). */
 export const artworkOperation = (tokenId: bigint, kind: number, allowed: bigint): Hex =>
   encodeAbiParameters([{ type: "uint256" }, { type: "uint8" }, { type: "uint256" }], [tokenId, kind, allowed]);

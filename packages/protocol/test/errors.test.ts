@@ -26,7 +26,7 @@ describe("revertCopy", () => {
     expect(revertCopy({ name: "ERC721InsufficientApproval", args: [] }, { kind: "bid", token: "#7" })).toMatch(/ExchangeAction/);
   });
   it("explains WrongPayment with the exact price", () => {
-    expect(revertCopy({ name: "WrongPayment", args: [10n ** 18n, 0n] }, { kind: "covered" })).toMatch(/exact price/i);
+    expect(revertCopy({ name: "WrongPayment", args: [10n ** 18n, 0n] }, { kind: "reserved" })).toMatch(/exact price/i);
   });
   it("has a safe default", () => {
     expect(revertCopy({ name: "SomethingNew", args: [] }, { kind: "sale" })).toMatch(/would fail/i);

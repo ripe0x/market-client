@@ -3,19 +3,19 @@ import {
   type Address, type Hex, type PublicClient,
 } from "viem";
 import {
-  acquireAndExecuteAbi, actionsAbi, coveredNFTPurchaseAbi, exchangeActionAbi,
+  actionsAbi, exchangeActionAbi,
   feeConfigAbi, marketAbi, orderAbi, reservedActionAbi,
 } from "./abis";
 import { MULTICALL3, type Deployment } from "./addresses";
 import {
   OrderState, Phase, Side, exchangeSide,
-  type ExchangeConfig, type Quote,
+  type ExchangeConfig, type Quote, type Schedule,
 } from "./config";
 import { erc721Abi, INTERFACE, KNOWN_INCOMPATIBLE } from "./erc721";
 
 export class OrderCheckError extends Error {}
 
-export type ActionKind = "sale" | "bid" | "covered" | "reserved" | "unknown";
+export type ActionKind = "sale" | "bid" | "reserved" | "unknown";
 
 /** Classify an order's bound action against the deployment's known implementations. For an
  * ExchangeAction order the side comes from its decoded config. */
@@ -24,7 +24,6 @@ export function actionKindOf(d: Deployment, action: Address, config?: Hex): Acti
     if (!config) return "unknown";
     return exchangeSide(config) === Side.Sale ? "sale" : "bid";
   }
-  if (d.coveredNFTPurchase && isAddressEqual(action, d.coveredNFTPurchase)) return "covered";
   if (d.reservedAction && isAddressEqual(action, d.reservedAction)) return "reserved";
   return "unknown";
 }
@@ -98,9 +97,21 @@ export async function readOrder(
   };
 }
 
-/** Whether only the owner may execute this order (the action's rule). */
+/** Whether only the owner may execute this order (the action's rule). A sale is bought by anyone
+ * and claimed only by its owner, so it reports false. */
 export const ownerExecutes = (kind: ActionKind, reservedOwnerOnly?: boolean) =>
-  kind === "covered" || (kind === "reserved" && !!reservedOwnerOnly);
+  kind === "reserved" && !!reservedOwnerOnly;
+
+export type Ask = { schedule: Schedule; seller: Address; expiry: bigint; active: boolean; maxRoyaltyBps: number };
+
+/** The asking price that applies to a sale order's Actions token now (D516): set by its current
+ * owner, unexpired, order live. Read from chain; never trust an indexer copy before a write. */
+export async function askOf(client: PublicClient, d: Deployment, order: Address): Promise<Ask> {
+  const [schedule, seller, expiry, active, maxRoyaltyBps] = await client.readContract({
+    address: d.exchange!, abi: exchangeActionAbi, functionName: "askOf", args: [order],
+  });
+  return { schedule, seller, expiry, active, maxRoyaltyBps };
+}
 
 /** block.timestamp >= deadline is expired; deadline 0 never expires. Use with a fresh block time
  * so a delayed indexer never hides expiry. */
@@ -129,12 +140,11 @@ export function orderFeeBps(info: Pick<OrderInfo, "activationTerms" | "kind">): 
 export const bidExecutions = (client: PublicClient, d: Deployment, order: Address) =>
   client.readContract({ address: d.exchange!, abi: exchangeActionAbi, functionName: "executions", args: [order] });
 
-/** Checks each deployed contract's runtime code hash and wiring against the actions-v1 manifest. */
+/** Checks each deployed contract's runtime code hash and wiring against the release manifest. */
 export async function verifyDeployment(client: PublicClient, d: Deployment): Promise<string[]> {
   if (await client.getChainId() !== d.chainId) return ["chainId"];
   const names: (keyof typeof d.codehash)[] = [
-    "market", "actions", "orderImplementation", "feeConfig", "exchange", "coveredNFTPurchase", "reservedAction",
-    ...(d.acquireAndExecute ? (["acquireAndExecute"] as const) : []),
+    "market", "actions", "orderImplementation", "feeConfig", "exchange", "reservedAction",
     ...(d.fillVerifier ? (["fillVerifier"] as const) : []),
   ];
   const bad: string[] = [];
@@ -153,13 +163,7 @@ export async function verifyDeployment(client: PublicClient, d: Deployment): Pro
     { address: d.exchange!, abi: exchangeActionAbi, functionName: "market", expected: d.market },
     { address: d.exchange!, abi: exchangeActionAbi, functionName: "fees", expected: d.feeConfig },
     { address: d.exchange!, abi: exchangeActionAbi, functionName: "actions", expected: d.actions! },
-    { address: d.coveredNFTPurchase!, abi: coveredNFTPurchaseAbi, functionName: "market", expected: d.market },
     { address: d.reservedAction!, abi: reservedActionAbi, functionName: "market", expected: d.market },
-    ...(d.acquireAndExecute ? [
-      { address: d.acquireAndExecute, abi: acquireAndExecuteAbi, functionName: "market", expected: d.market },
-      { address: d.acquireAndExecute, abi: acquireAndExecuteAbi, functionName: "exchange", expected: d.exchange! },
-      { address: d.acquireAndExecute, abi: acquireAndExecuteAbi, functionName: "covered", expected: d.coveredNFTPurchase! },
-    ] : []),
   ];
   const results = await client.multicall({ multicallAddress: MULTICALL3, contracts: rels.map(({ expected, ...c }) => c) as never, allowFailure: true }) as unknown as { status: "success" | "failure"; result?: unknown }[];
   for (let i = 0; i < rels.length; i++) {

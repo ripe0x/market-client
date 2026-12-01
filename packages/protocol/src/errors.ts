@@ -1,14 +1,14 @@
 import { decodeErrorResult, type Hex } from "viem";
 import {
-  acquireAndExecuteAbi, actionsAbi, coveredNFTPurchaseAbi, erc721ErrorsAbi, exchangeActionAbi,
+  actionsAbi, erc721ErrorsAbi, exchangeActionAbi,
   feeConfigAbi, marketAbi, orderAbi, reservedActionAbi, reservedActionTargetAbi,
 } from "./abis";
 import { eth, pct, when } from "./format";
 
 /** Every custom error a Market transaction can revert with, for decoding raw revert data. */
 export const revertAbi = [
-  ...orderAbi, ...marketAbi, ...exchangeActionAbi, ...coveredNFTPurchaseAbi, ...reservedActionAbi,
-  ...actionsAbi, ...feeConfigAbi, ...acquireAndExecuteAbi, ...reservedActionTargetAbi, ...erc721ErrorsAbi,
+  ...orderAbi, ...marketAbi, ...exchangeActionAbi, ...reservedActionAbi,
+  ...actionsAbi, ...feeConfigAbi, ...reservedActionTargetAbi, ...erc721ErrorsAbi,
 ].filter((x) => x.type === "error");
 
 export type Revert =
@@ -48,7 +48,7 @@ export function decodeRevert(err: unknown): Revert {
 }
 
 export type ErrorContext = {
-  kind: "sale" | "bid" | "covered" | "reserved" | "action";
+  kind: "sale" | "bid" | "reserved" | "action";
   /** "#212" */
   token?: string;
   /** Viewer owns the order (issuer / holder). */
@@ -61,7 +61,7 @@ export type ErrorContext = {
  * reset.
  */
 export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
-  const thing = ctx.kind === "sale" ? "listing" : ctx.kind === "bid" ? "offer" : ctx.kind === "covered" ? "purchase right" : ctx.kind === "reserved" ? "reserved action" : "action";
+  const thing = ctx.kind === "sale" ? "listing" : ctx.kind === "bid" ? "offer" : ctx.kind === "reserved" ? "reserved action" : "action";
   const a = "args" in r ? r.args : [];
   const big = (i: number) => (typeof a[i] === "bigint" ? (a[i] as bigint) : 0n);
   switch (r.name) {
@@ -99,7 +99,7 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
       return "The payment was below the price. Nothing was bought.";
     case "RoyaltyAboveLimit":
       return ctx.owner
-        ? "Stopped: the collection's royalty is above your limit. Cancel and list again to sell."
+        ? "Stopped: the collection's royalty is above your limit. Set a new price to sell."
         : "Stopped: the collection's royalty is above the seller's limit.";
     case "BelowMinProceeds":
       return "The price or royalty changed before this confirmed. Nothing was sold.";
@@ -108,7 +108,6 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "NotHeld":
       return ctx.kind === "bid" ? `You no longer hold ${ctx.token ?? "this NFT"}.` : "The order no longer holds this NFT.";
     case "NotEscrowed":
-    case "NotCovered":
       return ctx.owner ? "Deposit the NFT into the order before activating." : "This order is not holding its NFT.";
     case "NotDelivered":
       return "The collection did not complete the transfer. Nothing changed.";
@@ -117,14 +116,24 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "FeeAboveMax":
       return `The trading fee (${pct(big(0))}) is above this ${thing}'s cap (${pct(big(1))}).`;
     case "UnexpectedValue":
-      return "A bid execution takes no ETH.";
+      return ctx.kind === "sale" ? "Claiming takes no ETH." : "A bid execution takes no ETH.";
+    case "NotForSale":
+      return ctx.owner ? `This ${thing} has no price set by you. Set a price to sell.` : `This ${thing} is not for sale right now.`;
+    case "OwnerBuys":
+      return "You own this listing. Claim the NFT instead of buying it.";
+    case "ClaimRequired":
+      return "This listing sells another order's Actions token, so it must be bought and claimed together.";
+    case "NotSale":
+      return "Only a listing can have an asking price.";
+    case "NotOwner":
+      return "Only the owner of this order's Actions token can do that.";
     case "ActionNotLive":
       return "The underlying action is no longer live, so its token can't move.";
     case "ActionTimeLeft":
       return "The underlying action has less time left than required.";
     case "InvalidLifetime":
       return "A minimum lifetime applies only to Actions tokens.";
-    // ---- Covered / reserved ----
+    // ---- Reserved ----
     case "WrongPayment":
       return `Send the exact price (${eth(big(0), "up")} ETH).`;
     case "BadRecipient":
@@ -135,13 +144,6 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
       return "The target contract's code changed. Nothing changed.";
     case "NotConsumed":
       return "The target did not record the action as performed.";
-    // ---- AcquireAndExecute ----
-    case "PriceAboveLimit":
-      return `The premium or total exceeded your limit (premium ${eth(big(0), "up")} ETH). Nothing was bought.`;
-    case "Mismatch":
-      return "The listing or account no longer matches. Refresh and try again.";
-    case "RefundFailed":
-      return "The refund recipient refused ETH. Nothing changed.";
     // ---- ERC721 ----
     case "ERC721InsufficientApproval":
       return `Approve ${ctx.token ?? "the NFT"} for ExchangeAction first.`;

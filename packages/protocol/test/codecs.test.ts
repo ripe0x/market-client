@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { decodeAbiParameters, getAddress, type Address } from "viem";
 import {
-  Side, artworkOperation, bidConfigParam, decodeCoveredConfig, decodeExchangeConfig, decodeReservedConfig,
-  decodeSaleConfig, encodeCoveredConfig, encodeReservedConfig, exchangeSide, saleConfigParam, saleInput, bidInput,
-  coveredInput, scheduleParam,
+  Side, SaleMode, artworkOperation, bidConfigParam, decodeExchangeConfig, decodeReservedConfig,
+  decodeSaleConfig, encodeReservedConfig, exchangeSide, saleConfigParam, saleInput, bidInput,
+  scheduleParam,
 } from "../src/config";
 import * as tx from "../src/tx";
 import type { Deployment } from "../src/addresses";
 
 const A = (n: number) => getAddress(`0x${n.toString(16).padStart(40, "0")}`) as Address;
-const d = { exchange: A(0xe), coveredNFTPurchase: A(0xc), reservedAction: A(0x5) } as unknown as Deployment;
+const d = { exchange: A(0xe), reservedAction: A(0x5) } as unknown as Deployment;
 const sched = { startPrice: 10n ** 18n, endPrice: 5n * 10n ** 17n, startTime: 100n, endTime: 200n };
 
 describe("exchange config round-trips", () => {
@@ -38,11 +38,7 @@ describe("exchange config round-trips", () => {
   });
 });
 
-describe("covered/reserved round-trips", () => {
-  it("covered", () => {
-    const c = { nft: A(2), tokenId: 1n, price: 10n ** 17n, maxRoyaltyBps: 250 };
-    expect(decodeCoveredConfig(encodeCoveredConfig(c))).toEqual(c);
-  });
+describe("reserved round-trips", () => {
   it("reserved", () => {
     const c = { target: A(4), operation: "0xdeadbeef" as const, price: 10n ** 17n, targetValue: 10n ** 16n, ownerOnly: true };
     expect(decodeReservedConfig(encodeReservedConfig(c))).toEqual(c);
@@ -62,10 +58,21 @@ describe("creation calls", () => {
 });
 
 describe("execution inputs", () => {
-  it("sale/bid/covered inputs decode", () => {
-    expect(decodeAbiParameters([{ type: "address" }, { type: "uint256" }, { type: "uint64" }], saleInput(A(3), 5n, 9n))).toEqual([A(3), 5n, 9n]);
+  it("sale/bid inputs decode", () => {
+    const sale = [{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "uint64" }] as const;
+    expect(decodeAbiParameters(sale, saleInput(SaleMode.Buy, A(3), 5n, 9n))).toEqual([1, A(3), 5n, 9n]);
     expect(decodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "address" }], bidInput(1n, 2n, A(3)))).toEqual([1n, 2n, A(3)]);
-    expect(decodeAbiParameters([{ type: "address" }], coveredInput(A(3)))).toEqual([A(3)]);
+  });
+  it("sale calls pick the mode: buy claims, buyActionsToken does not, claim is free", () => {
+    const sale = [{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "uint64" }] as const;
+    const mode = (c: { args: readonly [`0x${string}`] }) => decodeAbiParameters(sale, c.args[0])[0];
+    expect(mode(tx.buy(A(7), A(3), 5n))).toBe(SaleMode.BuyAndClaim);
+    expect(tx.buy(A(7), A(3), 5n).value).toBe(5n);
+    expect(mode(tx.buyActionsToken(A(7), A(3), 5n))).toBe(SaleMode.Buy);
+    expect(mode(tx.claim(A(7), A(3)))).toBe(SaleMode.Claim);
+    expect(tx.claim(A(7), A(3)).value).toBe(0n);
+    expect(tx.setAsk(d, A(7), sched, 0n, 500)).toMatchObject({ address: A(0xe), functionName: "setAsk", args: [A(7), sched, 0n, 500] });
+    expect(tx.cancelAsk(d, A(7))).toMatchObject({ address: A(0xe), functionName: "cancelAsk", args: [A(7)] });
   });
 });
 

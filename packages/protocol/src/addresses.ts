@@ -6,11 +6,13 @@ import actionsLocal from "../../../deployments/actions-local.json" with { type: 
 import actionsCandidate from "../../../deployments/actions-sepolia.json" with { type: "json" };
 import ownedLocal from "../../../deployments/owned-local.json" with { type: "json" };
 import ownedCandidate from "../../../deployments/owned-sepolia.json" with { type: "json" };
+import salesLocal from "../../../deployments/sales-local.json" with { type: "json" };
+import salesCandidate from "../../../deployments/sales-sepolia.json" with { type: "json" };
 
-// legacy-v1 (order-only), rights-v1 and actions-v1 (D513, deployed on Sepolia 2026-11-28) are
-// historical and kept loadable as evidence, but the owned-orders client code cannot operate them:
-// their ABIs differ. owned-v1 (D514) is the current release.
-export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1" | "owned-v1";
+// legacy-v1 (order-only), rights-v1, actions-v1 (D513, Sepolia 2026-11-28) and owned-v1 (D514,
+// Sepolia 2026-12-01) are historical and kept loadable as evidence, but this client cannot operate
+// them: their ABIs differ. sales-v1 (D516, a listing sells its order's Actions token) is current.
+export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1" | "owned-v1" | "sales-v1";
 
 /** Every contract any manifest may name. The unified (actions-v1) client reads the first group;
  * the legacy/rights names stay so their manifests still load. */
@@ -50,10 +52,14 @@ export function fromManifest(m: DeploymentManifest): Deployment {
 }
 
 /** Which release a chain uses by default. Local runs the current release; public Sepolia keeps its
- * historical legacy release unless a release id is selected; select owned-v1 there explicitly
- * (deployed on Sepolia 2026-12-01 from protocol main af33093, Market block 12250743). */
+ * historical legacy release unless a release id is selected. sales-v1 on Sepolia is an undeployed
+ * candidate until its manifest says deployed. */
 export function deploymentFor(chainId: number, releaseId?: string): Deployment {
-  const id = releaseId ?? (chainId === 31337 ? "owned-v1" : "legacy-v1");
+  const id = releaseId ?? (chainId === 31337 ? "sales-v1" : "legacy-v1");
+  if (id === "sales-v1") {
+    if (chainId === 31337) return fromManifest(salesLocal);
+    if (chainId === 11155111) return fromManifest(salesCandidate);
+  }
   if (id === "owned-v1") {
     if (chainId === 31337) return fromManifest(ownedLocal);
     if (chainId === 11155111) return fromManifest(ownedCandidate);
