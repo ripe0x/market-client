@@ -29,13 +29,13 @@ const deadlineLabel = (deadline: bigint, now: bigint) =>
   deadline === 0n ? "Perpetual" : `${new Date(Number(deadline) * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC")} · ${until(deadline, now)}`;
 
 /** Fixed-price purchase orders a wallet issued or owns. Used on the positions page too. */
-export function CoveredSection({ items, title = "Purchases" }: { items: ApiOrder[]; viewer?: Address; title?: string }) {
+export function CoveredSection({ items, title = "Fixed-price purchases" }: { items: ApiOrder[]; viewer?: Address; title?: string }) {
   const now = useHead();
   return (
     <section className={styles.section}>
       <h2>{title}</h2>
       {!items.length ? (
-        <p className={styles.note}>No purchases here yet.</p>
+        <p className={styles.note}>No fixed-price purchases yet.</p>
       ) : (
         <table className={styles.table}>
           <thead><tr><th>Purchase</th><th>Status</th><th>Price</th><th>Deadline</th></tr></thead>
@@ -66,7 +66,7 @@ export function PurchasesView() {
   return (
     <>
       <header className={styles.header}>
-        <h1>Purchases</h1>
+        <h1>Fixed-price purchases</h1>
         <p>Own a fixed-price purchase now. Pay its price before the deadline to receive the underlying NFT.</p>
       </header>
       <div className={styles.toolbar}>
@@ -76,7 +76,7 @@ export function PurchasesView() {
         <input aria-label="Backing account address" placeholder="Backing account address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
         {isAddress(lookup) ? <Button variant="text" href={`/purchases/${getAddress(lookup)}`}>Inspect purchase</Button> : null}
       </div>
-      <CoveredSection items={positions?.purchases ?? []} viewer={address} title="Your purchases" />
+      <CoveredSection items={positions?.purchases ?? []} viewer={address} title="Your fixed-price purchases" />
     </>
   );
 }
@@ -150,8 +150,8 @@ export function PurchaseDetailView({ account }: { account: Address }) {
   return (
     <>
       <header className={styles.header}>
-        <Link href="/purchases">← Purchases</Link>
-        <h1>Purchase of {cfg.nft ? `#${cfg.tokenId}` : "NFT"}</h1>
+        <Link href="/purchases">← Fixed-price purchases</Link>
+        <h1>Fixed-price purchase of {cfg.nft ? `#${cfg.tokenId}` : "NFT"}</h1>
         <p>Deadline: {deadlineLabel(info.deadline, now)}</p>
         <p className={styles.mono}>{account}</p>
       </header>

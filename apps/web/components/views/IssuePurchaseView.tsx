@@ -48,7 +48,7 @@ export function IssuePurchaseView() {
   const frozen = flow.running || flow.states[0] === "done";
   const field = (name: keyof Form, value: string | number) => setForm(f => ({ ...f, [name]: value }));
   return <>
-    <header className={styles.header}><Link href="/purchases">← Purchases</Link><h1>New purchase</h1><p>Commit an nft to a fixed price. The owner can sell the purchase or pay that price before the deadline to receive the nft.</p></header>
+    <header className={styles.header}><Link href="/purchases">← Fixed-price purchases</Link><h1>New fixed-price purchase</h1><p>Commit an nft to a fixed price. The owner can sell the purchase or pay that price before the deadline to receive the nft.</p></header>
     {!IS_ACTIONS ? <ErrorNote>This release doesn&apos;t support fixed-price purchases.</ErrorNote> : !address ? <ErrorNote>Connect your wallet to create a purchase.</ErrorNote> : <div className={styles.layout}>
       <div className={styles.main}>
         <label className={styles.label}>Owned nft<select aria-label="Owned nft" disabled={frozen} value="" onChange={e => { const [nft = "", tokenId = ""] = e.target.value.split(":"); setForm(f => ({ ...f, nft, tokenId })); }}><option value="">Choose an owned nft, or enter its address below</option>{owned.data?.map(n => <option key={`${n.nft}:${n.tokenId}`} value={`${n.nft}:${n.tokenId}`}>{n.collectionName ?? n.nft} #{n.tokenId}</option>)}</select></label>
