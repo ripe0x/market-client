@@ -1,7 +1,7 @@
 "use client";
 
-import { useAccount } from "wagmi";
-import type { Address } from "viem";
+import { useAccount, useReadContract } from "wagmi";
+import { erc721Abi, type Address } from "viem";
 import { eth, when, until, sameAddress, priceAt, type ApiOrder } from "@market/protocol";
 import { TokenDetail, ErrorNote, Loading, type TokenOffer } from "@/components/screens";
 import { Button } from "@/components/ui";
@@ -32,6 +32,13 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
   const token = useIndexer<TokenView>(paths.token(nft, tokenId)).data;
   const meta = useApi<{ name: string | null; image: string | null }>(`/api/nfts/token?nft=${nft}&id=${tokenId}`).data;
   const royaltyBps = useRoyaltyBps(nft, tokenId);
+  const holder = useReadContract({
+    address: nft,
+    abi: erc721Abi,
+    functionName: "ownerOf",
+    args: [BigInt(tokenId)],
+    query: { refetchInterval: 12_000 },
+  }).data;
   const moreFrom = useIndexer<{ items: ApiOrder[] }>(paths.listings({ collection: nft, limit: 7 })).data?.items ?? [];
 
   const listing = token?.listing ?? null;
@@ -53,6 +60,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
     </Button>
   );
 
+  const mine = !!holder && sameAddress(holder, address);
   const buyable = listing && listing.status === "live" && !own && !royaltyBlocked;
   const note = royaltyBlocked
     ? "Sale stopped: the collection's royalty is above the seller's limit."
@@ -68,6 +76,15 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
       </>
     );
     payNote = true;
+  } else if (mine) {
+    cta = (
+      <>
+        <ErrorNote emphasis>You own this.</ErrorNote>
+        <Button href={`/sell?nft=${nft}&id=${tokenId}`} size="desktop" block>
+          List for sale
+        </Button>
+      </>
+    );
   } else {
     cta = (
       <>
@@ -96,6 +113,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         collectionName={token.collectionName}
         now={now}
         order={listing}
+        holder={holder}
         mediaSrc={meta?.image ?? undefined}
         royaltyBps={royaltyBps}
         offers={offers}

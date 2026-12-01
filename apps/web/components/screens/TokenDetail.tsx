@@ -31,6 +31,8 @@ export type TokenDetailProps = {
   moreFrom?: ApiOrder[];
   moreFromMedia?: (o: ApiOrder) => string | null | undefined;
   totalListed?: number;
+  /** Current on-chain holder of the token, shown when it is not listed. */
+  holder?: Addr | null;
   /** Override the Buy/Make offer CTAs (the lead injects the live-quoted buy button). */
   cta?: React.ReactNode;
   /** Show the "You pay at most…" note; hide it when the listing isn't buyable. */
@@ -38,7 +40,7 @@ export type TokenDetailProps = {
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true } =
+  const { nft, tokenId, collectionName, now, order, holder, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true } =
     props;
   const royaltyText = royaltyBps ? `${pct(royaltyBps)}, paid from the sale` : "No royalty";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -48,9 +50,10 @@ export function TokenDetail(props: TokenDetailProps) {
   const changing = s ? !isFixed(s) : false;
 
   const metaRows: KeyValueRow[] = [];
-  if (order) metaRows.push({ key: "Seller", value: <Address value={order.owner} explorer={EXPLORER} /> });
+  if (listed) metaRows.push({ key: "Seller", value: <Address value={order.owner} explorer={EXPLORER} /> });
+  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
   metaRows.push({ key: "Artist royalty", value: royaltyText });
-  if (order)
+  if (listed)
     metaRows.push({
       key: "Held in",
       value: (
@@ -59,7 +62,7 @@ export function TokenDetail(props: TokenDetailProps) {
         </>
       ),
     });
-  if (order)
+  if (listed)
     metaRows.push({ key: "Expires", value: until(deadlineOf(order), now) });
   metaRows.push({
     key: "Contract and token",
