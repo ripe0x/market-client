@@ -28,7 +28,7 @@ test("create a listing, then it is live", async ({ page }, info) => {
   // The listing becomes live for this account and the token is escrowed in its order.
   const pos = await waitFor(
     () => positionsOf(ACC.me),
-    (p) => p.listings.some((l) => l.tokenId === id.toString() && lower(l.nft) === lower(c.driftlines) && (l.status === "live" || l.status === "awaiting_nft")),
+    (p) => p.listings.some((l) => l.tokenId === id.toString() && lower(l.nft) === lower(c.driftlines) && l.status === "live"),
   );
   const listing = pos.listings.find((l) => l.tokenId === id.toString() && lower(l.nft) === lower(c.driftlines))!;
   await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(listing.address));

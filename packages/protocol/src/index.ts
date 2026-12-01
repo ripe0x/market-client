@@ -9,4 +9,4 @@ export * from "./orders";
 export * from "./schedule";
 export * from "./split";
 export * as tx from "./tx";
-export { randomSalt, gasWithHeadroom, SpecError, type ContractCall } from "./tx";
+export { gasWithHeadroom, SpecError, type ContractCall } from "./tx";

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { injectWallet } from "./wallet";
 import { ACC, D, collections, mint, mineBlocks, waitFor, connect, ownerOf, positionsOf, warpPast, blockTime, eth, wallet, pub, chain, waitIndexer } from "./helpers";
-import { tx, randomSalt, fixedSchedule, predictOrderAddress } from "@market/protocol";
+import { tx, fixedSchedule } from "@market/protocol";
 
 const lower = (a: string) => a.toLowerCase();
 
@@ -9,13 +9,18 @@ test("recover the NFT from a live listing past its deadline", async ({ page }) =
   const c = await collections();
   const id = await mint(c.driftlines, ACC.me);
   const deadline = (await blockTime()) + 3600n;
-  const spec = tx.saleSpec(D, { issuer: ACC.me, nft: c.driftlines, tokenId: id, schedule: fixedSchedule(eth("1")), proceedsTo: ACC.me, maxRoyaltyBps: 10000, deadline });
-  const salt = randomSalt();
-  const order = (await predictOrderAddress(pub, D, ACC.me, spec, salt)) as `0x${string}`;
-  for (const call of [tx.create(D, spec, salt), tx.depositNft(c.driftlines, ACC.me, order, id), tx.activate(order)]) {
-    const hash = await wallet(ACC.me).writeContract({ ...(call as object), account: ACC.me, chain } as never);
+  const spec = tx.saleSpec(D, { nft: c.driftlines, tokenId: id, schedule: fixedSchedule(eth("1")), maxRoyaltyBps: 10000, deadline });
+  const create = tx.create(D, spec);
+  const send = async (call: object) => {
+    const hash = await wallet(ACC.me).writeContract({ ...call, account: ACC.me, chain } as never);
     await pub.waitForTransactionReceipt({ hash });
-  }
+  };
+  // The listing pulls the token during create, so approve first; then the simulated address is the
+  // one create deploys (approval does not move Market's nonce).
+  await send(tx.approveToken(c.driftlines, D.exchange!, id));
+  const { result } = await pub.simulateContract({ ...(create as object), account: ACC.me } as never);
+  const order = result as `0x${string}`;
+  await send(create);
   await warpPast(deadline);
   await mineBlocks();
   await waitIndexer(process.env.E2E_INDEXER_URL);

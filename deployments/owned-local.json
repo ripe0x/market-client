@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "releaseId": "owned-v1",
+  "chainId": 31337,
+  "name": "Local",
+  "protocolCommit": "208d9d50463e8986cee4a511b06a96f3838be50a",
+  "status": "deployed",
+  "startBlock": "1",
+  "contracts": {
+    "market": {
+      "address": "0x1865bE19E08c355A0A9197B8aFd49AB0C8Ad3CDB",
+      "codehash": "0xd326d78304307546fdf5b25a0cab26a3714e589e6de8dd886d3893fc04ba34f6"
+    },
+    "orderImplementation": {
+      "address": "0x94827952231667c2b35AeA7Fc825B31782967447",
+      "codehash": "0xa28aed45205728fc25436057c03acfbd640d2058eb2c1d6c4f7a026e14403d55"
+    },
+    "actions": {
+      "address": "0x3723bC6Fc42246C324557BE4Edd74bc6E0aa6473",
+      "codehash": "0xb3cdef31ff63755475135d79c930dd1b067f4581c5209a4ab847099e481b6594"
+    },
+    "feeConfig": {
+      "address": "0xab7494a3Af234eEFC55C6de6D824A9c1ffc7B179",
+      "codehash": "0xb22a316734ba058e071db380bef6d9da389f8ebbf771f14341eb65f7853fa3dd"
+    },
+    "exchange": {
+      "address": "0x9689b4C72007b2Fb842e606ec735b15C93088923",
+      "codehash": "0xd1d0b42865f027c17934d4b13b60399ce91e819eafff250daeb463e6c69af60a"
+    },
+    "coveredNFTPurchase": {
+      "address": "0x3adc07CFD09c947c2B0EbA680042CF3C9c811C49",
+      "codehash": "0x75207ba21c3e3d48adbaa56df5b38b42f756e18965edc57e56cca8241f0b95f2"
+    },
+    "reservedAction": {
+      "address": "0x00E011e5264809fBC60b87238e366711fD99e6a5",
+      "codehash": "0xe72bf3f6cfad60be5c537b2d3cc0db4c6ad44c76e4313f19fbe0712991d2b0a8"
+    },
+    "acquireAndExecute": {
+      "address": "0xe756a922Bda907c5e1A7204f9A55eEf15b05Bbb7",
+      "codehash": "0xea2a5bb416cbcd515c32b9b7e944f16c499561fb1ab01d22bfc3fd72e4d150b4"
+    },
+    "fillVerifier": {
+      "address": "0x255445e486aFe67a7265470cfA802f0EcFb8c07B",
+      "codehash": "0x5c467510a657e1ae31365a293d1afc917aaa5a7e5fc5d2315c3160015d37734b"
+    }
+  },
+  "relationships": {
+    "market.implementation": "0x94827952231667c2b35AeA7Fc825B31782967447",
+    "market.actions": "0x3723bC6Fc42246C324557BE4Edd74bc6E0aa6473",
+    "actions.market": "0x1865bE19E08c355A0A9197B8aFd49AB0C8Ad3CDB",
+    "exchange.market": "0x1865bE19E08c355A0A9197B8aFd49AB0C8Ad3CDB",
+    "exchange.fees": "0xab7494a3Af234eEFC55C6de6D824A9c1ffc7B179",
+    "exchange.actions": "0x3723bC6Fc42246C324557BE4Edd74bc6E0aa6473",
+    "coveredNFTPurchase.market": "0x1865bE19E08c355A0A9197B8aFd49AB0C8Ad3CDB",
+    "reservedAction.market": "0x1865bE19E08c355A0A9197B8aFd49AB0C8Ad3CDB",
+    "acquireAndExecute.market": "0x1865bE19E08c355A0A9197B8aFd49AB0C8Ad3CDB",
+    "acquireAndExecute.exchange": "0x9689b4C72007b2Fb842e606ec735b15C93088923",
+    "acquireAndExecute.covered": "0x3adc07CFD09c947c2B0EbA680042CF3C9c811C49"
+  },
+  "rpcUrl": "http://127.0.0.1:8645",
+  "explorer": null
+}

@@ -22,10 +22,10 @@ export const parseEth = (s: string): bigint => {
 };
 
 /**
- * In the unified model a schedule carries only price movement; the order's expiry is its own
- * `deadline`, not part of the schedule (protocol `schedule.ts`). A fixed listing uses a
- * start-less fixed schedule so clock skew never makes it `NotStarted`; a changing one anchors
- * start/end to `anchor` (captured once so the predicted order address is stable across blocks).
+ * A schedule carries only price movement; the order's expiry is its own `deadline`, not part of
+ * the schedule (protocol `schedule.ts`). A fixed listing uses a start-less fixed schedule so clock
+ * skew never makes it `NotStarted`; a changing one anchors start/end to `anchor` (captured once so
+ * the price curve and deadline stay stable across blocks while the form is open).
  */
 export function buildSchedule(value: CreateListingValue, anchor: bigint): Schedule {
   const start = parseEth(value.startPrice);
@@ -38,19 +38,18 @@ export function buildDeadline(value: CreateListingValue, anchor: bigint): bigint
   return value.expires === "Never" ? 0n : anchor + EXPIRES_SECONDS[value.expires];
 }
 
-/** Assemble the sale OrderSpec from the create-listing form (PLAN §6.1), via the validated preset. */
+/** Assemble the sale OrderSpec from the create-listing form (PLAN §6.1), via the validated preset.
+ * Proceeds go to the order's owner at execution, so the spec names no recipient (D514). */
 export function buildSaleSpec(
   d: Deployment,
   value: CreateListingValue,
-  args: { nft: Address; tokenId: bigint; proceedsTo: Address },
+  args: { nft: Address; tokenId: bigint },
   anchor: bigint,
 ): OrderSpec {
   return tx.saleSpec(d, {
-    issuer: args.proceedsTo,
     nft: args.nft,
     tokenId: args.tokenId,
     schedule: buildSchedule(value, anchor),
-    proceedsTo: args.proceedsTo,
     maxRoyaltyBps: value.maxRoyaltyBps,
     deadline: buildDeadline(value, anchor),
   });

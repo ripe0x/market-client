@@ -7,7 +7,7 @@
 import { decodeRevert, gasWithHeadroom, revertCopy, verifyDeployment, type ContractCall, type ErrorContext } from "@market/protocol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { encodeFunctionData, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
+import { encodeFunctionData, type Address, type Hex, type PublicClient, type TransactionReceipt, type WalletClient } from "viem";
 import { usePublicClient, useWalletClient } from "wagmi";
 import { useAddRecentTransaction } from "@rainbow-me/rainbowkit";
 import { DEPLOYMENT } from "@/lib/deployment";
@@ -41,6 +41,9 @@ export type FlowState = {
   /** Muted note, e.g. "Cancelled in wallet." */
   note: string | null;
   hashes: Hex[];
+  /** Confirmed receipts of this run, in order. Lets a caller read the created order address from
+   * the Market `Created` log (owned orders have no predicted address). */
+  receipts: TransactionReceipt[];
   running: boolean;
   done: boolean;
 };
@@ -96,6 +99,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
     error: null,
     note: null,
     hashes: [],
+    receipts: [],
     running: false,
     done: false,
   });
@@ -125,9 +129,10 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
     const todo = steps.map((_, i) => i).filter((i) => !done[i]);
 
     let block = 0n;
+    const runReceipts: TransactionReceipt[] = [];
     try {
-      // Atomic batch: every remaining call must be buildable now (later steps use predicted
-      // addresses) and the batch must simulate as a whole.
+      // Atomic batch: every remaining call must be buildable now (a later step cannot read an
+      // earlier step's on-chain effect) and the batch must simulate as a whole.
       if (await pub.getChainId() !== DEPLOYMENT.chainId || wallet.chain?.id !== DEPLOYMENT.chainId)
         throw new Stop("Switch to the selected network before signing.");
       if (DEPLOYMENT.startBlock === null || (await verifyDeployment(pub, DEPLOYMENT)).length)
@@ -157,12 +162,13 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
           const receipts = status.receipts ?? [];
           if (status.status !== "success") throw new Error(hashes.length ? "The last batch failed and changed nothing. The earlier batches went through." : "The transaction failed. Nothing changed.");
           block = receipts.reduce((m, r) => (r.blockNumber > m ? r.blockNumber : m), block);
+          runReceipts.push(...(receipts as unknown as TransactionReceipt[]));
           hashes.push(...receipts.map((r) => r.transactionHash));
           const description = group.map((i) => steps[i]!.label).join(", ");
           for (const r of receipts) addRecentTx({ hash: r.transactionHash, description });
           set((p) => ({ ...p, states: p.states.map((x, j) => (group.includes(j) ? "done" : x)), hashes: [...hashes] }));
         }
-        set((p) => ({ ...p, current: null }));
+        set((p) => ({ ...p, current: null, receipts: runReceipts }));
         await indexerAt(block);
         await qc.invalidateQueries();
         set((p) => ({ ...p, running: false, done: true }));
@@ -198,8 +204,9 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
           return fail(i, reason);
         }
         results.current[steps[i]!.key] = receipt;
+        runReceipts.push(receipt);
         block = receipt.blockNumber;
-        set((p) => ({ ...p, states: p.states.map((x, j) => (j === i ? "done" : x)) }));
+        set((p) => ({ ...p, states: p.states.map((x, j) => (j === i ? "done" : x)), receipts: [...runReceipts] }));
       }
       await indexerAt(block);
       await qc.invalidateQueries();
@@ -210,7 +217,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
     }
   }, [pub, wallet, steps, ctx, qc, mode, addRecentTx]);
 
-  const reset = () => set({ states: steps.map(() => "todo"), current: null, error: null, note: null, hashes: [], running: false, done: false });
+  const reset = () => set({ states: steps.map(() => "todo"), current: null, error: null, note: null, hashes: [], receipts: [], running: false, done: false });
   return { ...s, run, reset, ready: !!wallet?.account && !!pub };
 }
 

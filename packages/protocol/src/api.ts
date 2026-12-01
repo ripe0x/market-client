@@ -1,5 +1,5 @@
-// Response types of the indexer's REST API (apps/indexer/src/api) for the unified Order/Action
-// model. bigint values travel as decimal strings; addresses are checksummed hex; times are unix
+// Response types of the indexer's REST API (apps/indexer/src/api) for owned orders (D514): every
+// order is owned through its Actions token. bigint values travel as decimal strings; addresses are checksummed hex; times are unix
 // seconds as numbers. The client always re-checks eligibility against the chain before a write;
 // these shapes are for listing and display only.
 import type { Address, Hex } from "viem";
@@ -9,15 +9,14 @@ import type { ActionKind } from "./orders";
 export type Wei = string;
 
 /**
- * Status at the `at` time of the request. Sales: live, awaiting_nft, pending, not_started, expired,
- * blocked, sold, cancelled, invalid. Bids: live, not_started, expired, underfunded, blocked,
- * sold_out, cancelled, invalid. Covered: live, awaiting_nft, pending, expired, exercised, surrendered,
- * cancelled, invalid.
- * pending: created and holding its NFT, not yet activated, so it can't be filled.
+ * Status at the `at` time of the request. Orders are created live in one transaction. Sales: live,
+ * not_started, expired, blocked, sold, cancelled, invalid. Bids: live, not_started, expired,
+ * underfunded, blocked, sold_out, cancelled, invalid. Covered: live, expired, exercised, cancelled,
+ * invalid.
  */
 export type OrderStatus =
-  | "live" | "awaiting_nft" | "pending" | "not_started" | "expired" | "blocked" | "underfunded"
-  | "sold" | "sold_out" | "exercised" | "surrendered" | "cancelled" | "invalid";
+  | "live" | "not_started" | "expired" | "blocked" | "underfunded"
+  | "sold" | "sold_out" | "exercised" | "cancelled" | "invalid";
 
 export type ApiSchedule = { startPrice: Wei; endPrice: Wei; startTime: number; endTime: number };
 
@@ -27,10 +26,10 @@ export type ApiOrder = {
   issuer: Address;
   action: Address;
   actionCodehash: Hex;
-  admission: "public" | "holder";
-  /** Current Actions-token holder for a Holder order; null otherwise. */
-  holder: Address | null;
-  residual: Address;
+  /** Owner (Actions token holder) while live; the owner when it ended afterwards (its residual). */
+  owner: Address;
+  /** Only the owner may execute (covered; reserved with ownerOnly). */
+  ownerExecutes: boolean;
   /** Raw `Created.spec.config`; needed for every execution and recovery. */
   config: Hex;
   /** Order deadline (exclusive, unix seconds); 0 means perpetual. */
@@ -51,7 +50,8 @@ export type ApiOrder = {
   maxFeeBps?: number;
   /** Fee rate the order snapshotted at activation, basis points. */
   feeBps?: number;
-  /** Sale/covered `proceedsTo` or bid `recipient`. */
+  /** Who receives the payment: the owner for sales and reserved anyone-orders, the issuer for
+   * covered purchases and owner-only reserved orders. Bids pay the seller the executor names. */
   payee?: Address;
   /** Fixed covered-purchase price. */
   price?: Wei;
@@ -102,7 +102,8 @@ export type ApiCollection = {
 
 export type Page<T> = { items: T[]; next: string | null; total: number };
 export type ApiStatus = { deploymentId?: string; releaseId?: string; chainId: number; block: string; timestamp: number; ready: boolean };
-export type ApiPositions = { listings: ApiOrder[]; offers: ApiOrder[]; rights: ApiOrder[] };
+/** Orders the account owns (live) or issued: listings, bids, and fixed-price purchases. */
+export type ApiPositions = { listings: ApiOrder[]; offers: ApiOrder[]; purchases: ApiOrder[] };
 export type ApiSearch = {
   collections: Pick<ApiCollection, "address" | "name" | "symbol">[];
   tokens: { nft: Address; collectionName: string | null; tokenId: string }[];

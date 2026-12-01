@@ -7,8 +7,8 @@ try {
   const evidence = await runActionsRehearsal(c);
   const dir = resolve(import.meta.dirname, "../evidence");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(resolve(dir, "actions-local.json"), JSON.stringify(evidence, null, 2) + "\n");
-  console.log(`Verified ${evidence.transactions.length} signed local transactions across ${evidence.flows.length} flows and ${evidence.reverts.length} reverts; evidence: packages/protocol/evidence/actions-local.json`);
+  writeFileSync(resolve(dir, "owned-local.json"), JSON.stringify(evidence, null, 2) + "\n");
+  console.log(`Verified ${evidence.transactions.length} signed local transactions across ${evidence.flows.length} flows and ${evidence.reverts.length} reverts; evidence: packages/protocol/evidence/owned-local.json`);
 } finally {
   c.stop();
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { decodeAbiParameters, getAddress, type Address } from "viem";
 import {
-  Admission, Side, decodeExchangeConfig, encodeExchangeConfig, decodeCoveredConfig, encodeCoveredConfig,
-  decodeReservedConfig, encodeReservedConfig, saleInput, bidInput, coveredInput, scheduleParam, exchangeConfigParam,
+  Side, artworkOperation, bidConfigParam, decodeCoveredConfig, decodeExchangeConfig, decodeReservedConfig,
+  decodeSaleConfig, encodeCoveredConfig, encodeReservedConfig, exchangeSide, saleConfigParam, saleInput, bidInput,
+  coveredInput, scheduleParam,
 } from "../src/config";
 import * as tx from "../src/tx";
 import type { Deployment } from "../src/addresses";
@@ -13,39 +14,50 @@ const sched = { startPrice: 10n ** 18n, endPrice: 5n * 10n ** 17n, startTime: 10
 
 describe("exchange config round-trips", () => {
   it("sale config survives encode/decode", () => {
-    const spec = tx.saleSpec(d, { issuer: A(1), nft: A(2), tokenId: 7n, schedule: sched, proceedsTo: A(3), maxRoyaltyBps: 500 });
-    expect(spec.action).toBe(d.exchange);
-    expect(spec.admission).toBe(Admission.Public);
-    expect(spec.residual).toBe(A(1));
-    const c = decodeExchangeConfig(spec.config);
-    expect(c.side).toBe(Side.Sale);
-    expect(c.nft).toBe(A(2));
-    expect(c.schedule.startPrice).toBe(sched.startPrice);
-    const terms = decodeAbiParameters([{ type: "tuple", components: [{ name: "tokenId", type: "uint256" }, { name: "proceedsTo", type: "address" }, { name: "maxRoyaltyBps", type: "uint16" }] }], c.terms)[0] as { tokenId: bigint; proceedsTo: Address; maxRoyaltyBps: number };
-    expect(terms.tokenId).toBe(7n);
-    expect(terms.maxRoyaltyBps).toBe(500);
+    const spec = tx.saleSpec(d, { nft: A(2), tokenId: 7n, schedule: sched, maxRoyaltyBps: 500 });
+    expect(spec).toEqual({ action: d.exchange, deadline: 0n, config: spec.config });
+    expect(exchangeSide(spec.config)).toBe(Side.Sale);
+    const c = decodeSaleConfig(spec.config);
+    expect(c).toEqual({ side: Side.Sale, nft: A(2), tokenId: 7n, schedule: sched, maxFeeBps: 100, maxRoyaltyBps: 500 });
+    // Fixed-size layout: 9 words (side, nft, tokenId, 4 schedule words, maxFeeBps, maxRoyaltyBps).
+    expect((spec.config.length - 2) / 2).toBe(9 * 32);
   });
 
   it("bid config survives encode/decode", () => {
-    const spec = tx.bidSpec(d, { issuer: A(1), nft: A(2), schedule: sched, recipient: A(1), anyToken: false, tokenId: 9n, maxExecutions: 3n });
+    const spec = tx.bidSpec(d, { nft: A(2), schedule: sched, anyToken: false, tokenId: 9n, maxExecutions: 3n });
+    expect(exchangeSide(spec.config)).toBe(Side.Bid);
     const c = decodeExchangeConfig(spec.config);
-    expect(c.side).toBe(Side.Bid);
+    expect(c).toEqual({ side: Side.Bid, nft: A(2), anyToken: false, tokenId: 9n, schedule: sched, maxFeeBps: 100, maxExecutions: 3n, minActionTimeLeft: 0n });
   });
 
-  it("the config schedule shape matches the ABI-derived schedule", () => {
-    const schedComp = (exchangeConfigParam.components.find((x) => x.name === "schedule") as { components: readonly unknown[] }).components;
-    expect(JSON.stringify(schedComp)).toBe(JSON.stringify(scheduleParam.components));
+  it("both config schedules match the AST-derived schedule", () => {
+    for (const p of [saleConfigParam, bidConfigParam]) {
+      const schedComp = (p.components.find((x) => x.name === "schedule") as { components: readonly unknown[] }).components;
+      expect(JSON.stringify(schedComp)).toBe(JSON.stringify(scheduleParam.components));
+    }
   });
 });
 
 describe("covered/reserved round-trips", () => {
   it("covered", () => {
-    const c = { nft: A(2), tokenId: 1n, price: 10n ** 17n, proceedsTo: A(3), maxRoyaltyBps: 250 };
+    const c = { nft: A(2), tokenId: 1n, price: 10n ** 17n, maxRoyaltyBps: 250 };
     expect(decodeCoveredConfig(encodeCoveredConfig(c))).toEqual(c);
   });
   it("reserved", () => {
-    const c = { target: A(4), operation: "0xdeadbeef" as const, price: 10n ** 17n, targetValue: 10n ** 16n, proceedsTo: A(3) };
+    const c = { target: A(4), operation: "0xdeadbeef" as const, price: 10n ** 17n, targetValue: 10n ** 16n, ownerOnly: true };
     expect(decodeReservedConfig(encodeReservedConfig(c))).toEqual(c);
+  });
+  it("artwork operation matches Artwork.operation's abi.encode(tokenId, kind, allowed)", () => {
+    expect(decodeAbiParameters([{ type: "uint256" }, { type: "uint8" }, { type: "uint256" }], artworkOperation(1n, 0, 8n))).toEqual([1n, 0, 8n]);
+  });
+});
+
+describe("creation calls", () => {
+  it("create passes the owner, zero meaning the caller", () => {
+    const spec = tx.saleSpec(d, { nft: A(2), tokenId: 7n, schedule: sched, maxRoyaltyBps: 0 });
+    expect(tx.create(d, spec).args).toEqual([spec, "0x0000000000000000000000000000000000000000"]);
+    expect(tx.create(d, spec, 5n, A(9))).toMatchObject({ functionName: "create", args: [spec, A(9)], value: 5n });
+    expect(tx.createMany(d, [spec, spec], A(9))).toMatchObject({ functionName: "createMany", args: [[spec, spec], A(9)] });
   });
 });
 
@@ -59,21 +71,21 @@ describe("execution inputs", () => {
 
 describe("preset validation (trust boundary)", () => {
   it("rejects a collection-wide bid that also names a token", () => {
-    expect(() => tx.bidSpec(d, { issuer: A(1), nft: A(2), schedule: sched, recipient: A(1), anyToken: true, tokenId: 5n, maxExecutions: 1n })).toThrow(/collection-wide/i);
+    expect(() => tx.bidSpec(d, { nft: A(2), schedule: sched, anyToken: true, tokenId: 5n, maxExecutions: 1n })).toThrow(/collection-wide/i);
   });
   it("requires minActionTimeLeft 0 for an ordinary NFT bid", () => {
-    expect(() => tx.bidSpec(d, { issuer: A(1), nft: A(2), schedule: sched, recipient: A(1), anyToken: false, tokenId: 5n, maxExecutions: 1n, minActionTimeLeft: 60n })).toThrow(/minActionTimeLeft/i);
+    expect(() => tx.bidSpec(d, { nft: A(2), schedule: sched, anyToken: false, tokenId: 5n, maxExecutions: 1n, minActionTimeLeft: 60n })).toThrow(/minActionTimeLeft/i);
   });
   it("forbids collection-wide bids on Actions tokens", () => {
-    expect(() => tx.bidSpec(d, { issuer: A(1), nft: A(2), schedule: sched, recipient: A(1), anyToken: true, maxExecutions: 1n, isActionsCollection: true })).toThrow(/Actions/i);
+    expect(() => tx.bidSpec(d, { nft: A(2), schedule: sched, anyToken: true, maxExecutions: 1n, isActionsCollection: true })).toThrow(/Actions/i);
   });
   it("rejects an invalid time window", () => {
-    expect(() => tx.saleSpec(d, { issuer: A(1), nft: A(2), tokenId: 1n, schedule: { ...sched, startTime: 300n, endTime: 200n }, proceedsTo: A(3), maxRoyaltyBps: 0 })).toThrow(/ends before/i);
+    expect(() => tx.saleSpec(d, { nft: A(2), tokenId: 1n, schedule: { ...sched, startTime: 300n, endTime: 200n }, maxRoyaltyBps: 0 })).toThrow(/ends before/i);
   });
   it("rejects an empty reserved operation", () => {
-    expect(() => tx.reservedSpec(d, { issuer: A(1), target: A(4), operation: "0x", price: 1n, targetValue: 0n, proceedsTo: A(3) })).toThrow(/empty/i);
+    expect(() => tx.reservedSpec(d, { target: A(4), operation: "0x", price: 1n, targetValue: 0n })).toThrow(/empty/i);
   });
   it("rejects targetValue above price", () => {
-    expect(() => tx.reservedSpec(d, { issuer: A(1), target: A(4), operation: "0xaa", price: 1n, targetValue: 2n, proceedsTo: A(3) })).toThrow(/targetValue/i);
+    expect(() => tx.reservedSpec(d, { target: A(4), operation: "0xaa", price: 1n, targetValue: 2n })).toThrow(/targetValue/i);
   });
 });

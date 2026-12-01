@@ -3,10 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAccount, usePublicClient } from "wagmi";
-import { getAddress, isAddress, type Address, type Hex } from "viem";
+import { getAddress, isAddress, type Address } from "viem";
 import {
   collectionKind,
-  randomSalt,
   royaltyBpsCeil,
   sameAddress,
   type ApiCollection,
@@ -18,11 +17,10 @@ import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
-import { listingSteps, depositStep, previewSplits, isApprovedToList } from "@/data/flows";
+import { listingSteps, previewSplits, isApprovedToList } from "@/data/flows";
 import { buildSaleSpec, parseEth } from "@/lib/listingConfig";
 import { CHAIN_ID, holdingCollections } from "@/lib/env";
 import { DEPLOYMENT } from "@/lib/deployment";
-import { Button } from "@/components/ui";
 
 type Owned = { nft: Address; tokenId: string; collectionName: string | null; image: string | null };
 
@@ -66,16 +64,14 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   }, [holdings, positions, manual]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selectedId, setSelectedId] = useState<string | undefined>(id ?? (nft && id ? id : undefined));
-  // Bulk listing: token ids from the selected token's collection, each its own order with its own salt.
+  // Bulk listing: token ids from the selected token's collection, each its own order.
   const [bulkIds, setBulkIds] = useState<string[] | null>(null);
-  const bulkSalts = useRef(new Map<string, Hex>());
   const selected = walletNfts.find((n) => n.tokenId === selectedId && (!nft || sameAddress(n.nft, nft as Address))) ?? walletNfts.find((n) => !n.listed);
   const selNft = selected?.nft as Address | undefined;
   const selId = selected?.tokenId;
   const tok = selId ? `#${selId}` : "#—";
 
   const [value, setValue] = useState<CreateListingValue>(DEFAULT);
-  const [salt, setSalt] = useState<Hex | undefined>();
   const [anchor, setAnchor] = useState<bigint>();
   const royaltyTouched = useRef(false);
 
@@ -83,7 +79,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   useEffect(() => {
     if (!address || !selNft || !selId) return;
     royaltyTouched.current = false;
-    let restored: { value?: CreateListingValue; salt?: Hex; anchor?: string } = {};
+    let restored: { value?: CreateListingValue; anchor?: string } = {};
     try {
       const raw = localStorage.getItem(KEY(address!, selNft, selId));
       if (raw) restored = JSON.parse(raw);
@@ -91,18 +87,17 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     setValue(restored.value ?? DEFAULT);
     // A restored draft keeps the royalty limit it was saved with.
     if (restored.value) royaltyTouched.current = true;
-    setSalt(restored.salt ?? randomSalt());
     setAnchor(restored.anchor ? BigInt(restored.anchor) : head);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, selNft, selId]);
 
   // Persist the draft so a reload resumes step 2.
   useEffect(() => {
-    if (!address || !selNft || !selId || !salt) return;
+    if (!address || !selNft || !selId || !anchor) return;
     try {
-      localStorage.setItem(KEY(address!, selNft, selId), JSON.stringify({ value, salt, anchor: anchor?.toString() }));
+      localStorage.setItem(KEY(address!, selNft, selId), JSON.stringify({ value, anchor: anchor?.toString() }));
     } catch {}
-  }, [address, selNft, selId, value, salt, anchor]);
+  }, [address, selNft, selId, value, anchor]);
 
   // Collection royalty: default the limit (DECISIONS D3) and label the menu.
   const askedBps = useRoyaltyBps(selNft, selId);
@@ -180,8 +175,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     { label: "No limit", bps: 10000 },
   ];
 
-  // Flow: resume an awaiting_nft listing with just the deposit, else approve once and list in one call.
-  const awaiting = !bulkIds && positions?.listings.find((l) => selNft && sameAddress(l.nft, selNft) && l.tokenId === selId && l.status === "awaiting_nft");
+  // Flow: approve the collection once (skipped when already approved), then list in one call.
   const [approved, setApproved] = useState(false);
   useEffect(() => {
     if (!pub || !selNft || !address) return;
@@ -192,24 +186,18 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     };
   }, [pub, selNft, address]);
   const ids = bulkIds ?? (selId ? [selId] : []);
-  const saltFor = (tid: string) => {
-    if (!bulkIds && salt) return salt;
-    if (!bulkSalts.current.has(tid)) bulkSalts.current.set(tid, randomSalt());
-    return bulkSalts.current.get(tid)!;
-  };
   const items =
-    anchor && selNft && address && (bulkIds || salt)
-      ? ids.map((tid) => ({ spec: buildSaleSpec(DEPLOYMENT, value, { nft: selNft, tokenId: BigInt(tid), proceedsTo: address }, anchor), salt: saltFor(tid), tokenId: BigInt(tid) }))
+    anchor && selNft && address
+      ? ids.map((tid) => ({ spec: buildSaleSpec(DEPLOYMENT, value, { nft: selNft, tokenId: BigInt(tid) }, anchor), tokenId: BigInt(tid) }))
       : [];
-  const flowSteps = awaiting ? depositStep(awaiting, tok) : items.length ? listingSteps(selNft!, "sale", items, approved, (x) => `#${x}`) : [];
+  const flowSteps = items.length ? listingSteps(selNft!, "sale", items, approved, (x) => `#${x}`) : [];
   const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "sale", token: bulkIds ? `${bulkIds.length} NFTs` : tok });
   const toggleBulk = (tid: string) =>
     setBulkIds((ids) => (ids!.includes(tid) ? (ids!.length > 1 ? ids!.filter((x) => x !== tid) : ids) : [...ids!, tid]));
 
   // A changing price starts at `anchor` and the expiry counts from it, so keep it at the current
-  // block until the listing is created: a page left open must not create a listing that is
-  // already part-way down its price curve. Frozen while a flow runs so every step targets the
-  // same predicted addresses; creation and activation are one call, so nothing is half made.
+  // block until the listing is created: a page left open must not create a listing that is already
+  // part-way down its price curve. Frozen while a flow runs; creation is one call, nothing half made.
   useEffect(() => {
     if (anchor === undefined || flow.running) return;
     if (head - anchor > 30n) setAnchor(head);
@@ -274,14 +262,13 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
                 }
               }}
             />
-            {selNft && DEPLOYMENT.rights && sameAddress(selNft, DEPLOYMENT.rights) ? <><p>This token is an execution right. Open its terms to list a premium with time left for exercise.</p><Button href={selId && BigInt(selId) < 2n ** 160n ? `/rights/0x${BigInt(selId).toString(16).padStart(40, "0")}` : "/rights"}>Open right terms</Button></> : <FlowButton
+            <FlowButton
               flow={flow}
-              label={bulkIds ? `List ${bulkIds.length} NFT${bulkIds.length === 1 ? "" : "s"}` : awaiting ? `Move ${tok} into it` : `List ${tok}`}
+              label={bulkIds ? `List ${bulkIds.length} NFT${bulkIds.length === 1 ? "" : "s"}` : `List ${tok}`}
               disabled={!canList}
               onDone={() => {
                 if (bulkIds) {
                   setBulkIds(null);
-                  bulkSalts.current.clear();
                   return router.push("/positions");
                 }
                 try {
@@ -289,7 +276,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
                 } catch {}
                 if (selNft && selId) router.push(`/c/${selNft}/${selId}`);
               }}
-            />}
+            />
           </>
         }
       />

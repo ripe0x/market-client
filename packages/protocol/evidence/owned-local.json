@@ -1,0 +1,315 @@
+{
+  "protocolCommit": "208d9d50463e8986cee4a511b06a96f3838be50a",
+  "deploymentId": "31337:owned-v1:0x1865be19e08c355a0a9197b8afd49ab0c8ad3cdb",
+  "rpcUrl": "http://127.0.0.1:59514",
+  "chainId": 31337,
+  "signers": {
+    "seller": "0x0a7010Ef3dCbC67008955002BD7aA0579e929C05",
+    "buyer": "0xEDcD9bd1e82a95AFb0884C99b6E0B90498e0Cfeb",
+    "saleProceeds": "0x12940C5df8cdb9bc4B6D7b629E12252BE622c82E",
+    "bidder": "0xc39875719CB4EF8CBA5283e76dfC6a30868caEB0",
+    "bidSeller": "0x02007d087Dbd3dA9ed3E8A001EDac51059dE6c13",
+    "bidProceeds": "0xB12c606D3d817c701a92fB5B27Da0f33C5f168Cf",
+    "coverIssuer": "0xb4fdaE0bb9505df95bBd0aB1879662CEB53E8446",
+    "coverBuyer": "0xE2dA2e228645F39ae41B1dfbb4CA44Be8f07ed32",
+    "premiumSink": "0xc811B1888d2713d5EF2c163B438348e4bAd87557",
+    "creditSink": "0xEb9BBD14AcaF06A6F22C9399627212Db1B1630c8",
+    "artOwner": "0x17DB311a422DcE0fb26D2D1e17F5d487D486Db9C",
+    "artExec": "0xEBF1c31709F412bD9c130ffc8Bb5c1dE9774318D",
+    "artProceeds": "0xEbC62FAc5c154869ed11dB87A986Cc5062545b73",
+    "recoverIssuer": "0x58E40e48e8717C878B8f3fc7228fe934D08971b3",
+    "recoverSink": "0x5ecb170B0A837f4296F3b80CA2933028978A6C91",
+    "revSeller": "0x26F2FC7246491553a7105B5270b937c1c1Ea9386",
+    "revBuyer": "0xF167C9bb1798F1B0750BDbF5F108cE4Ea97D76a7"
+  },
+  "flows": [
+    {
+      "name": "sale",
+      "steps": [
+        {
+          "label": "approve ExchangeAction (single token)",
+          "tx": "0xf67ed73d146f5c831be6ae8050e1a10e377837e4df087447c9d4816daea9221b",
+          "gasUsed": "49078",
+          "status": "success"
+        },
+        {
+          "label": "create sale (pulls NFT, owner = sink)",
+          "tx": "0x70d810b44a3ce940bd3eaf06f2a4dbd5dc1218640497004756eecdb03d4acbb7",
+          "gasUsed": "359829",
+          "status": "success"
+        },
+        {
+          "label": "buy (pays 1.2 ETH)",
+          "tx": "0xdd74760b70054058f9fb8ad2aaf2aafab4e802bcd4e9c034d9c86d7f382eb48f",
+          "gasUsed": "237039",
+          "status": "success"
+        }
+      ],
+      "money": [
+        {
+          "label": "fee -> FeeConfig recipient",
+          "who": "0xD4ba7cA95f3983514DDa317C4428CDb8F59c7e72",
+          "wei": "10000000000000000"
+        },
+        {
+          "label": "royalty -> ERC2981 receiver",
+          "who": "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720",
+          "wei": "50000000000000000"
+        },
+        {
+          "label": "proceeds -> order owner",
+          "who": "0x12940C5df8cdb9bc4B6D7b629E12252BE622c82E",
+          "wei": "940000000000000000"
+        },
+        {
+          "label": "buyer net spent",
+          "who": "0xEDcD9bd1e82a95AFb0884C99b6E0B90498e0Cfeb",
+          "wei": "1000000000000000000"
+        }
+      ]
+    },
+    {
+      "name": "bid",
+      "steps": [
+        {
+          "label": "create+fund bid (0.5 ETH)",
+          "tx": "0x997c6d1dd97a0924fbba9f503907da1b2a429fd51280f669ddb8ebde526b2c2a",
+          "gasUsed": "306603",
+          "status": "success"
+        },
+        {
+          "label": "approve ExchangeAction (single token)",
+          "tx": "0xd3e6790528a6b7befd05182f0c3a40edaa7f811d0fcb4d537f14dcb46054cbfb",
+          "gasUsed": "49078",
+          "status": "success"
+        },
+        {
+          "label": "sell into bid",
+          "tx": "0x14391abf38ac03f17e7e10c27ceaf64ffbae9b1b10b131f309731feb4777c889",
+          "gasUsed": "232281",
+          "status": "success"
+        }
+      ],
+      "money": [
+        {
+          "label": "fee -> FeeConfig recipient",
+          "who": "0xD4ba7cA95f3983514DDa317C4428CDb8F59c7e72",
+          "wei": "5000000000000000"
+        },
+        {
+          "label": "royalty -> ERC2981 receiver",
+          "who": "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720",
+          "wei": "12500000000000000"
+        },
+        {
+          "label": "proceeds -> seller sink",
+          "who": "0xB12c606D3d817c701a92fB5B27Da0f33C5f168Cf",
+          "wei": "482500000000000000"
+        }
+      ]
+    },
+    {
+      "name": "covered+acquire",
+      "steps": [
+        {
+          "label": "approve CoveredNFTPurchase (single token)",
+          "tx": "0x0fb5b6d8019fea2705090adc4bfb35b04d127378c170127963f9d95fe5ebdb73",
+          "gasUsed": "49066",
+          "status": "success"
+        },
+        {
+          "label": "create covered purchase (pulls NFT, mints Actions token)",
+          "tx": "0x8ba54d0ab24baf4b342c40dff6165c75668dfa5e379a008071e55eeecdc4af11",
+          "gasUsed": "323384",
+          "status": "success"
+        },
+        {
+          "label": "approve ExchangeAction for the Actions token",
+          "tx": "0xe9203fbd3d9f8b82facc221f669289e72a9de736f282c3be5896ddbab9da947d",
+          "gasUsed": "63715",
+          "status": "success"
+        },
+        {
+          "label": "create Actions-token listing (owner = premium sink)",
+          "tx": "0xbbd653374750513f942a5fdcc44ba6dd10a9ff32218d660144ec3ed55470fe9e",
+          "gasUsed": "397290",
+          "status": "success"
+        },
+        {
+          "label": "acquireAndExecute (premium 0.2 + exec 0.5)",
+          "tx": "0xbe1deadd8970ea270edecc8f4f90f6e83c3ceb1634f693c9bad79a26f13b7b07",
+          "gasUsed": "399388",
+          "status": "success"
+        },
+        {
+          "label": "releaseCredit(royaltyTo)",
+          "tx": "0xf0159f1c8e38709eb4ab16a3b57c2ee0418fa686f388cb8007cb68a98b4a9488",
+          "gasUsed": "41871",
+          "status": "success"
+        },
+        {
+          "label": "withdrawCredit(issuer -> sink)",
+          "tx": "0x7af938ce923138d13f75224977f66a50fbbbb9de48a0712f5efd353602f9d9f1",
+          "gasUsed": "62158",
+          "status": "success"
+        }
+      ],
+      "money": [
+        {
+          "label": "premium fee -> FeeConfig recipient",
+          "who": "0xD4ba7cA95f3983514DDa317C4428CDb8F59c7e72",
+          "wei": "2000000000000000"
+        },
+        {
+          "label": "premium proceeds -> listing owner",
+          "who": "0xc811B1888d2713d5EF2c163B438348e4bAd87557",
+          "wei": "198000000000000000"
+        },
+        {
+          "label": "execution royalty credit",
+          "who": "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720",
+          "wei": "12500000000000000"
+        },
+        {
+          "label": "execution price credit -> issuer",
+          "who": "0xb4fdaE0bb9505df95bBd0aB1879662CEB53E8446",
+          "wei": "487500000000000000"
+        }
+      ]
+    },
+    {
+      "name": "reserved(artwork)",
+      "steps": [
+        {
+          "label": "owner approves ReservedAction for the artwork",
+          "tx": "0x455e3287171806d8573bcc45dbeb62920307d7c008b4cbf0ebb76d7b9097922f",
+          "gasUsed": "48328",
+          "status": "success"
+        },
+        {
+          "label": "create reserved order (reserves, owner = sink)",
+          "tx": "0xe603cd4d0181f5589be45e30e4e8aa85a70f6f3003f15e62cd952441d9724408",
+          "gasUsed": "474518",
+          "status": "success"
+        },
+        {
+          "label": "execute (pays 0.1, forwards 0.05)",
+          "tx": "0x0957694898a3e929fbdd4ba06c7c10262b1960ba1112fa04fe5b2e8cb3278459",
+          "gasUsed": "184423",
+          "status": "success"
+        },
+        {
+          "label": "releaseCredit(surplus)",
+          "tx": "0x9b9180f38201d9afac66a5e4c7cd78388e8fc1da28093eed8b2fc0d65418ca4d",
+          "gasUsed": "62071",
+          "status": "success"
+        }
+      ],
+      "money": [
+        {
+          "label": "surplus credit -> order owner",
+          "who": "0xEbC62FAc5c154869ed11dB87A986Cc5062545b73",
+          "wei": "50000000000000000"
+        }
+      ]
+    },
+    {
+      "name": "recovery",
+      "steps": [
+        {
+          "label": "create+fund bid (0.5)",
+          "tx": "0x2de2c64994576dc46bd39ec5c8cc830cc6259d22cba2bb1f35c1d3762234079e",
+          "gasUsed": "306634",
+          "status": "success"
+        },
+        {
+          "label": "cancel",
+          "tx": "0xa9a99156903e6513d37069d250bb5e0d51042959f3b256197b6bcfe1023ebc19",
+          "gasUsed": "56073",
+          "status": "success"
+        },
+        {
+          "label": "withdrawSurplus -> sink",
+          "tx": "0x6d57c3641e68a54edc6c5a36bb62782d8a614e1d3b991b945c807bcedf988f77",
+          "gasUsed": "66277",
+          "status": "success"
+        },
+        {
+          "label": "approve CoveredNFTPurchase",
+          "tx": "0xbda78463fdb9b088bcacfc72338bcc95285e6f8684195dcfa0a75d84866c5ba6",
+          "gasUsed": "49066",
+          "status": "success"
+        },
+        {
+          "label": "create covered",
+          "tx": "0xd603ce9b79d15f1feb3aee14f75ace1b0f3c62861cdea6cb752b4ecf5b3b5857",
+          "gasUsed": "323384",
+          "status": "success"
+        },
+        {
+          "label": "cancel (burns token)",
+          "tx": "0x7da8bf2d452d354082522a43d1e687775aad521b9d0f0e4661acc1848aab940e",
+          "gasUsed": "56085",
+          "status": "success"
+        },
+        {
+          "label": "release (NFT returns to issuer)",
+          "tx": "0x5d364d2a75b7bf3fb5fac1a30856179eb1da881a662bcb29ebfa3eac262990e9",
+          "gasUsed": "106383",
+          "status": "success"
+        }
+      ],
+      "money": [
+        {
+          "label": "surplus recovered",
+          "who": "0x5ecb170B0A837f4296F3b80CA2933028978A6C91",
+          "wei": "500000000000000000"
+        }
+      ]
+    }
+  ],
+  "reverts": [
+    {
+      "label": "sell before approving ExchangeAction -> ERC721InsufficientApproval",
+      "expected": "ERC721InsufficientApproval",
+      "tx": "0x5d4b46d825ec88ccbcfcf2a983e5aedf6df80d946cc2a66e0d1f37e1ebdc0545",
+      "status": "reverted"
+    },
+    {
+      "label": "buy with maxPrice below price -> AboveMaxPrice",
+      "expected": "AboveMaxPrice",
+      "tx": "0x6a3413cdf487404adb3b895000dc312b2344acae77affe8baa3fa218ff849e5c",
+      "status": "reverted"
+    }
+  ],
+  "transactions": [
+    "0xf67ed73d146f5c831be6ae8050e1a10e377837e4df087447c9d4816daea9221b",
+    "0x70d810b44a3ce940bd3eaf06f2a4dbd5dc1218640497004756eecdb03d4acbb7",
+    "0xdd74760b70054058f9fb8ad2aaf2aafab4e802bcd4e9c034d9c86d7f382eb48f",
+    "0x997c6d1dd97a0924fbba9f503907da1b2a429fd51280f669ddb8ebde526b2c2a",
+    "0x5d4b46d825ec88ccbcfcf2a983e5aedf6df80d946cc2a66e0d1f37e1ebdc0545",
+    "0xd3e6790528a6b7befd05182f0c3a40edaa7f811d0fcb4d537f14dcb46054cbfb",
+    "0x14391abf38ac03f17e7e10c27ceaf64ffbae9b1b10b131f309731feb4777c889",
+    "0x0fb5b6d8019fea2705090adc4bfb35b04d127378c170127963f9d95fe5ebdb73",
+    "0x8ba54d0ab24baf4b342c40dff6165c75668dfa5e379a008071e55eeecdc4af11",
+    "0xe9203fbd3d9f8b82facc221f669289e72a9de736f282c3be5896ddbab9da947d",
+    "0xbbd653374750513f942a5fdcc44ba6dd10a9ff32218d660144ec3ed55470fe9e",
+    "0xbe1deadd8970ea270edecc8f4f90f6e83c3ceb1634f693c9bad79a26f13b7b07",
+    "0xf0159f1c8e38709eb4ab16a3b57c2ee0418fa686f388cb8007cb68a98b4a9488",
+    "0x7af938ce923138d13f75224977f66a50fbbbb9de48a0712f5efd353602f9d9f1",
+    "0x455e3287171806d8573bcc45dbeb62920307d7c008b4cbf0ebb76d7b9097922f",
+    "0xe603cd4d0181f5589be45e30e4e8aa85a70f6f3003f15e62cd952441d9724408",
+    "0x0957694898a3e929fbdd4ba06c7c10262b1960ba1112fa04fe5b2e8cb3278459",
+    "0x9b9180f38201d9afac66a5e4c7cd78388e8fc1da28093eed8b2fc0d65418ca4d",
+    "0x2de2c64994576dc46bd39ec5c8cc830cc6259d22cba2bb1f35c1d3762234079e",
+    "0xa9a99156903e6513d37069d250bb5e0d51042959f3b256197b6bcfe1023ebc19",
+    "0x6d57c3641e68a54edc6c5a36bb62782d8a614e1d3b991b945c807bcedf988f77",
+    "0xbda78463fdb9b088bcacfc72338bcc95285e6f8684195dcfa0a75d84866c5ba6",
+    "0xd603ce9b79d15f1feb3aee14f75ace1b0f3c62861cdea6cb752b4ecf5b3b5857",
+    "0x7da8bf2d452d354082522a43d1e687775aad521b9d0f0e4661acc1848aab940e",
+    "0x5d364d2a75b7bf3fb5fac1a30856179eb1da881a662bcb29ebfa3eac262990e9",
+    "0x0cf1c39b0062b7a694036a5e5b1abafbe887ab4158facc8dd69a5e1370bda132",
+    "0xafde246d20923b95b83e7312b7ae69570ced6da4affc3f23487a97d59e0dc1b4",
+    "0x6a3413cdf487404adb3b895000dc312b2344acae77affe8baa3fa218ff849e5c"
+  ]
+}

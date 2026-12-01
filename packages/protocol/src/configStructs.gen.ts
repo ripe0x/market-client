@@ -3,13 +3,11 @@
 
 export const scheduleParam = {"name":"schedule","type":"tuple","components":[{"name":"startPrice","type":"uint256"},{"name":"endPrice","type":"uint256"},{"name":"startTime","type":"uint64"},{"name":"endTime","type":"uint64"}]} as const;
 
-export const exchangeConfigParam = {"name":"config","type":"tuple","components":[{"name":"side","type":"uint8"},{"name":"nft","type":"address"},{"name":"schedule","type":"tuple","components":[{"name":"startPrice","type":"uint256"},{"name":"endPrice","type":"uint256"},{"name":"startTime","type":"uint64"},{"name":"endTime","type":"uint64"}]},{"name":"maxFeeBps","type":"uint16"},{"name":"terms","type":"bytes"}]} as const;
+export const saleConfigParam = {"name":"config","type":"tuple","components":[{"name":"side","type":"uint8"},{"name":"nft","type":"address"},{"name":"tokenId","type":"uint256"},{"name":"schedule","type":"tuple","components":[{"name":"startPrice","type":"uint256"},{"name":"endPrice","type":"uint256"},{"name":"startTime","type":"uint64"},{"name":"endTime","type":"uint64"}]},{"name":"maxFeeBps","type":"uint16"},{"name":"maxRoyaltyBps","type":"uint16"}]} as const;
 
-export const saleTermsParam = {"name":"saleTerms","type":"tuple","components":[{"name":"tokenId","type":"uint256"},{"name":"proceedsTo","type":"address"},{"name":"maxRoyaltyBps","type":"uint16"}]} as const;
+export const bidConfigParam = {"name":"config","type":"tuple","components":[{"name":"side","type":"uint8"},{"name":"nft","type":"address"},{"name":"anyToken","type":"bool"},{"name":"tokenId","type":"uint256"},{"name":"schedule","type":"tuple","components":[{"name":"startPrice","type":"uint256"},{"name":"endPrice","type":"uint256"},{"name":"startTime","type":"uint64"},{"name":"endTime","type":"uint64"}]},{"name":"maxFeeBps","type":"uint16"},{"name":"maxExecutions","type":"uint64"},{"name":"minActionTimeLeft","type":"uint64"}]} as const;
 
-export const bidTermsParam = {"name":"bidTerms","type":"tuple","components":[{"name":"anyToken","type":"bool"},{"name":"tokenId","type":"uint256"},{"name":"recipient","type":"address"},{"name":"maxExecutions","type":"uint64"},{"name":"minActionTimeLeft","type":"uint64"}]} as const;
+export const coveredConfigParam = {"name":"config","type":"tuple","components":[{"name":"nft","type":"address"},{"name":"tokenId","type":"uint256"},{"name":"price","type":"uint256"},{"name":"maxRoyaltyBps","type":"uint16"}]} as const;
 
-export const coveredConfigParam = {"name":"config","type":"tuple","components":[{"name":"nft","type":"address"},{"name":"tokenId","type":"uint256"},{"name":"price","type":"uint256"},{"name":"proceedsTo","type":"address"},{"name":"maxRoyaltyBps","type":"uint16"}]} as const;
-
-export const reservedConfigParam = {"name":"config","type":"tuple","components":[{"name":"target","type":"address"},{"name":"operation","type":"bytes"},{"name":"price","type":"uint256"},{"name":"targetValue","type":"uint256"},{"name":"proceedsTo","type":"address"}]} as const;
+export const reservedConfigParam = {"name":"config","type":"tuple","components":[{"name":"target","type":"address"},{"name":"operation","type":"bytes"},{"name":"price","type":"uint256"},{"name":"targetValue","type":"uint256"},{"name":"ownerOnly","type":"bool"}]} as const;
 

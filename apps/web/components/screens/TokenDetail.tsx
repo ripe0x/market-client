@@ -15,6 +15,14 @@ import { EXPLORER } from "@/lib/deployment";
 import styles from "./TokenDetail.module.css";
 
 export type TokenOffer = { price: bigint; desc: string; expires: string };
+export type HistoryEvent = {
+  kind: "Minted" | "Listed" | "Sold" | "Returned" | "Transferred";
+  from: Addr;
+  to: Addr;
+  price?: bigint;
+  time: number;
+  tx: `0x${string}`;
+};
 
 export type TokenDetailProps = {
   nft: Addr;
@@ -31,6 +39,11 @@ export type TokenDetailProps = {
   moreFrom?: ApiOrder[];
   moreFromMedia?: (o: ApiOrder) => string | null | undefined;
   totalListed?: number;
+  /** Current on-chain holder of the token, shown when it is not listed. */
+  holder?: Addr | null;
+  /** Ownership history, newest first; undefined while loading. */
+  history?: HistoryEvent[];
+  historyError?: boolean;
   /** Override the Buy/Make offer CTAs (the lead injects the live-quoted buy button). */
   cta?: React.ReactNode;
   /** Show the "You pay at most…" note; hide it when the listing isn't buyable. */
@@ -38,7 +51,7 @@ export type TokenDetailProps = {
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true } =
+  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true } =
     props;
   const royaltyText = royaltyBps ? `${pct(royaltyBps)}, paid from the sale` : "No royalty";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -48,9 +61,10 @@ export function TokenDetail(props: TokenDetailProps) {
   const changing = s ? !isFixed(s) : false;
 
   const metaRows: KeyValueRow[] = [];
-  if (order) metaRows.push({ key: "Seller", value: <Address value={order.issuer} explorer={EXPLORER} /> });
+  if (listed) metaRows.push({ key: "Seller", value: <Address value={order.owner} explorer={EXPLORER} /> });
+  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
   metaRows.push({ key: "Artist royalty", value: royaltyText });
-  if (order)
+  if (listed)
     metaRows.push({
       key: "Held in",
       value: (
@@ -59,7 +73,7 @@ export function TokenDetail(props: TokenDetailProps) {
         </>
       ),
     });
-  if (order)
+  if (listed)
     metaRows.push({ key: "Expires", value: until(deadlineOf(order), now) });
   metaRows.push({
     key: "Contract and token",
@@ -148,6 +162,36 @@ export function TokenDetail(props: TokenDetailProps) {
                   </span>
                   <span className={styles.muted}>{o.desc}</span>
                   <span className={styles.muted}>{o.expires}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {(!!history?.length || historyError) && (
+          <>
+            <div className={styles.offersHead}>
+              <span className={styles.offersTitle}>History</span>
+            </div>
+            <div className={styles.offers}>
+              {historyError && <div className={styles.offerRow}>History unavailable.</div>}
+              {history?.map((h) => (
+                <div key={`${h.tx}-${h.kind}-${h.to}`} className={styles.offerRow}>
+                  <span>
+                    <b>{h.kind}</b>
+                  </span>
+                  <span className={styles.muted}>
+                    {h.price !== undefined && <>{eth(h.price)} ETH · </>}
+                    {h.kind !== "Minted" && <><Address value={h.from} /> → </>}
+                    <Address value={h.to} />
+                  </span>
+                  {EXPLORER ? (
+                    <a className={styles.muted} href={`${EXPLORER}/tx/${h.tx}`} target="_blank" rel="noreferrer">
+                      {when(h.time, now)} ↗
+                    </a>
+                  ) : (
+                    <span className={styles.muted}>{when(h.time, now)}</span>
+                  )}
                 </div>
               ))}
             </div>

@@ -56,32 +56,32 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test("status reports the actions-v1 deployment", async () => {
+test("status reports the owned-v1 deployment", async () => {
   const st = await get<ApiStatus>("/api/status");
   expect(st.ready).toBe(true);
-  expect(st.releaseId).toBe("actions-v1");
+  expect(st.releaseId).toBe("owned-v1");
   expect(BigInt(st.block)).toBeGreaterThan(0n);
 });
 
-test("live listings exclude sold and awaiting-NFT orders", async () => {
+test("live listings exclude sold orders", async () => {
   const live = await get<Page<ApiOrder>>("/api/listings?limit=200");
   const addrs = new Set(live.items.map((o) => o.address.toLowerCase()));
   // fixed was bought -> 'sold', not live.
   expect(addrs.has(s.orders.fixed.toLowerCase())).toBe(false);
-  // awaitingNft was never deposited/activated -> 'awaiting_nft', not live.
-  expect(addrs.has(s.orders.awaitingNft.toLowerCase())).toBe(false);
   // falling/rising/meridian are live.
   expect(addrs.has(s.orders.falling.toLowerCase())).toBe(true);
-  for (const o of live.items) { expect(o.kind).toBe("sale"); expect(o.status).toBe("live"); }
+  // A live sale escrows the issuer's token at activation (D513).
+  for (const o of live.items) { expect(o.kind).toBe("sale"); expect(o.status).toBe("live"); expect(o.escrowed).toBe(true); }
 });
 
-test("a sold order and an awaiting order carry the right status", async () => {
+test("a sold order carries the right status and keeps its seller as owner", async () => {
   const sold = await get<ApiOrder>(`/api/orders/${s.orders.fixed}`);
   expect(sold.status).toBe("sold");
   expect(sold.state).toBe(2);
-  const awaiting = await get<ApiOrder>(`/api/orders/${s.orders.awaitingNft}`);
-  expect(awaiting.status).toBe("awaiting_nft");
-  expect(awaiting.escrowed).toBe(false);
+  // The seller owns the order throughout (the buyer only receives the NFT). After the token burns
+  // the ending owner (residual) is still the seller, and the sale pays that owner.
+  expect(sold.owner.toLowerCase()).toBe(ACCOUNTS[2].toLowerCase()); // SELLERS[0]
+  expect(sold.payee!.toLowerCase()).toBe(ACCOUNTS[2].toLowerCase());
 });
 
 test("SQL priceNow matches the contract priceAt for a falling listing", async () => {
@@ -111,6 +111,12 @@ test("collection offers are listed highest-first", async () => {
   const offers = await get<ApiOrder[]>(`/api/collections/${col}/offers`);
   expect(offers.length).toBeGreaterThan(0);
   for (const o of offers) { expect(o.kind).toBe("bid"); expect(o.nft!.toLowerCase()).toBe(col.toLowerCase()); }
+  // Prices are returned highest-first (non-increasing).
+  for (let i = 1; i < offers.length; i++) expect(BigInt(offers[i]!.priceNow!)).toBeLessThanOrEqual(BigInt(offers[i - 1]!.priceNow!));
+  // The collection-wide bid offers an absolute 0.55 ETH per token and pays the owner (the bidder).
+  const collOffer = offers.find((o) => o.address.toLowerCase() === s.orders.collectionOffer.toLowerCase());
+  expect(collOffer!.priceNow).toBe((55n * 10n ** 16n).toString());
+  expect(collOffer!.payee!.toLowerCase()).toBe(ACCOUNTS[4].toLowerCase()); // BIDDERS[0]
 });
 
 test("positions return the account's own listings and offers", async () => {
@@ -133,14 +139,17 @@ test("a settled sale is recorded as a fill with the right split", async () => {
   expect(BigInt(f!.fee) + BigInt(f!.royalty) + BigInt(f!.proceeds)).toBe(BigInt(f!.price));
 });
 
-test("a covered purchase right is indexed, exercised, with credits", async () => {
+test("a covered fixed-price purchase is indexed, exercised, with credits to the issuer", async () => {
   const a = s.accounts;
   const covered = await get<ApiOrder>(`/api/orders/${a.covered}`);
   expect(covered.kind).toBe("covered");
   expect(covered.state).toBe(2);
   expect(covered.status).toBe("exercised");
+  // Only the owner may execute a covered purchase; its price (minus royalty) pays the issuer.
+  expect(covered.ownerExecutes).toBe(true);
+  expect(covered.payee!.toLowerCase()).toBe(covered.issuer.toLowerCase());
   const acct = await get<ApiAccount>(`/api/accounts/${a.covered}`);
-  // royalty (2.5% of 0.5) + proceeds == price, held as credits.
+  // royalty (2.5% of 0.5) + proceeds == price (0.5 ETH), held as credits.
   expect(acct.totalCredits).toBe(a.executionPrice.toString());
   expect(acct.credits.length).toBe(2);
 });

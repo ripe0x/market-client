@@ -1,6 +1,6 @@
 import {
-  decodeCoveredConfig, decodeExchangeConfig, decodeReservedConfig, decodeBidTerms, decodeSaleTerms,
-  decodeRevert, erc721Abi, exchangeActionAbi, feeOf, INTERFACE, MULTICALL3, multicall3Abi,
+  decodeCoveredConfig, decodeExchangeConfig, decodeReservedConfig, isSaleConfig, ownerExecutes,
+  decodeRevert, erc721Abi, exchangeActionAbi, INTERFACE, MULTICALL3, multicall3Abi,
   Side, verifyDeployment, saleInput, bidInput,
 } from "@market/protocol";
 import { decodeAbiParameters } from "viem";
@@ -26,29 +26,32 @@ type Terms = {
   kind: "sale" | "bid" | "covered" | "reserved" | "unknown";
   nft: Address; tokenId: bigint; anyToken: boolean; isActionsCollection: boolean;
   schedule: { startPrice: bigint; endPrice: bigint; startTime: bigint; endTime: bigint };
-  maxExecutions: bigint; maxRoyaltyBps: number; maxFeeBps: number; price: bigint; payee: Address;
+  maxExecutions: bigint; maxRoyaltyBps: number; maxFeeBps: number; price: bigint;
+  /** Reserved action's ownerOnly flag; drives ownerExecutes/payee. */
+  ownerOnly: boolean;
 };
 
+// Owned orders (D514): proceeds go to the owner (sales, bids) or the issuer (covered, owner-only
+// reserved) at settlement, so the config no longer names a payee. The owner is tracked from the
+// Actions token; the payee is derived in the API.
 function classify(action: Address, config: Hex): Terms {
-  const base: Terms = { kind: "unknown", nft: ZERO, tokenId: 0n, anyToken: false, isActionsCollection: false, schedule: { startPrice: 0n, endPrice: 0n, startTime: 0n, endTime: 0n }, maxExecutions: 1n, maxRoyaltyBps: 0, maxFeeBps: 0, price: 0n, payee: ZERO };
+  const base: Terms = { kind: "unknown", nft: ZERO, tokenId: 0n, anyToken: false, isActionsCollection: false, schedule: { startPrice: 0n, endPrice: 0n, startTime: 0n, endTime: 0n }, maxExecutions: 1n, maxRoyaltyBps: 0, maxFeeBps: 0, price: 0n, ownerOnly: false };
   try {
     if (d.exchange && isAddressEqual(action, d.exchange)) {
       const c = decodeExchangeConfig(config);
       const isActions = !!d.actions && isAddressEqual(c.nft, d.actions);
-      if (c.side === Side.Sale) {
-        const t = decodeSaleTerms(c.terms);
-        return { ...base, kind: "sale", nft: c.nft, tokenId: t.tokenId, isActionsCollection: isActions, schedule: c.schedule, maxRoyaltyBps: t.maxRoyaltyBps, maxFeeBps: c.maxFeeBps, payee: t.proceedsTo };
+      if (isSaleConfig(c)) {
+        return { ...base, kind: "sale", nft: c.nft, tokenId: c.tokenId, isActionsCollection: isActions, schedule: c.schedule, maxRoyaltyBps: c.maxRoyaltyBps, maxFeeBps: c.maxFeeBps };
       }
-      const t = decodeBidTerms(c.terms);
-      return { ...base, kind: "bid", nft: c.nft, tokenId: t.tokenId, anyToken: t.anyToken, isActionsCollection: isActions, schedule: c.schedule, maxExecutions: t.maxExecutions, maxFeeBps: c.maxFeeBps, payee: t.recipient };
+      return { ...base, kind: "bid", nft: c.nft, tokenId: c.tokenId, anyToken: c.anyToken, isActionsCollection: isActions, schedule: c.schedule, maxExecutions: c.maxExecutions, maxFeeBps: c.maxFeeBps };
     }
     if (d.coveredNFTPurchase && isAddressEqual(action, d.coveredNFTPurchase)) {
       const c = decodeCoveredConfig(config);
-      return { ...base, kind: "covered", nft: c.nft, tokenId: c.tokenId, price: c.price, maxRoyaltyBps: c.maxRoyaltyBps, payee: c.proceedsTo };
+      return { ...base, kind: "covered", nft: c.nft, tokenId: c.tokenId, price: c.price, maxRoyaltyBps: c.maxRoyaltyBps };
     }
     if (d.reservedAction && isAddressEqual(action, d.reservedAction)) {
       const c = decodeReservedConfig(config);
-      return { ...base, kind: "reserved", nft: c.target, price: c.price, payee: c.proceedsTo };
+      return { ...base, kind: "reserved", nft: c.target, price: c.price, ownerOnly: c.ownerOnly };
     }
   } catch {
     return base;
@@ -57,32 +60,35 @@ function classify(action: Address, config: Hex): Terms {
 }
 
 ponder.on("Market:Created", async ({ event, context }) => {
-  const { order: address, issuer, action, salt, spec } = event.args;
+  const { order: address, issuer, action, spec } = event.args;
   const config = spec.config;
   const terms = classify(action, config);
   const block = event.block.number;
   const hasCollection = terms.kind === "sale" || terms.kind === "bid" || terms.kind === "covered";
   const coll = hasCollection ? await upsertCollection(context, terms.nft, block) : null;
   const balance = await context.client.getBalance({ address });
+  // The issuer's named token is escrowed into the order during activation (same create tx), so by
+  // the end of this block a valid sale/covered already holds it.
   const escrowed = (terms.kind === "sale" || terms.kind === "covered") ? await holds(context, terms.nft, terms.tokenId, address) : false;
-  // An order whose config does not decode to a known action, or whose collection is not ERC721,
-  // or whose payee is zero, is shown only to its issuer so they can recover.
+  // An order whose config does not decode to a known action, or whose collection is not ERC721, is
+  // shown only to its issuer so they can recover. An anyToken bid on the Actions collection is a
+  // degenerate self-reference and is hidden too.
   const valid =
     terms.kind === "reserved" ? true
     : terms.kind === "unknown" ? false
-    : !!coll?.isERC721 && terms.payee !== ZERO
+    : !!coll?.isERC721
       && !(terms.kind === "bid" && terms.anyToken && terms.isActionsCollection);
 
   await context.db.insert(order).values({
     address, kind: terms.kind, issuer, action,
     actionCodehash: await codehash(context, action),
-    admission: Number(spec.admission), salt, config, deadline: spec.deadline, residual: spec.residual,
-    state: 0, valid,
+    config, deadline: spec.deadline,
+    state: 0, owner: null, ownerExecutes: ownerExecutes(terms.kind, terms.ownerOnly), valid,
     nft: terms.nft, tokenId: terms.tokenId, anyToken: terms.anyToken, isActionsCollection: terms.isActionsCollection,
     startPrice: terms.schedule.startPrice, endPrice: terms.schedule.endPrice, startTime: terms.schedule.startTime, endTime: terms.schedule.endTime,
-    maxExecutions: terms.maxExecutions, maxRoyaltyBps: terms.maxRoyaltyBps, maxFeeBps: terms.maxFeeBps, price: terms.price, payee: terms.payee,
+    maxExecutions: terms.maxExecutions, maxRoyaltyBps: terms.maxRoyaltyBps, maxFeeBps: terms.maxFeeBps, price: terms.price,
     createdAt: event.block.timestamp, createdBlock: block, createdTx: event.transaction.hash,
-    feeBps: -1, activationTerms: "0x", holder: null, executions: 0,
+    feeBps: -1, activationTerms: "0x", executions: 0,
     balance, balanceBlock: block, totalCredits: 0n, escrowed, escrowBlock: block,
   });
 });
@@ -130,7 +136,9 @@ ponder.on("Order:Activated", async ({ event, context }) => {
   if (row.kind === "sale" || row.kind === "bid") {
     try { feeBps = Number(decodeAbiParameters([{ type: "uint256" }], terms)[0]); } catch { feeBps = -1; }
   }
-  await context.db.update(order, { address }).set({ state: 1, activationTerms: terms, feeBps });
+  // The mint Transfer (same tx, earlier log) already set the owner; set it here too so the owner is
+  // authoritative from activation regardless of log ordering.
+  await context.db.update(order, { address }).set({ state: 1, activationTerms: terms, feeBps, owner: event.args.owner });
 });
 
 ponder.on("Order:Executed", async ({ event, context }) => {
@@ -142,6 +150,8 @@ ponder.on("Order:Executed", async ({ event, context }) => {
   await context.db.update(order, { address }).set(set);
 });
 
+// The Actions token burns before the terminal event (within _end), so by here the Transfer handler
+// has already set `owner` to the ending owner (the order's residual). Leave it in place.
 const terminal = (state: number) => async ({ event, context }: { event: any; context: Context }) => {
   const address = event.log.address;
   const row = await context.db.find(order, { address });
@@ -149,12 +159,10 @@ const terminal = (state: number) => async ({ event, context }: { event: any; con
   await context.db.update(order, { address }).set({
     state, closedAt: event.block.timestamp, closedTx: event.transaction.hash,
     balance: await context.client.getBalance({ address }),
-    holder: state === 4 || state === 5 ? null : row.holder,
   });
 };
 ponder.on("Order:Canceled", terminal(3));
 ponder.on("Order:Expired", terminal(4));
-ponder.on("Order:Surrendered", terminal(5));
 
 ponder.on("Order:Released", async ({ event, context }) => {
   const address = event.log.address;
@@ -197,14 +205,16 @@ ponder.on("Order:SurplusWithdrawn", async ({ event, context }) => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Actions ERC721: token id is the order address. Tracks the current holder of a Holder order.
+// Actions ERC721: token id is the order address. Every order is owned through its token (D514).
+// Mint (from zero) at activation sets the first owner; a burn (to zero) at the end leaves the
+// ending owner (the order's residual) as `owner`, which must survive for recovery and display.
 
 ponder.on("Actions:Transfer", async ({ event, context }) => {
   const { from, to, tokenId } = event.args;
   const address = orderOfTokenId(tokenId);
   const row = await context.db.find(order, { address });
   if (!row) return;
-  await context.db.update(order, { address }).set({ holder: isAddressEqual(to, ZERO) ? null : to });
+  await context.db.update(order, { address }).set({ owner: isAddressEqual(to, ZERO) ? from : to });
   if (!isAddressEqual(from, ZERO)) {
     await recordEvent(context, event, address, "transfer", { from, to });
   }
@@ -290,7 +300,10 @@ ponder.on("poll:block", async ({ event, context }) => {
     const out: unknown[] = [{ address: MULTICALL3, abi: multicall3Abi, functionName: "getEthBalance", args: [r.address] }];
     if (r.kind === "sale" || r.kind === "covered") out.push({ address: r.nft, abi: erc721Abi, functionName: "ownerOf", args: [r.tokenId] });
     if (r.state === 1 && (r.kind === "sale" || r.kind === "bid") && d.exchange) {
-      const input = r.kind === "sale" ? saleInput(r.payee, 1n << 255n, 0n) : bidInput(r.tokenId, 0n, r.payee);
+      // quote() price/royalty are independent of the recipient/proceedsTo address; any non-zero
+      // placeholder works, so use the order's owner (issuer as a fallback before the mint lands).
+      const who = (r.owner ?? r.issuer) as Address;
+      const input = r.kind === "sale" ? saleInput(who, 1n << 255n, 0n) : bidInput(r.tokenId, 0n, who);
       out.push({ address: d.exchange, abi: exchangeActionAbi, functionName: "quote", args: [r.address, input] });
     }
     return out;

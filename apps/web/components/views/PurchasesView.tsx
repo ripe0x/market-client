@@ -16,7 +16,7 @@ import { paths } from "@/data/indexer";
 import { DEPLOYMENT as d, IS_ACTIONS } from "@/lib/deployment";
 import { deadlineOf } from "@/lib/orderDisplay";
 import {
-  exerciseSteps, surrenderSteps, finalizeExpirySteps, cancelSteps, releaseSteps,
+  exerciseSteps, finalizeExpirySteps, cancelSteps, releaseSteps,
   withdrawSurplusSteps, releaseCreditSteps, withdrawCreditSteps,
   discoverAcquire, acquireParams, acquireSteps,
 } from "@/data/flows";
@@ -24,26 +24,26 @@ import { FlowModal } from "./FlowModal";
 import type { Step } from "@/data/txflow";
 import styles from "./Rights.module.css";
 
-const STATE_WORDS = ["Pending setup", "Active", "Exercised", "Cancelled", "Expired", "Surrendered"];
+const STATE_WORDS = ["Not created", "Live", "Exercised", "Cancelled", "Expired"];
 const deadlineLabel = (deadline: bigint, now: bigint) =>
   deadline === 0n ? "Perpetual" : `${new Date(Number(deadline) * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC")} · ${until(deadline, now)}`;
 
-/** Covered purchase orders a wallet issued or holds. Used on the positions page too. */
-export function CoveredSection({ items, title = "Purchase rights" }: { items: ApiOrder[]; viewer?: Address; title?: string }) {
+/** Fixed-price purchase orders a wallet issued or owns. Used on the positions page too. */
+export function CoveredSection({ items, title = "Fixed-price purchases" }: { items: ApiOrder[]; viewer?: Address; title?: string }) {
   const now = useHead();
   return (
     <section className={styles.section}>
       <h2>{title}</h2>
       {!items.length ? (
-        <p className={styles.note}>No purchase rights here yet.</p>
+        <p className={styles.note}>No fixed-price purchases yet.</p>
       ) : (
         <table className={styles.table}>
-          <thead><tr><th>Right</th><th>Status</th><th>Exercise price</th><th>Deadline</th></tr></thead>
+          <thead><tr><th>Purchase</th><th>Status</th><th>Price</th><th>Deadline</th></tr></thead>
           <tbody>
             {items.map((o) => (
               <tr key={o.address}>
                 <td>
-                  <Link href={`/rights/${o.address}`}>{o.tokenId != null ? `${o.collectionName ?? "NFT"} #${o.tokenId}` : "Purchase right"}</Link>
+                  <Link href={`/purchases/${o.address}`}>{o.tokenId != null ? `${o.collectionName ?? "NFT"} #${o.tokenId}` : "Purchase"}</Link>
                   <div className={styles.mono}>{shortAddress(o.address)}</div>
                 </td>
                 <td>{o.status}</td>
@@ -58,32 +58,32 @@ export function CoveredSection({ items, title = "Purchase rights" }: { items: Ap
   );
 }
 
-export function RightsView() {
+export function PurchasesView() {
   const { address } = useAccount();
   const [lookup, setLookup] = useState("");
   const positions = useIndexer<ApiPositions>(address ? paths.positions(address) : null).data;
-  if (!IS_ACTIONS) return <ErrorNote>This release has no covered purchase rights. Your positions are still available.</ErrorNote>;
+  if (!IS_ACTIONS) return <ErrorNote>This release has no fixed-price purchases. Your positions are still available.</ErrorNote>;
   return (
     <>
       <header className={styles.header}>
-        <h1>Purchase rights</h1>
-        <p>Hold a right now. Pay its fixed exercise price before the deadline to receive the underlying NFT.</p>
+        <h1>Fixed-price purchases</h1>
+        <p>Own a fixed-price purchase now. Pay its price before the deadline to receive the underlying NFT.</p>
       </header>
       <div className={styles.toolbar}>
-        <Button href="/rights/issue">Issue a right</Button>
+        <Button href="/purchases/new">New purchase</Button>
         <Button variant="text" href="/reserved">Reserved actions</Button>
         <Button variant="text" href="/positions">Your positions</Button>
         <input aria-label="Backing account address" placeholder="Backing account address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
-        {isAddress(lookup) ? <Button variant="text" href={`/rights/${getAddress(lookup)}`}>Inspect right</Button> : null}
+        {isAddress(lookup) ? <Button variant="text" href={`/purchases/${getAddress(lookup)}`}>Inspect purchase</Button> : null}
       </div>
-      <CoveredSection items={positions?.rights ?? []} viewer={address} title="Your purchase rights" />
+      <CoveredSection items={positions?.purchases ?? []} viewer={address} title="Your fixed-price purchases" />
     </>
   );
 }
 
 type Action = { title: string; label: string; steps: Step[]; recipient?: Address };
 
-export function RightDetailView({ account }: { account: Address }) {
+export function PurchaseDetailView({ account }: { account: Address }) {
   const { address } = useAccount();
   const pub = usePublicClient();
   const now = useHead();
@@ -95,13 +95,13 @@ export function RightDetailView({ account }: { account: Address }) {
     refetchInterval: 4_000,
     queryFn: async () => {
       const info = await readOrder(pub!, d, account);
-      if (info.kind !== "covered") throw new Error("This account is not a covered purchase right.");
+      if (info.kind !== "covered") throw new Error("This account is not a fixed-price purchase.");
       const cfg = decodeCoveredConfig(info.config);
-      const [holder, tokenOwner] = await Promise.all([
+      const [owner, tokenOwner] = await Promise.all([
         pub!.readContract({ address: d.actions!, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(account)] }).catch(() => null),
         pub!.readContract({ address: cfg.nft, abi: erc721Abi, functionName: "ownerOf", args: [cfg.tokenId] }).catch(() => null),
       ]);
-      return { info, cfg, holder, backed: sameAddress(tokenOwner, account) };
+      return { info, cfg, owner, backed: sameAddress(tokenOwner, account) };
     },
   });
 
@@ -119,17 +119,17 @@ export function RightDetailView({ account }: { account: Address }) {
   // authenticated with readOrder), never the indexer. Only relevant to a prospective buyer.
   const acquire = useQuery({
     queryKey: ["acquire", d.deploymentId, account],
-    enabled: !!pub && IS_ACTIONS && !!live.data?.info.isLive && !sameAddress(address, live.data?.holder),
+    enabled: !!pub && IS_ACTIONS && !!live.data?.info.isLive && !sameAddress(address, live.data?.owner),
     retry: false,
     refetchInterval: 6_000,
     queryFn: () => discoverAcquire(pub!, account),
   });
 
-  if (!IS_ACTIONS) return <ErrorNote>This release doesn&apos;t support covered purchase rights.</ErrorNote>;
+  if (!IS_ACTIONS) return <ErrorNote>This release doesn&apos;t support fixed-price purchases.</ErrorNote>;
   if (live.error) return <ErrorNote>{live.error.message}</ErrorNote>;
   if (!live.data) return <Loading />;
 
-  const { info, cfg, holder, backed } = live.data;
+  const { info, cfg, owner, backed } = live.data;
   // `o` is the minimal order the flows read (address, kind, nft, tokenId, config, balance,
   // collectionName). Every flow re-reads and re-authenticates the chain before signing.
   const o = {
@@ -140,9 +140,8 @@ export function RightDetailView({ account }: { account: Address }) {
 
   const expired = isExpiredAt(info.deadline, now);
   const active = info.isLive && !expired;
-  const pending = info.state === OrderState.Pending;
   const terminal = info.state >= OrderState.Completed;
-  const isHolder = sameAddress(address, holder);
+  const isOwner = sameAddress(address, owner);
   const isIssuer = sameAddress(address, info.issuer);
   const isResidual = sameAddress(address, info.residual);
 
@@ -151,9 +150,9 @@ export function RightDetailView({ account }: { account: Address }) {
   return (
     <>
       <header className={styles.header}>
-        <Link href="/rights">← Rights</Link>
-        <h1>Right to {cfg.nft ? `#${cfg.tokenId}` : "NFT"}</h1>
-        <p>Exercise deadline: {deadlineLabel(info.deadline, now)}</p>
+        <Link href="/purchases">← Fixed-price purchases</Link>
+        <h1>Fixed-price purchase of {cfg.nft ? `#${cfg.tokenId}` : "NFT"}</h1>
+        <p>Deadline: {deadlineLabel(info.deadline, now)}</p>
         <p className={styles.mono}>{account}</p>
       </header>
       <div className={styles.layout}>
@@ -165,20 +164,19 @@ export function RightDetailView({ account }: { account: Address }) {
             <h2>Committed terms</h2>
             <KeyValueRows rows={[
               { key: "State", value: expired && info.state < OrderState.Completed ? "Expired, awaiting finalization" : STATE_WORDS[info.state] ?? String(info.state) },
-              { key: "Exercise price", value: `${eth(cfg.price)} ETH` },
-              { key: "Exercise deadline", value: deadlineLabel(info.deadline, now) },
+              { key: "Price", value: `${eth(cfg.price)} ETH` },
+              { key: "Deadline", value: deadlineLabel(info.deadline, now) },
               { key: "Backing", value: backed ? "NFT held by this account" : terminal ? "Recovered" : "Not held" },
-              { key: "Current holder", value: <span className={styles.mono}>{holder ?? "Token consumed"}</span> },
+              { key: "Current owner", value: <span className={styles.mono}>{owner ?? "Token consumed"}</span> },
               { key: "Issuer", value: <span className={styles.mono}>{info.issuer}</span> },
               { key: "Residual beneficiary", value: <span className={styles.mono}>{info.residual}</span> },
-              { key: "Proceeds recipient", value: <span className={styles.mono}>{cfg.proceedsTo}</span> },
-              { key: "Max exercise royalty", value: `${cfg.maxRoyaltyBps / 100}%` },
+              { key: "Max royalty", value: `${cfg.maxRoyaltyBps / 100}%` },
             ]} />
           </section>
-          <p className={styles.note}>Exercise pays the issuer&apos;s proceeds recipient and delivers the NFT with no trading fee. Surrender or expiry returns the NFT to the residual beneficiary. The collection&apos;s own rules can still affect delivery.</p>
+          <p className={styles.note}>Exercise pays the issuer and delivers the NFT with no trading fee. Cancellation by the owner, or expiry, returns the NFT to the issuer. The collection&apos;s own rules can still affect delivery.</p>
         </div>
         <div className={styles.panel}>
-          {active && isHolder ? (
+          {active && isOwner ? (
             <section className={styles.section}>
               <h2>Exercise</h2>
               <label className={styles.label}>NFT recipient<InputAddress value={exerciseRecipient} onChange={setExerciseRecipient} placeholder={address} /></label>
@@ -186,7 +184,7 @@ export function RightDetailView({ account }: { account: Address }) {
               <Button disabled={!!exerciseRecipient && !isAddress(exerciseRecipient)} onClick={() => run("Exercise", `Exercise for ${eth(cfg.price, "up")} ETH`, exerciseSteps(o, exerciseRecipient ? getAddress(exerciseRecipient) : address!), exerciseRecipient ? getAddress(exerciseRecipient) : address)}>Exercise for {eth(cfg.price, "up")} ETH</Button>
             </section>
           ) : null}
-          {active && !isHolder && acquire.data ? (
+          {active && !isOwner && acquire.data ? (
             (() => {
               const a = acquire.data;
               const feeNow = split(a.premiumNow, a.feeBps, 0n).fee;
@@ -213,47 +211,40 @@ export function RightDetailView({ account }: { account: Address }) {
                   >
                     Buy and exercise
                   </Button>
-                  <p className={styles.note}>The premium goes to the seller; the exercise price pays the issuer&apos;s proceeds recipient and any royalty. The refund recipient is your wallet.</p>
+                  <p className={styles.note}>The premium goes to the seller; the exercise price pays the issuer and any royalty. The refund recipient is your wallet.</p>
                 </section>
               );
             })()
           ) : null}
-          {active && !isHolder ? (
-            <Button href={`/c/${d.actions}/${BigInt(account).toString()}/offer`} variant="secondary">Make an offer for this right</Button>
+          {active && !isOwner ? (
+            <Button href={`/c/${d.actions}/${BigInt(account).toString()}/offer`} variant="secondary">Make an offer for this purchase</Button>
           ) : null}
-          {active && isHolder ? (
+          {active && isOwner ? (
             <section className={styles.section}>
-              <h2>Surrender</h2>
-              <label className={styles.check}><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I give up this right. The residual beneficiary recovers the NFT.</label>
-              <Button variant="secondary" disabled={!ack} onClick={() => run("Surrender", "Surrender the right", surrenderSteps(o))}>Surrender the right</Button>
-            </section>
-          ) : null}
-          {pending && isIssuer ? (
-            <section className={styles.section}>
-              <h2>Pending setup</h2>
-              <p className={styles.note}>Cancel returns the escrowed NFT to you.</p>
-              <Button variant="secondary" onClick={() => run("Cancel pending setup", "Cancel and recover", cancelSteps(o))}>Cancel and recover</Button>
+              <h2>Cancel</h2>
+              <label className={styles.check}><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I give up this purchase. The NFT returns to the issuer.</label>
+              <Button variant="secondary" disabled={!ack} onClick={() => run("Cancel", "Cancel the purchase", cancelSteps(o))}>Cancel the purchase</Button>
             </section>
           ) : null}
           {expired && info.state < OrderState.Completed ? (
             <section className={styles.section}>
               <h2>Expiry</h2>
-              <p className={styles.note}>This right has passed its deadline. Anyone can finalize it; the issuer then recovers the NFT.</p>
+              <p className={styles.note}>This purchase has passed its deadline. Anyone can finalize it; the issuer then recovers the NFT.</p>
               <Button onClick={() => run("Finalize expiry", "Finalize expiry", finalizeExpirySteps(o))}>Finalize expiry</Button>
             </section>
           ) : null}
           {terminal && isResidual && backed ? (
             <section className={styles.section}>
               <h2>Recover backing</h2>
-              <KeyValueRows rows={[{ key: "NFT", value: <span className={styles.mono}>{cfg.nft} #{cfg.tokenId.toString()}</span> }, { key: "Destination", value: <span className={styles.mono}>{info.residual}</span> }]} />
-              <Button onClick={() => run("Recover backing", "Recover the NFT", releaseSteps(o, info.residual))}>Recover the NFT</Button>
+              <KeyValueRows rows={[{ key: "NFT", value: <span className={styles.mono}>{cfg.nft} #{cfg.tokenId.toString()}</span> }, { key: "Destination", value: <span className={styles.mono}>{info.issuer}</span> }]} />
+              <Button onClick={() => run("Recover backing", "Recover the NFT", releaseSteps(o, info.residual!))}>Recover the NFT</Button>
             </section>
           ) : null}
           {terminal && isResidual && info.freeBalance > 0n ? (
             <section className={styles.section}>
               <h2>Free ETH</h2>
               <label className={styles.label}>Recipient<InputAddress value={surplusRecipient} onChange={setSurplusRecipient} placeholder={address} /></label>
-              <Button variant="secondary" disabled={!!surplusRecipient && !isAddress(surplusRecipient)} onClick={() => run("Withdraw free ETH", `Withdraw ${eth(info.freeBalance)} ETH`, withdrawSurplusSteps(o, surplusRecipient ? getAddress(surplusRecipient) : info.residual))}>Withdraw {eth(info.freeBalance)} ETH</Button>
+              <Button variant="secondary" disabled={!!surplusRecipient && !isAddress(surplusRecipient)} onClick={() => run("Withdraw free ETH", `Withdraw ${eth(info.freeBalance)} ETH`, withdrawSurplusSteps(o, surplusRecipient ? getAddress(surplusRecipient) : info.residual!))}>Withdraw {eth(info.freeBalance)} ETH</Button>
               <p className={styles.note}>Outstanding payment credits stay reserved.</p>
             </section>
           ) : null}
@@ -276,7 +267,7 @@ export function RightDetailView({ account }: { account: Address }) {
           title={action.title}
           ctaLabel={action.label}
           description={action.recipient ? <p className={styles.mono}>Recipient: {action.recipient}</p> : undefined}
-          ctx={{ kind: "covered", owner: isIssuer || isHolder }}
+          ctx={{ kind: "covered", owner: isIssuer || isOwner }}
           steps={action.steps}
           onClose={() => setAction(null)}
         />

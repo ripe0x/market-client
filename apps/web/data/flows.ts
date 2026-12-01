@@ -1,17 +1,23 @@
-// Steps for every write the app makes, in the unified Order/Action model (PLAN §6, ACTIONS.md).
-// Every step re-reads and authenticates the chain before building its call: an address from the
-// indexer only says which order to look at. `readOrder` proves provenance (Market.isOrder), reads
-// `config()` on chain and checks the bound action's code hash, so an indexer-supplied address is
-// never trusted for provenance. Eligibility (deadline, custody, funding, holder) is checked against
-// fresh chain state — block.timestamp, not wall clock or the possibly-lagging indexer.
+// Steps for every write the app makes, in the owned-order model (D514, ACTIONS.md). Every step
+// re-reads and authenticates the chain before building its call: an address from the indexer only
+// says which order to look at. `readOrder` proves provenance (Market.isOrder), reads `config()` on
+// chain and checks the bound action's code hash, so an indexer-supplied address is never trusted
+// for provenance. Eligibility (deadline, custody, funding, ownership) is checked against fresh chain
+// state — block.timestamp, not wall clock or the possibly-lagging indexer.
+//
+// `Market.create(spec, owner)` deploys and activates an order in one transaction and returns its
+// address; `createMany(specs, owner)` does many at once. There is no salt and no predicted address:
+// the created order's address is read back from the Market `Created` log (`createdOrders`). Backing
+// comes in during creation — the issuer approves the action for its token (sale, covered) or the
+// ReservedAction for the target token (reserved), or sends ETH with creation (bid).
 import {
-  Side, decodeCoveredConfig, decodeExchangeConfig, decodeSaleTerms, isExpiredAt, newOrderFeeBps,
-  orderFeeBps, predictOrderAddress, priceAt, quoteExchange, readOrder, refusesEth, royaltyOf,
-  sameAddress, saleInput, bidInput, split, tx, erc721Abi, artworkChoiceInput, artworkAbi,
-  decodeRevert, reservedActionTargetAbi,
-  type ActionKind, type ApiOrder, type ContractCall, type Deployment, type OrderSpec, type Quote, type Schedule,
+  OrderState, decodeCoveredConfig, decodeExchangeConfig, isExpiredAt, isSaleConfig,
+  newOrderFeeBps, orderFeeBps, priceAt, quoteExchange, readOrder, refusesEth, royaltyOf,
+  sameAddress, saleInput, bidInput, split, tx, erc721Abi, artworkChoiceInput, artworkOperation,
+  artworkAbi, decodeRevert, marketAbi,
+  type ActionKind, type ApiOrder, type Deployment, type OrderSpec, type Quote,
 } from "@market/protocol";
-import { decodeAbiParameters, keccak256, type Address, type Hex, type PublicClient } from "viem";
+import { decodeAbiParameters, keccak256, parseEventLogs, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { DEPLOYMENT as d, IS_ACTIONS } from "@/lib/deployment";
 import { buyMaxPrice, acceptFloorPrice } from "@/lib/orderDisplay";
 import { Stop, type Step } from "./txflow";
@@ -19,13 +25,26 @@ import { Stop, type Step } from "./txflow";
 const head = async (pub: PublicClient) => (await pub.getBlock()).timestamp;
 const ownerOf = (pub: PublicClient, nft: Address, id: bigint) =>
   pub.readContract({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [id] }).catch(() => null);
-const codeExists = async (pub: PublicClient, a: Address) => !!(await pub.getCode({ address: a }));
-const predict = (pub: PublicClient, issuer: Address, spec: OrderSpec, salt: Hex) =>
-  predictOrderAddress(pub, d, issuer, spec, salt);
+const getApproved = (pub: PublicClient, nft: Address, id: bigint) =>
+  pub.readContract({ address: nft, abi: erc721Abi, functionName: "getApproved", args: [id] }).catch(() => null);
+const isApprovedForAll = (pub: PublicClient, nft: Address, owner: Address, operator: Address) =>
+  pub.readContract({ address: nft, abi: erc721Abi, functionName: "isApprovedForAll", args: [owner, operator] }).catch(() => false);
 
 const requireActions = () => {
-  if (!IS_ACTIONS) throw new Stop("This release does not use the unified Order/Action model.");
+  if (!IS_ACTIONS) throw new Stop("This release does not use the owned-order model.");
 };
+
+/** Order addresses from the Market `Created` logs of a run's receipts (optionally one issuer).
+ * Owned orders have no predicted address, so the UI reads the new order back from the receipt. */
+export function createdOrders(receipts: readonly TransactionReceipt[], issuer?: Address): Address[] {
+  const logs = receipts.flatMap((r) => r.logs).filter((l) => sameAddress(l.address, d.market));
+  const events = parseEventLogs({ abi: marketAbi, eventName: "Created", logs });
+  return events
+    .filter((e) => !issuer || sameAddress((e.args as { issuer?: Address }).issuer ?? null, issuer))
+    .map((e) => (e.args as { order: Address }).order);
+}
+export const createdOrder = (receipts: readonly TransactionReceipt[], issuer?: Address): Address | null =>
+  createdOrders(receipts, issuer)[0] ?? null;
 
 /** Name the cause when an execution reverts with no decodable error: a party refusing ETH blocks
  * settlement (a fee or royalty recipient that reverts on receive). */
@@ -37,17 +56,17 @@ async function explainRefusal(pub: PublicClient, order: Address, q: Quote) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Creation + activation.
+// Creation.
 // Sale and covered orders escrow an NFT (or Actions token). The issuer approves the action once per
-// collection; activation then moves the token from the issuer into its own order (D513), so each
-// listing is one createAndActivate, and many are createAndActivateMany. A bid needs no custody: it
-// is created and activated in a single funded call.
+// collection; creation then moves the token from the issuer into its own order (D513), so each
+// listing is one `create` and many are one `createMany`. A bid needs no custody: it is created and
+// funded in a single call. Every created order is owned by its issuer (owner defaults to the caller).
 
 export type EscrowKind = Extract<ActionKind, "sale" | "covered">;
-export type ListItem = { spec: OrderSpec; salt: Hex; tokenId: bigint };
+export type ListItem = { spec: OrderSpec; tokenId: bigint };
 
-/** Listings per createAndActivateMany. One measured 1,563,120 gas on Sepolia and about 340k on
- * mainnet; the counts keep a transaction under the 16,777,216 per-transaction gas cap.
+/** Listings per createMany. One measured 1,563,120 gas on Sepolia and about 340k on mainnet; the
+ * counts keep a transaction under the 16,777,216 per-transaction gas cap.
  * ponytail: per-chain constant, size from simulated gas if another chain prices creation differently. */
 export const LISTINGS_PER_TX = d.chainId === 11155111 ? 8 : 40;
 
@@ -55,27 +74,24 @@ const operatorOf = (kind: EscrowKind) => (kind === "sale" ? d.exchange! : d.cove
 
 /** Whether `owner` has approved the action that escrows `kind` orders for all of `nft`. */
 export const isApprovedToList = (pub: PublicClient, nft: Address, owner: Address, kind: EscrowKind) =>
-  pub.readContract({ address: nft, abi: erc721Abi, functionName: "isApprovedForAll", args: [owner, operatorOf(kind)] }).catch(() => false);
+  isApprovedForAll(pub, nft, owner, operatorOf(kind));
 
 /**
- * Approve the collection once (omitted when `approved`), then list in chunks of
- * LISTINGS_PER_TX. Batching wallets send the approval with the first chunk. Every step re-reads
- * the chain: a chunk is done when all its orders are live, and an order that already exists is
- * left out rather than recreated.
+ * Approve the collection once (omitted when `approved`), then list in chunks of LISTINGS_PER_TX.
+ * Batching wallets send the approval with the first chunk. Every step re-reads the chain: a chunk
+ * is done once none of its tokens are still in the issuer's wallet (each has been escrowed into its
+ * own order), and a token that is no longer held — already listed, or moved away — is left out
+ * rather than recreated.
  */
 export function listingSteps(nft: Address, kind: EscrowKind, items: ListItem[], approved: boolean, label: (id: bigint) => string): Step[] {
   const operator = operatorOf(kind);
-  const predicted = new Map<string, Promise<Address>>();
-  const orderOf = (pub: PublicClient, issuer: Address, it: ListItem) => {
-    const k = `${issuer}:${it.salt}`;
-    if (!predicted.has(k)) predicted.set(k, predict(pub, issuer, it.spec, it.salt).catch((e) => { predicted.delete(k); throw e; }));
-    return predicted.get(k)!;
-  };
+  const heldByIssuer = async (pub: PublicClient, account: Address, tokenId: bigint) =>
+    sameAddress(await ownerOf(pub, nft, tokenId), account);
   const steps: Step[] = [];
   if (!approved)
     steps.push({
       key: "approve",
-      label: kind === "sale" ? "Allow listing from this collection" : "Allow purchase rights from this collection",
+      label: kind === "sale" ? "Allow listing from this collection" : "Allow purchases from this collection",
       group: 0,
       done: async ({ pub, account }) => !!(await isApprovedToList(pub, nft, account, kind)),
       call: async () => {
@@ -85,96 +101,41 @@ export function listingSteps(nft: Address, kind: EscrowKind, items: ListItem[], 
     });
   for (let c = 0; c * LISTINGS_PER_TX < items.length; c++) {
     const chunk = items.slice(c * LISTINGS_PER_TX, (c + 1) * LISTINGS_PER_TX);
-    const what = kind === "sale" ? "listing" : "purchase right";
+    const what = kind === "sale" ? "listing" : "purchase";
     steps.push({
       key: `list:${c}`,
       label: chunk.length === 1 ? `Create the ${what} for ${label(chunk[0]!.tokenId)}` : `List ${chunk.map((x) => label(x.tokenId)).join(", ")}`,
       group: c,
       done: async ({ pub, account }) => {
-        for (const it of chunk) {
-          const o = await orderOf(pub, account, it);
-          if (!(await codeExists(pub, o))) return false;
-          const info = await readOrder(pub, d, o).catch(() => null);
-          if (!info || info.state === 0) return false;
-        }
+        for (const it of chunk) if (await heldByIssuer(pub, account, it.tokenId)) return false;
         return true;
       },
       call: async ({ pub, account, batch }) => {
         requireActions();
         const todo: ListItem[] = [];
-        for (const it of chunk) {
-          const o = await orderOf(pub, account, it);
-          if (await codeExists(pub, o)) {
-            const info = await readOrder(pub, d, o, { kind, issuer: account });
-            if (info.state === 0) throw new Stop(`${label(it.tokenId)} already has an order that isn't active. Finish or cancel it from Positions.`);
-            continue;
-          }
-          const owner = await ownerOf(pub, nft, it.tokenId);
-          if (!sameAddress(owner, account) && !sameAddress(owner, o)) throw new Stop(`You no longer hold ${label(it.tokenId)}.`);
-          todo.push(it);
-        }
+        for (const it of chunk) if (await heldByIssuer(pub, account, it.tokenId)) todo.push(it);
         if (!todo.length) throw new Stop("Already listed.");
         if (!batch && !(await isApprovedToList(pub, nft, account, kind))) {
           for (const it of todo) {
-            const a = await pub.readContract({ address: nft, abi: erc721Abi, functionName: "getApproved", args: [it.tokenId] }).catch(() => null);
-            if (!sameAddress(a, operator)) throw new Stop("Allow this collection first.");
+            if (!sameAddress(await getApproved(pub, nft, it.tokenId), operator)) throw new Stop("Allow this collection first.");
           }
         }
-        if (todo.length === 1) return tx.createAndActivate(d, todo[0]!.spec, todo[0]!.salt);
-        return tx.createAndActivateMany(d, todo.map((x) => x.spec), todo.map((x) => x.salt));
+        return todo.length === 1 ? tx.create(d, todo[0]!.spec) : tx.createMany(d, todo.map((x) => x.spec));
       },
     });
   }
   return steps;
 }
 
-/** Resume an awaiting-NFT listing/right: deposit, then activate. */
-export function depositStep(order: ApiOrder, tokenLabel: string): Step[] {
-  const kind = order.kind as EscrowKind;
-  const nft = order.nft!;
-  const tokenId = BigInt(order.tokenId!);
-  return [
-    {
-      key: "deposit",
-      label: `Move ${tokenLabel} into it`,
-      done: async ({ pub }) => sameAddress(await ownerOf(pub, nft, tokenId), order.address),
-      call: async ({ pub, account }) => {
-        requireActions();
-        const info = await readOrder(pub, d, order.address, { kind, issuer: account });
-        if (info.state !== 0) throw new Stop("This order is no longer pending.");
-        if (!sameAddress(await ownerOf(pub, nft, tokenId), account)) throw new Stop(`You no longer hold ${tokenLabel}.`);
-        return tx.depositNft(nft, account, order.address, tokenId);
-      },
-    },
-    {
-      key: "activate",
-      label: "Activate it",
-      done: async ({ pub }) => {
-        const info = await readOrder(pub, d, order.address).catch(() => null);
-        return !!info && info.state !== 0;
-      },
-      call: async ({ pub, account }) => {
-        requireActions();
-        const info = await readOrder(pub, d, order.address, { kind, issuer: account });
-        if (info.state !== 0) throw new Stop("This order is no longer pending.");
-        if (!sameAddress(await ownerOf(pub, nft, tokenId), order.address)) throw new Stop(`Move ${tokenLabel} into the order before activating.`);
-        return tx.activate(order.address);
-      },
-    },
-  ];
-}
-
-/** A funded bid: create and activate in one call (no custody needed). */
-export function bidSteps(spec: OrderSpec, salt: Hex, value: bigint): Step[] {
-  const orderOf = (pub: PublicClient, issuer: Address) => predict(pub, issuer, spec, salt);
+/** A funded bid: create and fund in one call (no custody needed). */
+export function bidSteps(spec: OrderSpec, value: bigint): Step[] {
   return [
     {
       key: "create",
       label: "Create and fund the offer",
-      done: async ({ pub, account }) => codeExists(pub, await orderOf(pub, account)),
       call: async () => {
         requireActions();
-        return tx.createAndActivate(d, spec, salt, value);
+        return tx.create(d, spec, value);
       },
     },
   ];
@@ -195,12 +156,11 @@ export function buySteps(o: ApiOrder, minActionTimeLeft = 0n): Step[] {
         const info = await readOrder(pub, d, o.address, { kind: "sale" });
         if (!info.isLive) throw new Stop("This listing has sold, expired or been cancelled.");
         if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This listing has reached its deadline.");
-        if (sameAddress(info.issuer, account)) throw new Stop("This is your listing.");
+        if (sameAddress(info.owner, account)) throw new Stop("This is your listing.");
         const cfg = decodeExchangeConfig(info.config);
-        if (cfg.side !== Side.Sale) throw new Stop("This order is not a sale.");
-        const tokenId = decodeSaleTokenId(info.config);
-        if (!sameAddress(await ownerOf(pub, cfg.nft, tokenId), o.address)) throw new Stop("This listing doesn't hold its token yet.");
-        const maxPrice = buyMaxPrice(toSched(cfg.schedule), await head(pub));
+        if (!isSaleConfig(cfg)) throw new Stop("This order is not a sale.");
+        if (!sameAddress(await ownerOf(pub, cfg.nft, cfg.tokenId), o.address)) throw new Stop("This listing doesn't hold its token yet.");
+        const maxPrice = buyMaxPrice(cfg.schedule, await head(pub));
         const input = saleInput(account, maxPrice, minActionTimeLeft);
         const q = await quoteExchange(pub, d, o.address, input);
         const call = tx.buy(o.address, account, maxPrice, minActionTimeLeft);
@@ -218,16 +178,16 @@ export function buySteps(o: ApiOrder, minActionTimeLeft = 0n): Step[] {
 export async function acceptQuote(pub: PublicClient, o: ApiOrder, tokenId: bigint) {
   const info = await readOrder(pub, d, o.address, { kind: "bid" });
   const cfg = decodeExchangeConfig(info.config);
-  const floor = acceptFloorPrice(toSched(cfg.schedule), await head(pub));
-  const q = await quoteExchange(pub, d, o.address, bidInput(tokenId, 0n, info.issuer));
+  const floor = acceptFloorPrice(cfg.schedule, await head(pub));
+  const q = await quoteExchange(pub, d, o.address, bidInput(tokenId, 0n, info.owner ?? info.issuer));
   const feeBps = orderFeeBps(info);
   // The floor-at-headroom price with the live royalty, so the figure never overstates proceeds.
   return { ...split(floor, feeBps, q.royalty), feeBps, quote: q };
 }
 
 export const isApprovedForBids = async (pub: PublicClient, nft: Address, owner: Address, tokenId: bigint) =>
-  sameAddress(await pub.readContract({ address: nft, abi: erc721Abi, functionName: "getApproved", args: [tokenId] }).catch(() => null), d.exchange!) ||
-  (await pub.readContract({ address: nft, abi: erc721Abi, functionName: "isApprovedForAll", args: [owner, d.exchange!] }).catch(() => false));
+  sameAddress(await getApproved(pub, nft, tokenId), d.exchange!) ||
+  (await isApprovedForAll(pub, nft, owner, d.exchange!));
 
 /** Accept an incoming bid: approve ExchangeAction (A1 — the approval goes to the action, never the
  * order), then sell the named token into the bid for at least the headroom-floor proceeds. */
@@ -252,7 +212,7 @@ export function acceptSteps(o: ApiOrder, tokenId: bigint, tokenLabel: string): S
         const info = await readOrder(pub, d, o.address, { kind: "bid" });
         if (!info.isLive) throw new Stop("This offer is closed.");
         if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This offer has reached its deadline.");
-        if (sameAddress(info.issuer, account)) throw new Stop("This is your offer.");
+        if (sameAddress(info.owner, account)) throw new Stop("This is your offer.");
         const { proceeds, quote } = await acceptQuote(pub, o, tokenId);
         const call = tx.sellToBid(o.address, tokenId, proceeds, account);
         if (!batch) await pub.simulateContract({ ...call, account }).catch(async (e) => {
@@ -265,19 +225,18 @@ export function acceptSteps(o: ApiOrder, tokenId: bigint, tokenLabel: string): S
   ];
 }
 
-/** Exercise a covered purchase right: pay exactly `price`, deliver the NFT to `recipient`. */
+/** Exercise a covered purchase (owner only): pay exactly `price`, deliver the NFT to `recipient`. */
 export function exerciseSteps(o: ApiOrder, recipient: Address): Step[] {
   return [
     {
       key: "exercise",
-      label: "Exercise the purchase right",
+      label: "Exercise the purchase",
       call: async ({ pub, account }) => {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "covered" });
-        if (!info.isLive) throw new Stop("This purchase right is no longer live.");
-        if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This purchase right has reached its deadline.");
-        const holder = await ownerOf(pub, d.actions!, BigInt(o.address));
-        if (!sameAddress(holder, account)) throw new Stop("Only the current holder can exercise this purchase right.");
+        if (!info.isLive) throw new Stop("This purchase is no longer live.");
+        if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This purchase has reached its deadline.");
+        if (!sameAddress(info.owner, account)) throw new Stop("Only the current owner can exercise this purchase.");
         const price = decodeCoveredConfig(info.config).price;
         return tx.exerciseCovered(o.address, recipient, price);
       },
@@ -305,24 +264,26 @@ export function executeReservedSteps(o: ApiOrder, input: Hex, price: bigint): St
 // ------------------------------------------------------------------------------------------------
 // Termination, recovery, credits.
 
-/** Cancel a live/pending order, then recover: the NFT (sale/covered) via `release`, or free ETH
+/** Cancel a live order (the owner), then recover: the NFT (sale/covered) via `release`, or free ETH
  * (bid) via `withdrawSurplus`. Each step resumes independently (D15), so a failed release still
  * leaves the order cancelled and retryable. */
 export function cancelSteps(o: ApiOrder): Step[] {
   const kind = o.kind;
   const close: Step = {
     key: "close",
-    label: kind === "bid" ? "Cancel the offer" : kind === "covered" ? "Cancel the purchase right" : "Cancel the listing",
-    // Ends the order: `cancel` before the deadline, `finalizeExpiry` after it (cancel reverts past
-    // the deadline, and release / withdrawSurplus revert while the state is still Live).
+    label: kind === "bid" ? "Cancel the offer" : kind === "covered" ? "Cancel the purchase" : "Cancel the listing",
+    // Ends the order: `cancel` before the deadline (owner only), `finalizeExpiry` after it (anyone;
+    // cancel reverts past the deadline, and release / withdrawSurplus revert while still Live).
     done: async ({ pub }) => {
       const info = await readOrder(pub, d, o.address).catch(() => null);
-      return !!info && info.state > 1;
+      return !!info && info.state > OrderState.Live;
     },
     call: async ({ pub, account }) => {
       requireActions();
-      const info = await readOrder(pub, d, o.address, { issuer: account });
-      return isExpiredAt(info.deadline, await head(pub)) ? tx.finalizeExpiry(o.address) : tx.cancel(o.address);
+      const info = await readOrder(pub, d, o.address);
+      if (isExpiredAt(info.deadline, await head(pub))) return tx.finalizeExpiry(o.address);
+      if (!sameAddress(info.owner, account)) throw new Stop("Only the order's owner can cancel it.");
+      return tx.cancel(o.address);
     },
   };
   if (kind === "bid") {
@@ -334,7 +295,9 @@ export function cancelSteps(o: ApiOrder): Step[] {
         return !!info && info.freeBalance === 0n;
       },
       call: async ({ pub, account }) => {
-        const info = await readOrder(pub, d, o.address, { issuer: account });
+        const info = await readOrder(pub, d, o.address);
+        if (info.isLive) throw new Stop("Cancel the offer before withdrawing.");
+        if (!sameAddress(info.residual, account)) throw new Stop("Only the residual beneficiary can withdraw free ETH.");
         if (info.freeBalance === 0n) throw new Stop("No free ETH to withdraw.");
         return tx.withdrawSurplus(o.address, account, info.freeBalance);
       },
@@ -362,8 +325,9 @@ export function cancelSteps(o: ApiOrder): Step[] {
       ? "This Actions token's underlying order is no longer live, so nothing can be returned. The listing is still cancelled."
       : "The token is no longer held by this order, so no recovery is required.",
     call: async ({ pub, account }) => {
-      const info = await readOrder(pub, d, o.address, { issuer: account });
+      const info = await readOrder(pub, d, o.address);
       if (info.isLive) throw new Stop("Cancel the order before recovering its token.");
+      if (!sameAddress(info.residual, account)) throw new Stop("Only the residual beneficiary can recover the backing.");
       if (!sameAddress(await ownerOf(pub, nft, tokenId), o.address)) throw new Stop("This order no longer holds the token.");
       if (await underlyingDead(pub)) throw new Stop("This Actions token's underlying order is no longer live, so nothing can be returned. The listing stays cancelled.");
       return tx.release(o.address, account);
@@ -372,23 +336,7 @@ export function cancelSteps(o: ApiOrder): Step[] {
   return [close, release];
 }
 
-/** Surrender a live purchase right (its holder gives it up; the issuer recovers the NFT). */
-export function surrenderSteps(o: ApiOrder): Step[] {
-  return [{
-    key: "surrender",
-    label: "Surrender the right",
-    call: async ({ pub, account }) => {
-      requireActions();
-      const info = await readOrder(pub, d, o.address, { kind: "covered" });
-      if (!info.isLive) throw new Stop("This right is no longer live.");
-      const holder = await ownerOf(pub, d.actions!, BigInt(o.address));
-      if (!sameAddress(holder, account)) throw new Stop("You no longer hold this right.");
-      return tx.surrender(o.address);
-    },
-  }];
-}
-
-/** Finalize a passed deadline (anyone may call), moving a live/pending order to Expired. */
+/** Finalize a passed deadline (anyone may call), moving a live order to Expired. */
 export function finalizeExpirySteps(o: ApiOrder): Step[] {
   return [{
     key: "finalize",
@@ -397,14 +345,14 @@ export function finalizeExpirySteps(o: ApiOrder): Step[] {
       requireActions();
       const info = await readOrder(pub, d, o.address);
       if (!isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has not reached its deadline.");
-      if (info.state > 1) throw new Stop("This order is already terminal.");
+      if (info.state > OrderState.Live) throw new Stop("This order is already terminal.");
       return tx.finalizeExpiry(o.address);
     },
   }];
 }
 
 /** Authenticated collateral recovery: the residual beneficiary releases the backing to a recipient.
- * Independent of termination success, so it is retryable after a failed cancel/surrender. */
+ * Independent of termination success, so it is retryable after a failed cancel. */
 export function releaseSteps(o: ApiOrder, recipient: Address): Step[] {
   return [{
     key: "release",
@@ -447,14 +395,14 @@ export function withdrawSurplusSteps(o: ApiOrder, recipient: Address): Step[] {
 }
 
 /** Replenish a live bid with plain ETH. Open orders only — ETH sent to a closed order is stranded
- * as the issuer's surplus (D16). */
+ * as the residual's surplus (D16). */
 export function topUpSteps(o: ApiOrder, value: bigint): Step[] {
   return [{
     key: "topup",
     label: "Add funds",
-    call: async ({ pub, account }) => {
+    call: async ({ pub }) => {
       requireActions();
-      const info = await readOrder(pub, d, o.address, { kind: "bid", issuer: account });
+      const info = await readOrder(pub, d, o.address, { kind: "bid" });
       if (!info.isLive) throw new Stop("This offer is closed.");
       return tx.topUp(o.address, value);
     },
@@ -466,77 +414,44 @@ export function transferActionSteps(from: Address, to: Address, tokenId: bigint)
   return [{ key: "transfer", label: "Transfer the Actions token", call: async () => { requireActions(); return tx.transferAction(d, from, to, tokenId); } }];
 }
 
-/** Whether `target` currently holds a Reserved (state 1) reservation for `executor`. */
-const reservedFor = async (pub: PublicClient, target: Address, executor: Address): Promise<boolean> => {
-  const r = await pub.readContract({ address: target, abi: reservedActionTargetAbi, functionName: "reservationOf", args: [executor] }).catch(() => null);
-  return !!r && Number(r[3]) === 1;
-};
+/** Remove an approve-all a seller granted ExchangeAction for incoming bids on `nft`. */
+export function revokeAllSteps(nft: Address, name: string): Step[] {
+  return [{ key: "revoke", label: `Remove approval for all ${name}`, call: async () => { requireActions(); return tx.revokeAllForBids(d, nft); } }];
+}
 
 /**
- * Create a ReservedAction order, have the target reserve the operation for it, then activate.
- *
- * A reservation record is permanent per executor address, so a third party who front-runs a
- * reserve on a *predicted* (undeployed) order address can poison it (no funds lost, address made
- * unusable). Two defences, both satisfied here:
- *  - `salt` must be freshly random per order (the caller passes `randomSalt()`); on a poisoned
- *    address the activate step reverts `ReservationMismatch`/`ExecutorUsed`, and retrying with a
- *    new salt gives a fresh, unpredictable order address.
- *  - The steps are ordered create -> reserve -> activate, so in the staged path the order is
- *    created first and the reservation targets its *real* deployed address, never a predicted one.
- *    Only an EIP-5792 atomic batch reserves the predicted address, which is safe because the whole
- *    bundle lands in one transaction with no gap for a front-run (the txflow engine batches when
- *    the wallet supports it).
- * `reserve(order)` builds the target's reservation call for the order address (e.g. Artwork.reserve).
+ * Create a ReservedAction order: approve the ReservedAction for the target token, then create.
+ * Creation deploys and activates the order in one transaction, and activation asks the target to
+ * reserve the operation for the order's own (freshly deployed, unpredictable) address — so there is
+ * no front-run surface. `target` is the ERC721 that must approve ReservedAction (e.g. Artwork).
  */
-export function reservedIssuanceSteps(
-  spec: OrderSpec,
-  salt: Hex,
-  target: { address: Address; reserve: (order: Address) => ContractCall },
-): Step[] {
-  const orderOf = (pub: PublicClient, issuer: Address) => predict(pub, issuer, spec, salt);
+export function reservedIssuanceSteps(spec: OrderSpec, target: { nft: Address; tokenId: bigint }): Step[] {
+  const reservedApproved = async (pub: PublicClient, account: Address) =>
+    sameAddress(await getApproved(pub, target.nft, target.tokenId), d.reservedAction!) ||
+    (await isApprovedForAll(pub, target.nft, account, d.reservedAction!));
   return [
+    {
+      key: "approve",
+      label: "Allow the reserved action for this token",
+      group: 0,
+      done: ({ pub, account }) => reservedApproved(pub, account),
+      call: async ({ pub, account }) => {
+        requireActions();
+        if (!sameAddress(await ownerOf(pub, target.nft, target.tokenId), account)) throw new Stop("You no longer hold this token.");
+        return tx.approveToken(target.nft, d.reservedAction!, target.tokenId);
+      },
+    },
     {
       key: "create",
       label: "Create the reserved action",
-      done: async ({ pub, account }) => codeExists(pub, await orderOf(pub, account)),
-      call: async () => { requireActions(); return tx.create(d, spec, salt); },
-    },
-    {
-      key: "reserve",
-      label: "Reserve the operation for it",
-      done: async ({ pub, account }) => reservedFor(pub, target.address, await orderOf(pub, account)),
-      call: async ({ pub, account }) => { requireActions(); return target.reserve(await orderOf(pub, account)); },
-    },
-    {
-      key: "activate",
-      label: "Activate it",
-      done: async ({ pub, account }) => {
-        const order = await orderOf(pub, account);
-        if (!(await codeExists(pub, order))) return false;
-        const info = await readOrder(pub, d, order).catch(() => null);
-        return !!info && info.state !== 0;
-      },
+      group: 0,
       call: async ({ pub, account, batch }) => {
         requireActions();
-        const order = await orderOf(pub, account);
-        if (!batch) {
-          const info = await readOrder(pub, d, order, { kind: "reserved", issuer: account });
-          if (info.state !== 0) throw new Stop("This order is no longer pending.");
-          if (isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has already reached its deadline.");
-          if (!(await reservedFor(pub, target.address, order))) throw new Stop("The target has no live reservation for this order. If its address was taken, start again with a fresh salt.");
-        }
-        return tx.activate(order);
+        if (!batch && !(await reservedApproved(pub, account))) throw new Stop("Allow the reserved action for this token first.");
+        return tx.create(d, spec);
       },
     },
   ];
-}
-
-export function revokeTokenSteps(nft: Address, tokenId: bigint, label: string): Step[] {
-  return [{ key: "revoke", label: `Remove approval for ${label}`, call: async () => tx.revokeTokenApproval(nft, tokenId) }];
-}
-
-export function revokeAllSteps(nft: Address, name: string): Step[] {
-  return [{ key: "revoke", label: `Remove approval for all ${name}`, call: async () => { requireActions(); return tx.revokeAllForBids(d, nft); } }];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -551,28 +466,28 @@ export type AcquireDiscovery = {
   premiumNow: bigint;
   /** Headroom-max premium sent as the acquire limit (contract refunds the difference). */
   maxPremium: bigint;
-  /** Fixed exercise price of the covered right (paid on top of the premium). */
+  /** Fixed exercise price of the covered purchase (paid on top of the premium). */
   executionPrice: bigint;
   /** Trading fee rate the resale listing snapshotted (basis points). */
   feeBps: bigint;
   /** Royalty the exercise credits, snapshotted at the covered order's activation. */
   royalty: bigint;
   royaltyTo: Address;
-  /** Receives the exercise proceeds (the covered order's `proceedsTo`). */
+  /** Receives the exercise proceeds (the covered order's issuer). */
   proceedsTo: Address;
-  /** Receives the resale premium net of fee (the listing's own `SaleTerms.proceedsTo`). */
+  /** Receives the resale premium net of fee (the listing order's owner). */
   premiumTo: Address;
   /** keccak256 of the covered order's on-chain activation terms (binds the account, A&E checks it). */
   activationTermsHash: Hex;
 };
 
 /**
- * Discover, entirely on chain, whether a covered right's Actions token is currently listed for
+ * Discover, entirely on chain, whether a covered purchase's Actions token is currently listed for
  * resale, so it can be acquired-and-exercised atomically. The listing is NOT taken from the
  * indexer: the Actions-token id is the covered order address, its current owner is the candidate
- * listing, and that listing is authenticated with `readOrder` (Market provenance + action codehash)
- * as a live ExchangeAction SALE of this exact Actions token. Returns null when there is no such
- * listing. The activation-terms hash is read from the covered order itself.
+ * listing order, and that listing is authenticated with `readOrder` (Market provenance + action
+ * codehash) as a live ExchangeAction SALE of this exact Actions token. Returns null when there is
+ * no such listing. The activation-terms hash is read from the covered order itself.
  */
 export async function discoverAcquire(pub: PublicClient, account: Address): Promise<AcquireDiscovery | null> {
   if (!IS_ACTIONS || !d.acquireAndExecute) return null;
@@ -582,20 +497,18 @@ export async function discoverAcquire(pub: PublicClient, account: Address): Prom
   const underlyingId = BigInt(account);
   const owner = await ownerOf(pub, d.actions!, underlyingId);
   if (!owner || sameAddress(owner, account)) return null;
-  // The Actions token's owner is the candidate resale listing; authenticate it.
+  // The Actions token's owner is the candidate resale listing order; authenticate it.
   const listing = await readOrder(pub, d, owner, { kind: "sale" }).catch(() => null);
   if (!listing || !listing.isLive) return null;
   const lc = decodeExchangeConfig(listing.config);
-  if (lc.side !== Side.Sale || !sameAddress(lc.nft, d.actions!)) return null;
-  const saleTerms = decodeSaleTerms(lc.terms as Hex);
-  if (saleTerms.tokenId !== underlyingId) return null;
+  if (!isSaleConfig(lc) || !sameAddress(lc.nft, d.actions!) || lc.tokenId !== underlyingId) return null;
   const now = await head(pub);
   const [royaltyTo, royalty] = decodeAbiParameters([{ type: "address" }, { type: "uint256" }], covered.activationTerms) as [Address, bigint];
   return {
     account, listing: owner, nft: cfg.nft, tokenId: cfg.tokenId,
     premiumNow: priceAt(lc.schedule, now), maxPremium: buyMaxPrice(lc.schedule, now),
     executionPrice: cfg.price, feeBps: orderFeeBps(listing), royalty, royaltyTo,
-    proceedsTo: cfg.proceedsTo, premiumTo: saleTerms.proceedsTo, activationTermsHash: keccak256(covered.activationTerms),
+    proceedsTo: covered.issuer, premiumTo: listing.owner ?? owner, activationTermsHash: keccak256(covered.activationTerms),
   };
 }
 
@@ -619,12 +532,12 @@ export function acquireSteps(params: tx.AcquireParams): Step[] {
       // Re-authenticate both the listing and the backing covered account against Market, and
       // re-check the listing still holds the Actions token, before sending.
       const covered = await readOrder(pub, d, params.account, { kind: "covered" });
-      if (!covered.isLive) throw new Stop("This purchase right is no longer live.");
-      if (keccak256(covered.activationTerms) !== params.activationTermsHash) throw new Stop("The right's terms changed. Refresh and try again.");
+      if (!covered.isLive) throw new Stop("This purchase is no longer live.");
+      if (keccak256(covered.activationTerms) !== params.activationTermsHash) throw new Stop("The purchase's terms changed. Refresh and try again.");
       const listing = await readOrder(pub, d, params.listing, { kind: "sale" });
       if (!listing.isLive) throw new Stop("This resale listing has closed.");
-      if (!sameAddress(await ownerOf(pub, d.actions!, BigInt(params.account)), params.listing)) throw new Stop("The resale listing no longer holds this right.");
-      if (isExpiredAt(listing.deadline, await head(pub)) || isExpiredAt(covered.deadline, await head(pub))) throw new Stop("The listing or the right has reached its deadline.");
+      if (!sameAddress(await ownerOf(pub, d.actions!, BigInt(params.account)), params.listing)) throw new Stop("The resale listing no longer holds this purchase.");
+      if (isExpiredAt(listing.deadline, await head(pub)) || isExpiredAt(covered.deadline, await head(pub))) throw new Stop("The listing or the purchase has reached its deadline.");
       return tx.acquireAndExecute(d, params, params.maxTotal);
     },
   }];
@@ -635,40 +548,30 @@ export function acquireSteps(params: tx.AcquireParams): Step[] {
 
 export const ArtworkKind = { Palette: 0, Renderer: 1 } as const;
 
-/** The opaque operation bytes the target binds for (tokenId, kind, allowed bitmask). */
-export const artworkOperation = (pub: PublicClient, artwork: Address, tokenId: bigint, kind: number, allowed: bigint) =>
-  pub.readContract({ address: artwork, abi: artworkAbi, functionName: "operation", args: [tokenId, kind, allowed] }) as Promise<Hex>;
-
 export const artworkColor = (pub: PublicClient, artwork: Address, tokenId: bigint) =>
   pub.readContract({ address: artwork, abi: artworkAbi, functionName: "colorOf", args: [tokenId] });
 export const artworkRenderer = (pub: PublicClient, artwork: Address, tokenId: bigint) =>
   pub.readContract({ address: artwork, abi: artworkAbi, functionName: "rendererOf", args: [tokenId] });
 
 export type ArtworkReserveArgs = {
-  issuer: Address; artwork: Address; tokenId: bigint; kind: number; allowed: bigint;
-  price: bigint; targetValue: bigint; proceedsTo: Address; deadline: bigint; salt: Hex;
+  artwork: Address; tokenId: bigint; kind: number; allowed: bigint;
+  price: bigint; targetValue: bigint; ownerOnly?: boolean; deadline: bigint;
 };
 
 /**
- * Plan a reserved Artwork change: create the order, have Artwork reserve the operation for the
- * order's real deployed address, then activate (front-run-safe — see `reservedIssuanceSteps`). The
- * reservation's forwarded value is `targetValue`; the executor later pays `price` and the surplus
- * (`price - targetValue`) is credited to `proceedsTo`. Returns the steps and the predicted order
- * address (so the UI can navigate to the new reserved action).
+ * Plan a reserved Artwork change: approve the ReservedAction for the Artwork token, then create the
+ * order (which deploys, activates and has Artwork reserve the operation for it, all in one call).
+ * The reservation's forwarded value is `targetValue`; the executor later pays `price` and the
+ * surplus (`price - targetValue`) is credited to the payee (the issuer when `ownerOnly`, else the
+ * owner). The new order's address is read back from the receipt (`createdOrder`).
  */
-export async function artworkIssuancePlan(pub: PublicClient, a: ArtworkReserveArgs): Promise<{ steps: Step[]; order: Address }> {
-  requireActions();
-  const operation = await artworkOperation(pub, a.artwork, a.tokenId, a.kind, a.allowed);
+export function artworkIssuanceSteps(a: ArtworkReserveArgs): Step[] {
+  const operation = artworkOperation(a.tokenId, a.kind, a.allowed);
   const spec = tx.reservedSpec(d, {
-    issuer: a.issuer, target: a.artwork, operation, price: a.price, targetValue: a.targetValue,
-    proceedsTo: a.proceedsTo, deadline: a.deadline,
+    target: a.artwork, operation, price: a.price, targetValue: a.targetValue,
+    ownerOnly: a.ownerOnly ?? false, deadline: a.deadline,
   });
-  const order = await predict(pub, a.issuer, spec, a.salt);
-  const steps = reservedIssuanceSteps(spec, a.salt, {
-    address: a.artwork,
-    reserve: (o) => tx.artworkReserve(a.artwork, o, a.tokenId, a.kind, a.allowed, BigInt(a.deadline), a.targetValue),
-  });
-  return { steps, order };
+  return reservedIssuanceSteps(spec, { nft: a.artwork, tokenId: a.tokenId });
 }
 
 /** Execute a reserved Artwork change with a chosen option (must be in the allowed bitmask), paying
@@ -686,7 +589,7 @@ export const allowedChoices = (allowed: bigint): number[] => {
 
 /** On-chain split preview at each price for the create-listing breakdown: the fee rate a new order
  * would snapshot (never hardcoded) and the collection's uncapped ERC2981 royalty, run through the
- * same capping `split` the contract uses. Replaces the old protocol `previewSplits`. */
+ * same capping `split` the contract uses. */
 export async function previewSplits(pub: PublicClient, nft: Address, tokenId: bigint, prices: bigint[]) {
   const feeBps = await newOrderFeeBps(pub, d);
   return Promise.all(prices.map(async (price) => {
@@ -694,12 +597,6 @@ export async function previewSplits(pub: PublicClient, nft: Address, tokenId: bi
     return { ...split(price, feeBps, royaltyAsked), royaltyAsked };
   }));
 }
-
-// ---- small local decoders/helpers ----
-function decodeSaleTokenId(config: Hex): bigint {
-  return decodeSaleTerms(decodeExchangeConfig(config).terms as Hex).tokenId;
-}
-const toSched = (s: Schedule): Schedule => s;
 
 export { d as DEPLOYMENT };
 export type { Deployment };

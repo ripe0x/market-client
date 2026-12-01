@@ -1,12 +1,14 @@
 "use client";
 
-import { useAccount } from "wagmi";
-import type { Address } from "viem";
-import { eth, when, until, sameAddress, priceAt, type ApiOrder } from "@market/protocol";
-import { TokenDetail, ErrorNote, Loading, type TokenOffer } from "@/components/screens";
+import { useAccount, usePublicClient, useReadContract } from "wagmi";
+import { useQuery } from "@tanstack/react-query";
+import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
+import { eth, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
+import { TokenDetail, ErrorNote, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Button } from "@/components/ui";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
+import { DEPLOYMENT } from "@/lib/deployment";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { buySteps } from "@/data/flows";
@@ -19,10 +21,6 @@ const statusNote = (o: ApiOrder, now: bigint): string | null => {
       return `This listing opens ${when(s.startTime, now)}.`;
     case "expired":
       return `This listing expired ${when(deadlineOf(o), now)}.`;
-    case "awaiting_nft":
-      return "This listing isn't ready: its NFT hasn't been deposited yet.";
-    case "pending":
-      return "This listing isn't active yet.";
     case "blocked":
       return "Sale stopped: the collection's royalty is above the seller's limit.";
     default:
@@ -30,12 +28,59 @@ const statusNote = (o: ApiOrder, now: bigint): string | null => {
   }
 };
 
+const transferEvent = getAbiItem({ abi: erc721Abi, name: "Transfer" });
+
+/**
+ * The token's ownership history, newest first, from its own Transfer logs on chain (the indexer
+ * only tracks Market contracts). Sales are labelled from the indexer's fills by transaction;
+ * moves into and out of a Market order are listings and their returns.
+ */
+function useHistory(nft: Address, tokenId: string, fills: ApiFill[] | undefined) {
+  const pub = usePublicClient();
+  return useQuery({
+    queryKey: ["history", DEPLOYMENT.deploymentId, nft, tokenId, fills?.length ?? -1],
+    enabled: !!pub && !!fills,
+    refetchInterval: 12_000,
+    queryFn: async (): Promise<HistoryEvent[]> => {
+      // ponytail: whole-range getLogs filtered by tokenId; page by block range if an RPC caps it.
+      const logs = await pub!.getLogs({ address: nft, event: transferEvent, args: { tokenId: BigInt(tokenId) }, fromBlock: 0n, toBlock: "latest" });
+      const parties = [...new Set(logs.flatMap((l) => [l.args.from!, l.args.to!]).filter((a) => a !== zeroAddress))];
+      const orders = new Set(
+        (await Promise.all(parties.map((a) => pub!.readContract({ address: DEPLOYMENT.market, abi: marketAbi, functionName: "isOrder", args: [a] }).catch(() => false))))
+          .flatMap((yes, i) => (yes ? [parties[i]!.toLowerCase()] : [])),
+      );
+      const blocks = [...new Set(logs.map((l) => l.blockNumber))];
+      const times = new Map(await Promise.all(blocks.map(async (b) => [b, Number((await pub!.getBlock({ blockNumber: b })).timestamp)] as const)));
+      const sale = new Map((fills ?? []).map((f) => [f.tx.toLowerCase(), f]));
+      return logs
+        .map((l): HistoryEvent => {
+          const from = l.args.from!, to = l.args.to!, f = sale.get(l.transactionHash.toLowerCase());
+          const base = { from, to, time: times.get(l.blockNumber)!, tx: l.transactionHash };
+          if (f) return { ...base, kind: "Sold", from: f.seller, to: f.buyer, price: BigInt(f.price) };
+          if (from === zeroAddress) return { ...base, kind: "Minted" };
+          if (orders.has(to.toLowerCase())) return { ...base, kind: "Listed" };
+          if (orders.has(from.toLowerCase())) return { ...base, kind: "Returned" };
+          return { ...base, kind: "Transferred" };
+        })
+        .reverse();
+    },
+  });
+}
+
 export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: string }) {
   const now = useHead();
   const { address } = useAccount();
   const token = useIndexer<TokenView>(paths.token(nft, tokenId)).data;
   const meta = useApi<{ name: string | null; image: string | null }>(`/api/nfts/token?nft=${nft}&id=${tokenId}`).data;
   const royaltyBps = useRoyaltyBps(nft, tokenId);
+  const holder = useReadContract({
+    address: nft,
+    abi: erc721Abi,
+    functionName: "ownerOf",
+    args: [BigInt(tokenId)],
+    query: { refetchInterval: 12_000 },
+  }).data;
+  const history = useHistory(nft, tokenId, token?.fills);
   const moreFrom = useIndexer<{ items: ApiOrder[] }>(paths.listings({ collection: nft, limit: 7 })).data?.items ?? [];
 
   const listing = token?.listing ?? null;
@@ -57,6 +102,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
     </Button>
   );
 
+  const mine = !!holder && sameAddress(holder, address);
   const buyable = listing && listing.status === "live" && !own && !royaltyBlocked;
   const note = royaltyBlocked
     ? "Sale stopped: the collection's royalty is above the seller's limit."
@@ -72,6 +118,15 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
       </>
     );
     payNote = true;
+  } else if (mine) {
+    cta = (
+      <>
+        <ErrorNote emphasis>You own this.</ErrorNote>
+        <Button href={`/sell?nft=${nft}&id=${tokenId}`} size="desktop" block>
+          List for sale
+        </Button>
+      </>
+    );
   } else {
     cta = (
       <>
@@ -100,6 +155,9 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         collectionName={token.collectionName}
         now={now}
         order={listing}
+        holder={holder}
+        history={history.data}
+        historyError={history.isError}
         mediaSrc={meta?.image ?? undefined}
         royaltyBps={royaltyBps}
         offers={offers}

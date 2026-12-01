@@ -2,7 +2,7 @@
 // listing an Actions token for resale. Self-contained (own test client) so it doesn't depend on
 // helpers.ts internals. Real transactions on the seeded Anvil.
 import { createTestClient, http, parseEther, type Address } from "viem";
-import { artworkAbi, erc721Abi, fixedSchedule, predictOrderAddress, randomSalt, tx } from "@market/protocol";
+import { artworkAbi, erc721Abi, fixedSchedule, tx } from "@market/protocol";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { RPC, D, pub, wallet, chain, mineBlocks, waitIndexer } from "./helpers";
@@ -32,22 +32,24 @@ export async function mintArtwork(to: Address, tokenId: bigint) {
 export const artColor = (id: bigint) => pub.readContract({ address: artworkAddr(), abi: artworkAbi, functionName: "colorOf", args: [id] }) as Promise<number>;
 export const artRenderer = (id: bigint) => pub.readContract({ address: artworkAddr(), abi: artworkAbi, functionName: "rendererOf", args: [id] }) as Promise<number>;
 
-/** List the Actions token for a covered right (id == backing account) as a fixed-price resale. */
+/** List the Actions token for a fixed-price purchase (id == backing account) as a resale. The seller
+ * approves ExchangeAction for the token, then creates the sale order owned by `proceedsTo` (which
+ * receives the premium when the Actions token is bought). */
 export async function listActionsForResale(seller: Address, account: Address, premiumWei: bigint, proceedsTo: Address = seller): Promise<Address> {
   const tokenId = BigInt(account);
-  const spec = tx.saleSpec(D, { issuer: seller, nft: D.actions!, tokenId, schedule: fixedSchedule(premiumWei), proceedsTo, maxRoyaltyBps: 0 });
-  const salt = randomSalt();
-  const order = await predictOrderAddress(pub, D, seller, spec, salt) as Address;
-  await send(seller, tx.create(D, spec, salt));
-  await send(seller, tx.depositNft(D.actions!, seller, order, tokenId));
-  await send(seller, tx.activate(order));
+  const spec = tx.saleSpec(D, { nft: D.actions!, tokenId, schedule: fixedSchedule(premiumWei), maxRoyaltyBps: 0 });
+  await send(seller, tx.approveToken(D.actions!, D.exchange!, tokenId));
+  const call = tx.create(D, spec, 0n, proceedsTo);
+  const { result } = await pub.simulateContract({ ...(call as object), account: seller } as never);
+  await send(seller, call);
   await mineBlocks();
   await waitIndexer();
-  return order;
+  return result as Address;
 }
 
-/** Surrender a held covered right on chain (burns its Actions token; residual can then recover). */
-export const surrenderOnChain = (holder: Address, account: Address) => send(holder, tx.surrender(account));
+/** Cancel a live order on chain by its owner (burns the Actions token for a purchase; the residual
+ * can then recover the backing). */
+export const cancelOnChain = (owner: Address, account: Address) => send(owner, tx.cancel(account));
 
 /** actions.ownerOf, resolving to null when the token is burned (nonexistent). */
 export const actionsOwner = (id: bigint) => pub.readContract({ address: D.actions!, abi: erc721Abi, functionName: "ownerOf", args: [id] }).then((o) => o as Address).catch(() => null);

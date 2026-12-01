@@ -57,7 +57,7 @@ export function OffersTable({
               {o.status === "underfunded" && <span className={styles.under}>Underfunded</span>}
             </span>
             <span className={common.right}>{until(deadlineOf(o), now)}</span>
-            <span className={cx(common.right, common.monoMeta)}>{shortAddress(o.issuer)}</span>
+            <span className={cx(common.right, common.monoMeta)}>{shortAddress(o.owner)}</span>
             {eligible && sellHrefOf ? (
               <a href={sellHrefOf(o)} className={common.pill}>
                 Sell

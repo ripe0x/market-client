@@ -1,5 +1,5 @@
 // Reserved actions via the local Artwork example, driven through /reserved. Issue a reserved
-// palette change (create → reserve on the deployed order → activate, fresh salt, staged), execute a
+// palette change (approve the Artwork token, then create, which reserves and activates in one call), execute a
 // chosen option for the exact price, and assert the on-chain palette changed. Then the same for the
 // renderer on the same token (independent scope). No mocks: real Artwork, real orders.
 import { test, expect } from "@playwright/test";
@@ -19,11 +19,11 @@ async function issueAndExecute(page: import("@playwright/test").Page, kindLabel:
   await page.getByLabel("Forwarded to the artist").fill("0.05");
   await page.getByLabel("Deadline in hours").fill("24");
 
-  const issue = page.getByRole("button", { name: "Reserve and activate" });
-  await expect(issue).toBeEnabled({ timeout: 20_000 }); // plan resolved (reads operation + predicts address)
+  const issue = page.getByRole("button", { name: "Create reserved action" });
+  await expect(issue).toBeEnabled({ timeout: 20_000 }); // steps built from the form
   await issue.click();
 
-  // Staged create → reserve → activate (three prompts), then navigate to the new reserved order.
+  // Approve then create (two prompts, or one atomic batch), then navigate to the new reserved order.
   await page.waitForURL(/\/reserved\/0x[0-9a-fA-F]{40}/, { timeout: 90_000 });
   const order = new URL(page.url()).pathname.split("/reserved/")[1] as `0x${string}`;
   await waitFor(() => readOrder(pub, D, order).then((i) => i.state), (s) => s === OrderState.Live);
