@@ -43,11 +43,8 @@ const status = (at: bigint) => sql<OrderStatus>`(CASE
   WHEN ${o.state} = 2 AND ${o.kind} = 'reserved' THEN 'exercised'
   WHEN ${o.state} = 2 THEN 'sold'
   WHEN ${o.state} = 3 THEN 'cancelled'
-  WHEN ${o.state} = 5 THEN 'surrendered'
   WHEN ${o.state} = 4 THEN 'expired'
-  WHEN (${o.kind} = 'sale' OR ${o.kind} = 'covered') AND NOT ${o.escrowed} THEN 'awaiting_nft'
   WHEN ${o.deadline} <> 0 AND ${num(at)} >= ${o.deadline} THEN 'expired'
-  WHEN ${o.state} = 0 THEN 'pending'
   WHEN (${o.kind} = 'sale' OR ${o.kind} = 'bid') AND ${num(at)} < ${o.startTime} THEN 'not_started'
   WHEN ${o.quoteError} IS NOT NULL THEN 'blocked'
   WHEN ${o.kind} = 'bid' AND ${o.balance} < ${priceNow(at)} THEN 'underfunded'
@@ -55,7 +52,7 @@ const status = (at: bigint) => sql<OrderStatus>`(CASE
 END)`;
 
 const isLive = (at: bigint) => sql`${status(at)} = 'live'`;
-const isPast = (at: bigint) => sql`${status(at)} IN ('sold', 'sold_out', 'exercised', 'surrendered', 'cancelled', 'expired')`;
+const isPast = (at: bigint) => sql`${status(at)} IN ('sold', 'sold_out', 'exercised', 'cancelled', 'expired')`;
 const finishedDesc = sql`coalesce(${o.closedAt}, nullif(${o.deadline}, 0), ${o.createdAt}) DESC`;
 const notDenied = () => DENYLIST.length ? sql`lower(${o.nft}) NOT IN (${sql.join(DENYLIST.map((a) => sql`${a.toLowerCase()}`), sql`, `)})` : sql`TRUE`;
 
@@ -77,19 +74,26 @@ function toApi(r: Row): ApiOrder {
   const x = r.row;
   const exchange = x.kind === "sale" || x.kind === "bid";
   const hasCollection = exchange || x.kind === "covered";
+  // Owner while live, the ending owner (residual) afterwards; the issuer only in the instant
+  // before the activation mint lands. The payee follows from the owner: sales and bids pay the
+  // owner, covered and owner-only reserved pay the issuer.
+  const owner = x.owner ? getAddress(x.owner) : getAddress(x.issuer);
+  const payee = x.kind === "covered" ? getAddress(x.issuer)
+    : x.kind === "reserved" ? (x.ownerExecutes ? getAddress(x.issuer) : owner)
+    : owner;
   return {
     address: getAddress(x.address),
     kind: x.kind as ApiOrder["kind"],
     issuer: getAddress(x.issuer),
     action: getAddress(x.action),
     actionCodehash: x.actionCodehash,
-    admission: x.admission === 1 ? "holder" : "public",
-    holder: x.holder ? getAddress(x.holder) : null,
-    residual: getAddress(x.residual),
+    owner,
+    ownerExecutes: x.ownerExecutes,
     config: x.config,
     deadline: x.deadline.toString(),
     state: x.state,
     status: r.status,
+    payee,
     ...(hasCollection ? {
       nft: getAddress(x.nft),
       collectionName: r.collectionName,
@@ -97,7 +101,6 @@ function toApi(r: Row): ApiOrder {
       anyToken: x.anyToken,
       isActionsCollection: x.isActionsCollection,
       maxRoyaltyBps: x.maxRoyaltyBps,
-      payee: getAddress(x.payee),
     } : {}),
     ...(exchange ? {
       schedule: { startPrice: x.startPrice.toString(), endPrice: x.endPrice.toString(), startTime: Number(x.startTime), endTime: Number(x.endTime) },
@@ -285,14 +288,14 @@ app.get("/api/accounts/:address/positions", async (c) => {
   const at = await atOf(c.req.query("at"));
   const rows = (await baseQuery(at)
     .where(and(
-      or(eq(o.issuer, a), eq(o.holder, a)),
+      or(eq(o.issuer, a), eq(o.owner, a)),
       or(sql`${o.state} IN (0, 1)`, eq(o.escrowed, true), sql`${o.balance} > 0`, sql`${o.totalCredits} > 0`),
     ))
     .orderBy(desc(o.createdAt)).limit(500)) as Row[];
   const body: ApiPositions = {
     listings: rows.filter((r) => r.row.kind === "sale").map(toApi),
     offers: rows.filter((r) => r.row.kind === "bid").map(toApi),
-    rights: rows.filter((r) => r.row.kind === "covered" || r.row.kind === "reserved").map(toApi),
+    purchases: rows.filter((r) => r.row.kind === "covered" || r.row.kind === "reserved").map(toApi),
   };
   return c.json(body);
 });

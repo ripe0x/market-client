@@ -11,12 +11,14 @@ export const order = onchainTable(
     issuer: t.hex().notNull(),
     action: t.hex().notNull(),
     actionCodehash: t.hex().notNull(),
-    admission: t.integer().notNull(), // 0 Public, 1 Holder
-    salt: t.hex().notNull(),
     config: t.hex().notNull(),
     deadline: t.bigint().notNull(), // exclusive; 0 never expires
-    residual: t.hex().notNull(),
-    state: t.integer().notNull(), // 0 Pending 1 Live 2 Completed 3 Canceled 4 Expired 5 Surrendered
+    state: t.integer().notNull(), // 0 None 1 Live 2 Completed 3 Canceled 4 Expired
+    /** Current Actions-token owner while live; the ending owner (its residual) after burn. Null
+     * only in the instant between Created and the activation mint. Tracked from Actions.Transfer. */
+    owner: t.hex(),
+    /** Only the owner may execute: covered always, reserved with ownerOnly. */
+    ownerExecutes: t.boolean().notNull(),
     /** Decodes to a known action with usable terms. Invalid rows show only to their issuer. */
     valid: t.boolean().notNull(),
     // Decoded ExchangeAction / CoveredNFTPurchase terms (zero/empty for other actions).
@@ -33,16 +35,12 @@ export const order = onchainTable(
     maxFeeBps: t.integer().notNull(),
     /** Fixed covered-purchase price (covered only). */
     price: t.bigint().notNull(),
-    /** Sale/covered proceedsTo, bid recipient. */
-    payee: t.hex().notNull(),
     createdAt: t.bigint().notNull(),
     createdBlock: t.bigint().notNull(),
     createdTx: t.hex().notNull(),
     /** Fee rate snapshotted at activation (ExchangeAction activationTerms); -1 before activation. */
     feeBps: t.integer().notNull(),
     activationTerms: t.hex().notNull(),
-    /** Current Actions-token holder for a Holder order; null when burned/non-holder. */
-    holder: t.hex(),
     executions: t.integer().notNull(),
     balance: t.bigint().notNull(),
     balanceBlock: t.bigint().notNull(),
@@ -57,7 +55,7 @@ export const order = onchainTable(
   (t) => ({
     nftKind: index().on(t.nft, t.kind),
     issuer: index().on(t.issuer),
-    holder: index().on(t.holder),
+    owner: index().on(t.owner),
     token: index().on(t.nft, t.tokenId),
   }),
 );
