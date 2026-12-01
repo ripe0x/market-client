@@ -139,7 +139,7 @@ export function TokenDetail(props: TokenDetailProps) {
           </>
         ) : (
           <div className={styles.unlisted}>
-            <div className={styles.unlistedLabel}>{order?.status === "sold" ? "Sold" : held ? "Not for sale" : "Not listed"}</div>
+            <div className={styles.unlistedLabel}>{held ? "Not for sale" : "Not listed"}</div>
             <div className={styles.cta}>
               {cta ?? (
                 <Button href={offerHref} variant="secondary" size="desktop" block>
