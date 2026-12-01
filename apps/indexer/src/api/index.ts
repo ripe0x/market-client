@@ -22,37 +22,55 @@ app.use("/api/*", async (c, next) => { c.header("x-market-deployment", d.deploym
 
 const o = order;
 const num = (n: bigint) => sql.raw(`${n.toString()}::numeric`);
+const ZERO = "0x0000000000000000000000000000000000000000";
 
-/** ExchangeAction.priceAt in SQL; `div` truncates like Solidity for non-negative values. Zero for
- * non-exchange orders (startPrice=endPrice=0). */
-const priceNow = (at: bigint) => sql<string>`(CASE
-  WHEN ${o.startPrice} = 0 AND ${o.endPrice} = 0 THEN ${o.price}
-  WHEN ${num(at)} >= ${o.endTime} THEN ${o.endPrice}
-  WHEN ${num(at)} <= ${o.startTime} THEN ${o.startPrice}
-  WHEN ${o.endPrice} < ${o.startPrice}
-    THEN ${o.startPrice} - div((${o.startPrice} - ${o.endPrice}) * (${num(at)} - ${o.startTime}), ${o.endTime} - ${o.startTime})
-  ELSE ${o.startPrice} + div((${o.endPrice} - ${o.startPrice}) * (${num(at)} - ${o.startTime}), ${o.endTime} - ${o.startTime})
+/** ExchangeAction.priceAt in SQL over one schedule; `div` truncates like Solidity for non-negative
+ * values. The div branches only run when st < at < et, so et = st never divides by zero. */
+const scheduleAt = (sp: unknown, ep: unknown, st: unknown, et: unknown, at: bigint) => sql`(CASE
+  WHEN ${num(at)} >= ${et} THEN ${ep}
+  WHEN ${num(at)} <= ${st} THEN ${sp}
+  WHEN ${ep} < ${sp}
+    THEN ${sp} - div((${sp} - ${ep}) * (${num(at)} - ${st}), ${et} - ${st})
+  ELSE ${sp} + div((${ep} - ${sp}) * (${num(at)} - ${st}), ${et} - ${st})
 END)`;
 
-/** Order of cases matters: terminal states first, then effective deadline, then polled signals. */
+/** Price at `at`. Sales (D516): from the asking price on record (its schedule). Bids: the order's
+ * schedule. Zero for reserved/unknown. */
+const priceNow = (at: bigint) => sql<string>`(CASE
+  WHEN ${o.kind} = 'sale' THEN ${scheduleAt(o.askStartPrice, o.askEndPrice, o.askStartTime, o.askEndTime, at)}
+  WHEN ${o.kind} = 'bid' THEN ${scheduleAt(o.startPrice, o.endPrice, o.startTime, o.endTime, at)}
+  ELSE 0
+END)`;
+
+/** The asking price on record applies now (D516): a non-zero setter still owns the order's Actions
+ * token, the ask is unexpired, and the order is live. Mirrors ExchangeAction.askOf's `active`. */
+const askActive = (at: bigint) => sql<boolean>`(
+  ${o.askSeller} IS NOT NULL AND ${o.askSeller} <> ${ZERO} AND ${o.askSeller} = ${o.owner}
+  AND (${o.askExpiry} = 0 OR ${num(at)} < ${o.askExpiry})
+  AND ${o.state} IN (0, 1) AND (${o.deadline} = 0 OR ${num(at)} < ${o.deadline})
+)`;
+
+/** Order of cases matters: terminal states first, then effective deadline, then (sales) whether an
+ * asking price applies, then polled signals. */
 const status = (at: bigint) => sql<OrderStatus>`(CASE
   WHEN NOT ${o.valid} THEN 'invalid'
+  WHEN ${o.state} = 2 AND ${o.kind} = 'sale' AND ${o.closedBy} = 'claimed' THEN 'claimed'
   WHEN ${o.state} = 2 AND ${o.kind} = 'sale' THEN 'sold'
   WHEN ${o.state} = 2 AND ${o.kind} = 'bid' THEN 'sold_out'
-  WHEN ${o.state} = 2 AND ${o.kind} = 'covered' THEN 'exercised'
-  WHEN ${o.state} = 2 AND ${o.kind} = 'reserved' THEN 'exercised'
-  WHEN ${o.state} = 2 THEN 'sold'
+  WHEN ${o.state} = 2 THEN 'executed'
   WHEN ${o.state} = 3 THEN 'cancelled'
   WHEN ${o.state} = 4 THEN 'expired'
   WHEN ${o.deadline} <> 0 AND ${num(at)} >= ${o.deadline} THEN 'expired'
-  WHEN (${o.kind} = 'sale' OR ${o.kind} = 'bid') AND ${num(at)} < ${o.startTime} THEN 'not_started'
+  WHEN ${o.kind} = 'sale' AND NOT ${askActive(at)} THEN 'not_for_sale'
+  WHEN ${o.kind} = 'sale' AND ${num(at)} < ${o.askStartTime} THEN 'not_started'
+  WHEN ${o.kind} = 'bid' AND ${num(at)} < ${o.startTime} THEN 'not_started'
   WHEN ${o.quoteError} IS NOT NULL THEN 'blocked'
   WHEN ${o.kind} = 'bid' AND ${o.balance} < ${priceNow(at)} THEN 'underfunded'
   ELSE 'live'
 END)`;
 
 const isLive = (at: bigint) => sql`${status(at)} = 'live'`;
-const isPast = (at: bigint) => sql`${status(at)} IN ('sold', 'sold_out', 'exercised', 'cancelled', 'expired')`;
+const isPast = (at: bigint) => sql`${status(at)} IN ('sold', 'claimed', 'executed', 'sold_out', 'cancelled', 'expired')`;
 const finishedDesc = sql`coalesce(${o.closedAt}, nullif(${o.deadline}, 0), ${o.createdAt}) DESC`;
 const notDenied = () => DENYLIST.length ? sql`lower(${o.nft}) NOT IN (${sql.join(DENYLIST.map((a) => sql`${a.toLowerCase()}`), sql`, `)})` : sql`TRUE`;
 
@@ -60,6 +78,7 @@ const columns = (at: bigint) => ({
   row: o,
   status: status(at),
   priceNow: priceNow(at),
+  askActive: askActive(at),
   collectionName: collection.name,
   lastSalePrice: token.lastSalePrice,
 });
@@ -68,19 +87,29 @@ function baseQuery(at: bigint) {
     .leftJoin(collection, eq(collection.address, o.nft))
     .leftJoin(token, and(eq(token.nft, o.nft), eq(token.tokenId, o.tokenId)));
 }
-type Row = { row: typeof order.$inferSelect; status: OrderStatus; priceNow: string; collectionName: string | null; lastSalePrice: bigint | null };
+type Row = { row: typeof order.$inferSelect; status: OrderStatus; priceNow: string; askActive: boolean; collectionName: string | null; lastSalePrice: bigint | null };
 
 function toApi(r: Row): ApiOrder {
   const x = r.row;
   const exchange = x.kind === "sale" || x.kind === "bid";
-  const hasCollection = exchange || x.kind === "covered";
+  const hasCollection = exchange;
   // Owner while live, the ending owner (residual) afterwards; the issuer only in the instant
   // before the activation mint lands. The payee follows from the owner: sales and bids pay the
-  // owner, covered and owner-only reserved pay the issuer.
+  // owner, owner-only reserved pays the issuer.
   const owner = x.owner ? getAddress(x.owner) : getAddress(x.issuer);
-  const payee = x.kind === "covered" ? getAddress(x.issuer)
-    : x.kind === "reserved" ? (x.ownerExecutes ? getAddress(x.issuer) : owner)
-    : owner;
+  const payee = x.kind === "reserved" ? (x.ownerExecutes ? getAddress(x.issuer) : owner) : owner;
+  // D516: the asking price on record for a sale order's Actions token (active or not). A zero
+  // setter means it was taken off sale; serve `null`.
+  const ask: ApiOrder["ask"] =
+    x.kind !== "sale" ? undefined
+    : !x.askSeller || x.askSeller === ZERO ? null
+    : {
+        schedule: { startPrice: x.askStartPrice.toString(), endPrice: x.askEndPrice.toString(), startTime: Number(x.askStartTime), endTime: Number(x.askEndTime) },
+        seller: getAddress(x.askSeller),
+        expiry: Number(x.askExpiry),
+        maxRoyaltyBps: x.maxRoyaltyBps,
+        active: r.askActive,
+      };
   return {
     address: getAddress(x.address),
     kind: x.kind as ApiOrder["kind"],
@@ -103,13 +132,15 @@ function toApi(r: Row): ApiOrder {
       maxRoyaltyBps: x.maxRoyaltyBps,
     } : {}),
     ...(exchange ? {
+      // Sales: the config schedule (the initial asking price); the current ask is in `ask`.
+      // Bids: the order's schedule. priceNow is from the active ask (sales) or the schedule (bids).
       schedule: { startPrice: x.startPrice.toString(), endPrice: x.endPrice.toString(), startTime: Number(x.startTime), endTime: Number(x.endTime) },
       maxExecutions: x.maxExecutions.toString(),
       maxFeeBps: x.maxFeeBps,
       feeBps: x.feeBps < 0 ? undefined : x.feeBps,
       priceNow: String(r.priceNow),
     } : {}),
-    ...(x.kind === "covered" ? { price: x.price.toString(), priceNow: x.price.toString() } : {}),
+    ...(x.kind === "sale" ? { ask } : {}),
     executions: x.executions,
     createdAt: Number(x.createdAt),
     createdTx: x.createdTx,
@@ -127,6 +158,7 @@ function toFill(f: typeof fill.$inferSelect, collectionName: string | null): Api
     id: f.id, order: getAddress(f.order), kind: f.kind as ApiFill["kind"], nft: getAddress(f.nft), collectionName,
     tokenId: f.tokenId.toString(), price: f.price.toString(), royalty: f.royalty.toString(), fee: f.fee.toString(),
     proceeds: f.proceeds.toString(), buyer: getAddress(f.buyer), seller: getAddress(f.seller),
+    delivered: f.delivered as ApiFill["delivered"],
     timestamp: Number(f.timestamp), tx: f.tx as Hex,
   };
 }
@@ -292,10 +324,11 @@ app.get("/api/accounts/:address/positions", async (c) => {
       or(sql`${o.state} IN (0, 1)`, eq(o.escrowed, true), sql`${o.balance} > 0`, sql`${o.totalCredits} > 0`),
     ))
     .orderBy(desc(o.createdAt)).limit(500)) as Row[];
+  // D516: listings are the live sale orders the account owns, for sale or not (a bought-and-
+  // unclaimed order is not_for_sale but still a listing).
   const body: ApiPositions = {
     listings: rows.filter((r) => r.row.kind === "sale").map(toApi),
     offers: rows.filter((r) => r.row.kind === "bid").map(toApi),
-    purchases: rows.filter((r) => r.row.kind === "covered" || r.row.kind === "reserved").map(toApi),
   };
   return c.json(body);
 });

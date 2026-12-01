@@ -29,13 +29,15 @@ export type PositionsProps = PositionsCallbacks & {
 
 const LISTING_STATUS: Record<OrderStatus, string> = {
   live: "Listed",
+  not_for_sale: "Not for sale",
   not_started: "Not started",
   expired: "Expired",
   blocked: "Sale stopped",
   underfunded: "Underfunded",
   sold: "Sold",
   sold_out: "Sold out",
-  exercised: "Exercised",
+  claimed: "Claimed",
+  executed: "Executed",
   cancelled: "Cancelled",
   invalid: "Invalid",
 };
@@ -44,9 +46,11 @@ function listingActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
   const tok = `#${o.tokenId}`;
   if (isClosed(o) && !o.withdrawable) return [];
   if (o.withdrawable) return [{ label: `Withdraw ${tok}`, primary: true, onClick: () => cb.onWithdraw?.(o) }];
-  if (o.status === "sold" || o.status === "exercised") return [];
-  // live, expired, blocked, not_started — cancel then recover (DECISIONS D15).
-  return [{ label: "Cancel and withdraw", onClick: () => cb.onCancel?.(o) }];
+  if (o.status === "sold" || o.status === "claimed") return [];
+  // You own the listing order's Actions token: claiming takes the NFT out, free (D516).
+  if (o.status === "not_for_sale") return [{ label: `Claim ${tok}`, primary: true, onClick: () => cb.onCancel?.(o) }];
+  // live, blocked, not_started: claim the NFT back; expired: finalize then recover (D15).
+  return [{ label: o.status === "expired" ? "Recover" : `Take back ${tok}`, onClick: () => cb.onCancel?.(o) }];
 }
 
 function offerActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
@@ -158,7 +162,8 @@ export function Positions(props: PositionsProps) {
         </HeaderRow>
         {activity.map((f) => {
           const seller = sameAddress(viewer, f.seller);
-          const event = seller ? "Sold" : f.kind === "bid" ? "Offer filled" : "Bought";
+          const token = f.delivered === "actions_token" ? " Actions token" : "";
+          const event = seller ? `Sold${token}` : f.kind === "bid" ? "Offer filled" : `Bought${token}`;
           const amount = seller ? BigInt(f.proceeds) : BigInt(f.price);
           const counterparty = seller ? f.buyer : f.seller;
           return (

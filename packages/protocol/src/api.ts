@@ -13,11 +13,12 @@ export type Wei = string;
  * (for sale at its asking price), not_for_sale (live, no asking price applies: bought and not yet
  * claimed, or taken off sale), not_started, expired, blocked, sold (bought and claimed together),
  * claimed (its owner claimed the NFT), cancelled, invalid. Bids: live, not_started, expired,
- * underfunded, blocked, sold_out, cancelled, invalid.
+ * underfunded, blocked, sold_out, cancelled, invalid. Reserved: live, expired, executed, cancelled,
+ * invalid.
  */
 export type OrderStatus =
   | "live" | "not_for_sale" | "not_started" | "expired" | "blocked" | "underfunded"
-  | "sold" | "claimed" | "sold_out" | "cancelled" | "invalid";
+  | "sold" | "claimed" | "executed" | "sold_out" | "cancelled" | "invalid";
 
 /** The asking price that applies to a sale order's Actions token (D516). `active` is false when
  * its setter no longer owns the order's Actions token, it expired, or the order is not live. */

@@ -1,5 +1,14 @@
 # Status
 
+## Listings sell their order's Actions token (sales-v1, D516), 2026-12-01
+
+Protocol submodule pinned to `4192432` (ripe0x/market#23, `claude/actions-token-sales`, not merged). New release `sales-v1`: local manifest deployed by the devchain through `Deploy.s.sol`; Sepolia manifest is an undeployed candidate (CREATE2 addresses; FeeConfig, FillVerifier and ActionsMetadata reuse the deployed ones). `owned-v1` stays loadable as evidence; this client cannot operate it. Fixed-price purchases and acquire-and-execute are removed (pages, flows, e2e specs).
+
+- Buy on a token page buys the listing and claims the NFT in one execution; "Buy the listing's Actions token only" leaves the NFT in the order. The owner of a listing's Actions token sees Claim, a price field (`setAsk`, royalty limit = the collection's current rate) and Stop selling. Displayed prices follow the asking price. Positions offers Claim / Take back / Recover per status; activity and token history label Actions-token sales and claims.
+- Indexer: tracks each sale's asking price (initial = config, bound to the owner named at activation; `AskSet`, `AskCanceled`), statuses `not_for_sale`, `claimed`, and `executed` for completed reserved actions; fills carry `delivered`; listings and floor count only sales with an active asking price.
+- Verified on a local Anvil chain (seeded), indexer `ponder start` and a production web build: protocol package `vitest run test/codecs.test.ts test/errors.test.ts` 22 passed; web `vitest run lib/orderDisplay.test.ts` 2 passed; indexer `vitest run test/indexer.test.ts` 13 passed; Playwright desktop 18 passed (actions-token, buy, manage, recover-expired, errors, accept, offer, create, bulk-list, batch, reserved), mobile 9 passed (actions-token, buy, manage, recover-expired). The new e2e spec checks seller proceeds to the wei (price minus 1% fee minus the collection royalty) for a token-only buy and for a resale.
+- Not run: `CANDIDATE_RUN=1` whole suites; Sepolia (sales-v1 is not deployed). A token-only buy counts toward the NFT's last sale price and collection volume (it is a real sale of the order holding it); revisit if stats should exclude it.
+
 ## owned-v1 deployed on Sepolia, 2026-12-01
 
 Deployed by the owner from protocol `main` at `af33093` (merge of ripe0x/market#21; same tree as the pinned `208d9d5`), signer `ripe0x` (`0xCB43…17F9`). Market block 12250743; core transactions in blocks 12250742–12250750, Artwork in 12250819. `deployments/owned-sepolia.json` is now `status: "deployed"`, `startBlock: "12250743"`, with `artwork` `0x4B5f…7a36`.

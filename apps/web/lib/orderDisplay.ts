@@ -8,7 +8,9 @@ import type { Address } from "viem";
 // shown is the one payable now (PLAN.md §5.4), not the indexer's request-time snapshot. In the
 // unified model the schedule carries price movement only; expiry is the order's own `deadline`.
 
-export const scheduleOf = (o: Pick<ApiOrder, "schedule">): Schedule => toSchedule(o.schedule!);
+/** A sale's price comes from its asking price (D516), which a later owner may have set; a bid's from
+ * its schedule. */
+export const scheduleOf = (o: Pick<ApiOrder, "schedule" | "ask">): Schedule => toSchedule(o.ask?.schedule ?? o.schedule!);
 
 export const priceNow = (o: ApiOrder, now: bigint): bigint => priceAt(scheduleOf(o), now);
 
@@ -20,7 +22,7 @@ export const deadlineOf = (o: Pick<ApiOrder, "deadline">): bigint => BigInt(o.de
 /** Whether the order has reached its deadline at `now` (exclusive boundary, chain time). */
 export const isExpired = (o: Pick<ApiOrder, "deadline">, now: bigint): boolean => isExpiredAt(deadlineOf(o), now);
 
-/** Terminal (sold/cancelled/exercised/expired) — closed on chain. */
+/** Terminal (sold/claimed/cancelled/expired) — closed on chain. */
 export const isClosed = (o: Pick<ApiOrder, "closedAt">): boolean => o.closedAt !== null;
 
 /** The party who controls an order from the viewer's angle: its owner (the Actions-token holder
@@ -58,21 +60,21 @@ export function moveWords(s: Schedule, now: bigint) {
 }
 
 /** Pricing cell: "Falling to 0.80 · Sat 14:00" or "Rising to 2.00 · Mon 08:00"; null when fixed. */
-export function pricingText(o: Pick<ApiOrder, "schedule">, now: bigint): string | null {
+export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
   const s = scheduleOf(o);
   if (isFixed(s)) return null;
   return `${moveWords(s, now).ing} to ${eth(s.endPrice)} · ${when(s.endTime, now)}`;
 }
 
 /** Compact form for narrow cells: "↓ 0.80 · Sat 14:00", "↑ 2.00 · Mon 08:00"; null when fixed. */
-export function pricingShort(o: Pick<ApiOrder, "schedule">, now: bigint): string | null {
+export function pricingShort(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
   const s = scheduleOf(o);
   if (isFixed(s)) return null;
   return `${moveWords(s, now).arrow} ${eth(s.endPrice)} · ${when(s.endTime, now)}`;
 }
 
 /** Share of the change completed, for the 72×2 progress bar. */
-export const pricingProgress = (o: Pick<ApiOrder, "schedule">, now: bigint): number => progress(scheduleOf(o), now);
+export const pricingProgress = (o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): number => progress(scheduleOf(o), now);
 
 /** Middle-truncate a long numeric token id so uint160-size Actions ids never overflow (STYLE_GUIDE
  * §7: truncate long identifiers in the middle). Short ids are returned unchanged. */

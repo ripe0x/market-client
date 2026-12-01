@@ -7,7 +7,7 @@ export const order = onchainTable(
   "order",
   (t) => ({
     address: t.hex().primaryKey(),
-    kind: t.text().notNull(), // sale | bid | covered | reserved | unknown
+    kind: t.text().notNull(), // sale | bid | reserved | unknown
     issuer: t.hex().notNull(),
     action: t.hex().notNull(),
     actionCodehash: t.hex().notNull(),
@@ -17,24 +17,36 @@ export const order = onchainTable(
     /** Current Actions-token owner while live; the ending owner (its residual) after burn. Null
      * only in the instant between Created and the activation mint. Tracked from Actions.Transfer. */
     owner: t.hex(),
-    /** Only the owner may execute: covered always, reserved with ownerOnly. */
+    /** Only the owner may execute: reserved with ownerOnly (a sale's claim is always owner-only). */
     ownerExecutes: t.boolean().notNull(),
     /** Decodes to a known action with usable terms. Invalid rows show only to their issuer. */
     valid: t.boolean().notNull(),
-    // Decoded ExchangeAction / CoveredNFTPurchase terms (zero/empty for other actions).
+    // Decoded ExchangeAction terms (zero/empty for other actions).
     nft: t.hex().notNull(),
     tokenId: t.bigint().notNull(),
     anyToken: t.boolean().notNull(),
     isActionsCollection: t.boolean().notNull(),
+    /** Config schedule. Sales: the initial asking price (immutable); ApiOrder.schedule. Bids: the
+     * order's pricing schedule. */
     startPrice: t.bigint().notNull(),
     endPrice: t.bigint().notNull(),
     startTime: t.bigint().notNull(),
     endTime: t.bigint().notNull(),
     maxExecutions: t.bigint().notNull(),
+    /** Current asking price's royalty limit (config's until setAsk changes it). */
     maxRoyaltyBps: t.integer().notNull(),
     maxFeeBps: t.integer().notNull(),
-    /** Fixed covered-purchase price (covered only). */
-    price: t.bigint().notNull(),
+    // D516 asking price for a sale order's Actions token (zero/empty for other kinds). askSeller
+    // zero means off sale; the initial ask (config schedule, bound to the activation owner, no
+    // expiry) applies from activation until setAsk/cancelAsk replaces it.
+    askSeller: t.hex(),
+    askStartPrice: t.bigint().notNull(),
+    askEndPrice: t.bigint().notNull(),
+    askStartTime: t.bigint().notNull(),
+    askEndTime: t.bigint().notNull(),
+    askExpiry: t.bigint().notNull(), // exclusive; 0 means the order's deadline
+    /** How a completed sale ended: 'sold' (buy-and-claim) or 'claimed' (owner claim). */
+    closedBy: t.text(),
     createdAt: t.bigint().notNull(),
     createdBlock: t.bigint().notNull(),
     createdTx: t.hex().notNull(),
@@ -60,7 +72,7 @@ export const order = onchainTable(
   }),
 );
 
-/** One row per settlement (Exchanged / Purchased) of a Market-created order. */
+/** One row per settlement (ExchangeAction.Exchanged) of a Market-created order. */
 export const fill = onchainTable(
   "fill",
   (t) => ({
@@ -75,7 +87,9 @@ export const fill = onchainTable(
     proceeds: t.bigint().notNull(),
     buyer: t.hex().notNull(),
     seller: t.hex().notNull(),
-    recipient: t.hex().notNull(),
+    /** "nft" when the buyer received the NFT (buy-and-claim, bids); "actions_token" when only the
+     * sale order's Actions token moved (a plain Buy). */
+    delivered: t.text().notNull(),
     selfTrade: t.boolean().notNull(),
     timestamp: t.bigint().notNull(),
     block: t.bigint().notNull(),

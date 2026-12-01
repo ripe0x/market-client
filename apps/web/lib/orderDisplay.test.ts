@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { pricingShort, pricingText } from "./orderDisplay";
+import { priceNow, pricingShort, pricingText } from "./orderDisplay";
 
 const order = (startPrice: string, endPrice: string, startTime: number, endTime: number) =>
   ({ schedule: { startPrice, endPrice, startTime, endTime } });
@@ -15,4 +15,10 @@ test("direction is stated for falling and rising prices, past tense once ended",
   expect(pricingShort(falling, 1500n)).toMatch(/^↓ 0\.80 · /);
   expect(pricingShort(rising, 1500n)).toMatch(/^↑ 2\.00 · /);
   expect(pricingText(order(E("1"), E("1"), 0, 0), 1500n)).toBeNull();
+});
+
+test("a sale's displayed price follows its asking price, not the config schedule (D516)", () => {
+  const listed = { ...order(E("1"), E("1"), 0, 0), ask: { schedule: { startPrice: E("2"), endPrice: E("2"), startTime: 0, endTime: 0 }, seller: "0x0000000000000000000000000000000000000001" as const, expiry: 0, maxRoyaltyBps: 500, active: true } };
+  expect(priceNow(listed as never, 1500n)).toBe(2n * 10n ** 18n);
+  expect(priceNow(order(E("1"), E("1"), 0, 0) as never, 1500n)).toBe(10n ** 18n);
 });

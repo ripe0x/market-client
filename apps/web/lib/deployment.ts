@@ -15,12 +15,12 @@ export const ARTWORK: Address | undefined = (() => {
 })();
 
 /**
- * True only when the selected release is the owned-order model (owned-v1, D514). The legacy and
+ * True only when the selected release is the owned-order model whose listings sell their order's Actions token (sales-v1, D514 and D516). The legacy and
  * historical (rights-v1, actions-v1) manifests either lack `exchange` or expose an incompatible ABI,
  * so every owned-model code path guards on this: a non-owned selection never reaches owned-model
- * reads, builders or UI. `exchange` is present in owned-v1; the release id pins the operable one.
+ * reads, builders or UI. `exchange` is present in owned-v1 too; the release id pins the operable one.
  */
-export const IS_ACTIONS = DEPLOYMENT.releaseId === "owned-v1" && !!DEPLOYMENT.exchange;
+export const IS_ACTIONS = DEPLOYMENT.releaseId === "sales-v1" && !!DEPLOYMENT.exchange;
 
 /**
  * The canonical Actions ERC721. The indexer surfaces it in /api/collections, but it is not an

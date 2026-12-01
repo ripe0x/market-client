@@ -55,10 +55,13 @@ export function PositionsView() {
 
   const ctxOf = (o: ApiOrder): ErrorContext => ({ kind: ctxKind(o.kind), owner: true, token: `#${o.tokenId}` });
 
+  // A sale's owner claims the NFT (D516): "Claim" after buying the listing's Actions token, "Take
+  // back" for one's own listing, "Recover" once it has expired.
+  const saleVerb = (o: ApiOrder) => (o.status === "expired" ? "Recover" : o.status === "not_for_sale" ? "Claim" : "Take back");
   const onCancel = (o: ApiOrder) =>
     setAction({
-      title: o.kind === "sale" ? "Cancel and withdraw" : "Cancel offer",
-      label: o.kind === "sale" ? "Cancel and withdraw" : `Cancel and refund ${eth(BigInt(o.balance))}`,
+      title: o.kind === "sale" ? `${saleVerb(o)} #${o.tokenId}` : "Cancel offer",
+      label: o.kind === "sale" ? `${saleVerb(o)} #${o.tokenId}` : `Cancel and refund ${eth(BigInt(o.balance))}`,
       steps: cancelSteps(o),
       ctx: ctxOf(o),
     });

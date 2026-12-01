@@ -21,7 +21,7 @@ import {
 
 const lower = (a: string) => a.toLowerCase();
 
-test("cancel and withdraw a listing returns the NFT", async ({ page }) => {
+test("taking back a listing returns the NFT", async ({ page }) => {
   const c = await collections();
   const id = await mint(c.driftlines, ACC.me);
   const order = await listFixed(ACC.me, c.driftlines, id, eth("1"));
@@ -34,8 +34,8 @@ test("cancel and withdraw a listing returns the NFT", async ({ page }) => {
 
   const row = page.locator('[role="row"]').filter({ hasText: `#${id}` }).first();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await row.getByRole("button", { name: /Cancel and withdraw/ }).click();
-  const confirm = page.getByRole("dialog").getByRole("button", { name: /Cancel and withdraw/ });
+  await row.getByRole("button", { name: /Take back/ }).click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: /Take back/ });
   await confirm.scrollIntoViewIfNeeded();
   expect(await confirm.evaluate(el => {
     const r = el.getBoundingClientRect();
