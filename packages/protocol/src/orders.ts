@@ -8,8 +8,8 @@ import {
 } from "./abis";
 import { MULTICALL3, type Deployment } from "./addresses";
 import {
-  Admission, OrderState, Phase, Side, decodeExchangeConfig, decodeCoveredConfig, decodeReservedConfig,
-  type ExchangeConfig, type OrderSpec, type Quote,
+  OrderState, Phase, Side, exchangeSide,
+  type ExchangeConfig, type Quote,
 } from "./config";
 import { erc721Abi, INTERFACE, KNOWN_INCOMPATIBLE } from "./erc721";
 
@@ -22,7 +22,7 @@ export type ActionKind = "sale" | "bid" | "covered" | "reserved" | "unknown";
 export function actionKindOf(d: Deployment, action: Address, config?: Hex): ActionKind {
   if (d.exchange && isAddressEqual(action, d.exchange)) {
     if (!config) return "unknown";
-    return decodeExchangeConfig(config).side === Side.Sale ? "sale" : "bid";
+    return exchangeSide(config) === Side.Sale ? "sale" : "bid";
   }
   if (d.coveredNFTPurchase && isAddressEqual(action, d.coveredNFTPurchase)) return "covered";
   if (d.reservedAction && isAddressEqual(action, d.reservedAction)) return "reserved";
@@ -34,10 +34,12 @@ export type OrderInfo = {
   issuer: Address;
   action: Address;
   actionCodehash: Hex;
-  admission: Admission;
   deadline: bigint;
-  residual: Address;
   config: Hex;
+  /** Current owner of a live order (its Actions token); null once ended. */
+  owner: Address | null;
+  /** The owner when the order ended; null while live. Controls release and surplus. */
+  residual: Address | null;
   state: OrderState;
   phase: Phase;
   activationTerms: Hex;
@@ -63,14 +65,12 @@ export async function readOrder(
 ): Promise<OrderInfo> {
   const isOrder = await client.readContract({ address: d.market, abi: marketAbi, functionName: "isOrder", args: [address] });
   if (!isOrder) throw new OrderCheckError("This account was not created by Market.");
-  const [issuer, action, actionCodehash, admission, deadline, residual, config, state, phase, activationTerms, totalCredits, freeBalance, isLive, isExpired] =
+  const [issuer, action, actionCodehash, deadline, config, state, phase, activationTerms, totalCredits, freeBalance, isLive, isExpired] =
     await Promise.all([
       client.readContract({ address, abi: orderAbi, functionName: "issuer" }),
       client.readContract({ address, abi: orderAbi, functionName: "action" }),
       client.readContract({ address, abi: orderAbi, functionName: "actionCodehash" }),
-      client.readContract({ address, abi: orderAbi, functionName: "admission" }),
       client.readContract({ address, abi: orderAbi, functionName: "deadline" }),
-      client.readContract({ address, abi: orderAbi, functionName: "residual" }),
       client.readContract({ address, abi: orderAbi, functionName: "config" }),
       client.readContract({ address, abi: orderAbi, functionName: "state" }),
       client.readContract({ address, abi: orderAbi, functionName: "phase" }),
@@ -80,6 +80,9 @@ export async function readOrder(
       client.readContract({ address, abi: orderAbi, functionName: "isLive" }),
       client.readContract({ address, abi: orderAbi, functionName: "isExpired" }),
     ]);
+  const live = Number(state) === OrderState.Live;
+  const owner = live ? await client.readContract({ address, abi: orderAbi, functionName: "owner" }) : null;
+  const residual = live ? null : await client.readContract({ address, abi: orderAbi, functionName: "residual" });
   // Provenance: the bound action's deployed code must still hash to the committed codehash.
   const code = await client.getCode({ address: action }).catch(() => undefined);
   if (!code || keccak256(code) !== actionCodehash) {
@@ -89,15 +92,15 @@ export async function readOrder(
   if (expect?.kind && expect.kind !== kind) throw new OrderCheckError("This order is a different kind than expected.");
   if (expect?.issuer && !isAddressEqual(issuer, expect.issuer)) throw new OrderCheckError("This order belongs to someone else.");
   return {
-    address, issuer, action, actionCodehash, admission: Number(admission) as Admission, deadline,
-    residual, config, state: Number(state) as OrderState, phase: Number(phase) as Phase,
+    address, issuer, action, actionCodehash, deadline, config, owner, residual,
+    state: Number(state) as OrderState, phase: Number(phase) as Phase,
     activationTerms, totalCredits, freeBalance, isLive, isExpired, kind,
   };
 }
 
-/** The address `Market.create` would deploy to for `issuer` with this spec and salt. */
-export const predictOrderAddress = (client: PublicClient, d: Deployment, issuer: Address, spec: OrderSpec, salt: Hex) =>
-  client.readContract({ address: d.market, abi: marketAbi, functionName: "orderAddress", args: [issuer, spec, salt] });
+/** Whether only the owner may execute this order (the action's rule). */
+export const ownerExecutes = (kind: ActionKind, reservedOwnerOnly?: boolean) =>
+  kind === "covered" || (kind === "reserved" && !!reservedOwnerOnly);
 
 /** block.timestamp >= deadline is expired; deadline 0 never expires. Use with a fresh block time
  * so a delayed indexer never hides expiry. */

@@ -4,10 +4,13 @@ import rightsLocal from "../../../deployments/rights-local.json" with { type: "j
 import rightsCandidate from "../../../deployments/rights-sepolia.json" with { type: "json" };
 import actionsLocal from "../../../deployments/actions-local.json" with { type: "json" };
 import actionsCandidate from "../../../deployments/actions-sepolia.json" with { type: "json" };
+import ownedLocal from "../../../deployments/owned-local.json" with { type: "json" };
+import ownedCandidate from "../../../deployments/owned-sepolia.json" with { type: "json" };
 
-// legacy-v1 (order-only, deployed public Sepolia) and rights-v1 are historical and kept loadable
-// but are not operated by the unified-model client code. actions-v1 is the current candidate.
-export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1";
+// legacy-v1 (order-only), rights-v1 and actions-v1 (D513, deployed on Sepolia 2026-11-28) are
+// historical and kept loadable as evidence, but the owned-orders client code cannot operate them:
+// their ABIs differ. owned-v1 (D514) is the current release.
+export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1" | "owned-v1";
 
 /** Every contract any manifest may name. The unified (actions-v1) client reads the first group;
  * the legacy/rights names stay so their manifests still load. */
@@ -46,11 +49,15 @@ export function fromManifest(m: DeploymentManifest): Deployment {
   } as unknown as Deployment;
 }
 
-/** Which release a chain uses by default. Local runs the current candidate; public Sepolia keeps
- * its historical legacy release until an explicit, separately-authorized cutover. actions-v1 on
- * Sepolia is an undeployed candidate selectable by id. */
+/** Which release a chain uses by default. Local runs the current release; public Sepolia keeps its
+ * historical legacy release unless a release id is selected. owned-v1 on Sepolia is an undeployed
+ * candidate until its manifest says otherwise. */
 export function deploymentFor(chainId: number, releaseId?: string): Deployment {
-  const id = releaseId ?? (chainId === 31337 ? "actions-v1" : "legacy-v1");
+  const id = releaseId ?? (chainId === 31337 ? "owned-v1" : "legacy-v1");
+  if (id === "owned-v1") {
+    if (chainId === 31337) return fromManifest(ownedLocal);
+    if (chainId === 11155111) return fromManifest(ownedCandidate);
+  }
   if (id === "actions-v1") {
     if (chainId === 31337) return fromManifest(actionsLocal);
     if (chainId === 11155111) return fromManifest(actionsCandidate);

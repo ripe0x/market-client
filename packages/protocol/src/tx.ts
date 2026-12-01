@@ -2,22 +2,19 @@
 // viem/wagmi `writeContract` parameters (or a plain value transfer) so the same objects are
 // simulated, estimated, sent and tested. Preset builders assemble an `OrderSpec` and validate
 // user input at the trust boundary before any transaction is prepared.
-import {
-  encodeFunctionData, zeroAddress, type Address, type Hex,
-} from "viem";
-import { acquireAndExecuteAbi, artworkAbi, marketAbi, orderAbi } from "./abis";
+//
+// Owned orders (D514): `Market.create(spec, owner)` deploys and activates in one call and returns
+// the order address; there is no salt or predicted address. Backing comes in during activation:
+// the issuer approves the action for its token (sale, covered) or for the target (reserved), or
+// sends ETH with creation (bid).
+import { zeroAddress, type Address, type Hex } from "viem";
+import { acquireAndExecuteAbi, marketAbi, orderAbi } from "./abis";
 import type { Deployment } from "./addresses";
 import {
-  Admission, Side, encodeBidTerms, encodeCoveredConfig, encodeExchangeConfig, encodeReservedConfig,
-  encodeSaleTerms, saleInput, bidInput, coveredInput, type OrderSpec, type Schedule,
+  encodeBidConfig, encodeCoveredConfig, encodeReservedConfig, encodeSaleConfig,
+  saleInput, bidInput, coveredInput, type OrderSpec, type Schedule,
 } from "./config";
 import { erc721Abi } from "./erc721";
-
-export function randomSalt(): Hex {
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  return `0x${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")}`;
-}
 
 export class SpecError extends Error {}
 
@@ -30,28 +27,28 @@ function checkSchedule(s: Schedule, deadline: bigint) {
 // ---- spec presets ----
 
 export type SaleArgs = {
-  issuer: Address; nft: Address; tokenId: bigint; schedule: Schedule;
-  proceedsTo: Address; maxRoyaltyBps: number; deadline?: bigint; maxFeeBps?: number;
+  nft: Address; tokenId: bigint; schedule: Schedule; maxRoyaltyBps: number; deadline?: bigint; maxFeeBps?: number;
 };
-/** A Public sale of one escrowed ERC721 (or Actions token) through ExchangeAction. */
+/** A sale of one ERC721 (or Actions token) through ExchangeAction. Anyone may buy; the proceeds go
+ * to the order's owner at execution. */
 export function saleSpec(d: Deployment, a: SaleArgs): OrderSpec {
   const deadline = a.deadline ?? 0n;
   checkSchedule(a.schedule, deadline);
   if (a.maxRoyaltyBps > 10_000) throw new SpecError("maxRoyaltyBps cannot exceed 100%.");
-  const config = encodeExchangeConfig({
-    side: Side.Sale, nft: a.nft, schedule: a.schedule, maxFeeBps: a.maxFeeBps ?? 100,
-    terms: encodeSaleTerms({ tokenId: a.tokenId, proceedsTo: a.proceedsTo, maxRoyaltyBps: a.maxRoyaltyBps }),
+  const config = encodeSaleConfig({
+    nft: a.nft, tokenId: a.tokenId, schedule: a.schedule, maxFeeBps: a.maxFeeBps ?? 100, maxRoyaltyBps: a.maxRoyaltyBps,
   });
-  return { action: req(d.exchange, "exchange"), admission: Admission.Public, deadline, residual: a.issuer, config };
+  return { action: req(d.exchange, "exchange"), deadline, config };
 }
 
 export type BidArgs = {
-  issuer: Address; nft: Address; schedule: Schedule; recipient: Address; maxExecutions: bigint;
+  nft: Address; schedule: Schedule; maxExecutions: bigint;
   anyToken: boolean; tokenId?: bigint; isActionsCollection?: boolean; minActionTimeLeft?: bigint;
   deadline?: bigint; maxFeeBps?: number;
 };
-/** A Public bid funded by the order's ETH balance. An ordinary NFT bid defaults to and requires
- * minActionTimeLeft 0; only an Actions-collection bid may set it (and may not be collection-wide). */
+/** A bid funded by the order's ETH balance; each bought token goes to the order's owner. An
+ * ordinary NFT bid requires minActionTimeLeft 0; only an Actions-collection bid may set it (and
+ * may not be collection-wide). */
 export function bidSpec(d: Deployment, a: BidArgs): OrderSpec {
   const deadline = a.deadline ?? 0n;
   checkSchedule(a.schedule, deadline);
@@ -64,38 +61,34 @@ export function bidSpec(d: Deployment, a: BidArgs): OrderSpec {
   } else if (minLeft !== 0n) {
     throw new SpecError("minActionTimeLeft must be 0 for an ordinary NFT bid.");
   }
-  const config = encodeExchangeConfig({
-    side: Side.Bid, nft: a.nft, schedule: a.schedule, maxFeeBps: a.maxFeeBps ?? 100,
-    terms: encodeBidTerms({
-      anyToken: a.anyToken, tokenId: a.anyToken ? 0n : a.tokenId!, recipient: a.recipient,
-      maxExecutions: a.maxExecutions, minActionTimeLeft: a.isActionsCollection ? minLeft : 0n,
-    }),
+  const config = encodeBidConfig({
+    nft: a.nft, anyToken: a.anyToken, tokenId: a.anyToken ? 0n : a.tokenId!, schedule: a.schedule,
+    maxFeeBps: a.maxFeeBps ?? 100, maxExecutions: a.maxExecutions, minActionTimeLeft: a.isActionsCollection ? minLeft : 0n,
   });
-  return { action: req(d.exchange, "exchange"), admission: Admission.Public, deadline, residual: a.issuer, config };
+  return { action: req(d.exchange, "exchange"), deadline, config };
 }
 
-export type CoveredArgs = {
-  issuer: Address; nft: Address; tokenId: bigint; price: bigint; proceedsTo: Address;
-  maxRoyaltyBps: number; deadline?: bigint;
-};
-/** A Holder purchase right over one escrowed ERC721 at a fixed price (no trading fee). */
+export type CoveredArgs = { nft: Address; tokenId: bigint; price: bigint; maxRoyaltyBps: number; deadline?: bigint };
+/** A fixed-price purchase of one escrowed ERC721 that only the owner may execute (no trading fee).
+ * The price is credited to the issuer; the NFT returns to the issuer if the order ends unused. */
 export function coveredSpec(d: Deployment, a: CoveredArgs): OrderSpec {
   if (a.maxRoyaltyBps > 10_000) throw new SpecError("maxRoyaltyBps cannot exceed 100%.");
-  const config = encodeCoveredConfig({ nft: a.nft, tokenId: a.tokenId, price: a.price, proceedsTo: a.proceedsTo, maxRoyaltyBps: a.maxRoyaltyBps });
-  return { action: req(d.coveredNFTPurchase, "coveredNFTPurchase"), admission: Admission.Holder, deadline: a.deadline ?? 0n, residual: a.issuer, config };
+  const config = encodeCoveredConfig({ nft: a.nft, tokenId: a.tokenId, price: a.price, maxRoyaltyBps: a.maxRoyaltyBps });
+  return { action: req(d.coveredNFTPurchase, "coveredNFTPurchase"), deadline: a.deadline ?? 0n, config };
 }
 
 export type ReservedArgs = {
-  issuer: Address; residual?: Address; admission?: Admission; target: Address; operation: Hex;
-  price: bigint; targetValue: bigint; proceedsTo: Address; deadline?: bigint;
+  target: Address; operation: Hex; price: bigint; targetValue: bigint; ownerOnly?: boolean; deadline?: bigint;
 };
-/** An order that executes one operation a target reserved for the order's address. */
+/** An order that executes one operation the target reserves for it during creation. The issuer
+ * must first authorize ReservedAction on the target (Artwork: approve it for the token). */
 export function reservedSpec(d: Deployment, a: ReservedArgs): OrderSpec {
   if (a.operation === "0x" || a.operation.length <= 2) throw new SpecError("The reserved operation is empty.");
   if (a.targetValue > a.price) throw new SpecError("targetValue cannot exceed price.");
-  if (a.proceedsTo === zeroAddress && a.price !== a.targetValue) throw new SpecError("Surplus needs a proceeds recipient.");
-  const config = encodeReservedConfig({ target: a.target, operation: a.operation, price: a.price, targetValue: a.targetValue, proceedsTo: a.proceedsTo });
-  return { action: req(d.reservedAction, "reservedAction"), admission: a.admission ?? Admission.Public, deadline: a.deadline ?? 0n, residual: a.residual ?? a.issuer, config };
+  const config = encodeReservedConfig({
+    target: a.target, operation: a.operation, price: a.price, targetValue: a.targetValue, ownerOnly: a.ownerOnly ?? false,
+  });
+  return { action: req(d.reservedAction, "reservedAction"), deadline: a.deadline ?? 0n, config };
 }
 
 const req = (a: Address | undefined, name: string): Address => {
@@ -104,24 +97,17 @@ const req = (a: Address | undefined, name: string): Address => {
 };
 
 // ---- creation ----
-export const create = (d: Deployment, spec: OrderSpec, salt: Hex, value = 0n) =>
-  ({ address: d.market, abi: marketAbi, functionName: "create", args: [spec, salt], value }) as const;
-export const createAndActivate = (d: Deployment, spec: OrderSpec, salt: Hex, value = 0n) =>
-  ({ address: d.market, abi: marketAbi, functionName: "createAndActivate", args: [spec, salt], value }) as const;
-/** Create and activate many orders issued by the caller, all or nothing. No ETH. */
-export const createAndActivateMany = (d: Deployment, specs: readonly OrderSpec[], salts: readonly Hex[]) =>
-  ({ address: d.market, abi: marketAbi, functionName: "createAndActivateMany", args: [specs, salts] }) as const;
+/** Create and activate one order issued by the caller and owned by `owner` (zero: the caller). */
+export const create = (d: Deployment, spec: OrderSpec, value = 0n, owner: Address = zeroAddress) =>
+  ({ address: d.market, abi: marketAbi, functionName: "create", args: [spec, owner], value }) as const;
+/** Create many orders issued by the caller and owned by `owner`, all or nothing. No ETH. */
+export const createMany = (d: Deployment, specs: readonly OrderSpec[], owner: Address = zeroAddress) =>
+  ({ address: d.market, abi: marketAbi, functionName: "createMany", args: [specs, owner] }) as const;
 
 // ---- lifecycle ----
-export const activate = (order: Address) => ({ address: order, abi: orderAbi, functionName: "activate", args: [] }) as const;
+/** The owner ends a live order. */
 export const cancel = (order: Address) => ({ address: order, abi: orderAbi, functionName: "cancel", args: [] }) as const;
-export const surrender = (order: Address) => ({ address: order, abi: orderAbi, functionName: "surrender", args: [] }) as const;
 export const finalizeExpiry = (order: Address) => ({ address: order, abi: orderAbi, functionName: "finalizeExpiry", args: [] }) as const;
-
-// ---- escrow for a sale / covered listing ----
-/** Move the listed NFT (or Actions token) into its order before activation. */
-export const depositNft = (nft: Address, from: Address, order: Address, tokenId: bigint) =>
-  ({ address: nft, abi: erc721Abi, functionName: "transferFrom", args: [from, order, tokenId] }) as const;
 
 // ---- execution ----
 /** Buy from a sale: `execute(saleInput)`, sending `maxPrice`; the excess returns to the buyer. */
@@ -132,7 +118,7 @@ export const buy = (order: Address, recipient: Address, maxPrice: bigint, minAct
 export const sellToBid = (order: Address, tokenId: bigint, minProceeds: bigint, proceedsTo: Address) =>
   ({ address: order, abi: orderAbi, functionName: "execute", args: [bidInput(tokenId, minProceeds, proceedsTo)], value: 0n }) as const;
 
-/** Exercise a covered purchase right: `execute(coveredInput)`, sending the exact `price`. */
+/** Execute a fixed-price purchase (owner only): `execute(coveredInput)`, sending the exact `price`. */
 export const exerciseCovered = (order: Address, recipient: Address, price: bigint) =>
   ({ address: order, abi: orderAbi, functionName: "execute", args: [coveredInput(recipient)], value: price }) as const;
 
@@ -141,11 +127,15 @@ export const executeReserved = (order: Address, input: Hex, price: bigint) =>
   ({ address: order, abi: orderAbi, functionName: "execute", args: [input], value: price }) as const;
 
 // ---- approvals: always to an action, NEVER to an order (A1). ExchangeAction uses them for bid
-// fills and to move a seller's token into its own listing at activation; CoveredNFTPurchase to
-// move an issuer's token into its own right (D513). ----
+// fills and to move a seller's token into its own listing at creation; CoveredNFTPurchase to move
+// an issuer's token into its own order (D513); ReservedAction to have the target reserve for the
+// issuer's own order (D514). ----
 /** Let `operator` (an action) move the caller's tokens of `nft`, as above. */
 export const approveAll = (nft: Address, operator: Address) =>
   ({ address: nft, abi: erc721Abi, functionName: "setApprovalForAll", args: [operator, true] }) as const;
+/** Let `operator` (an action) move one token. */
+export const approveToken = (nft: Address, operator: Address, tokenId: bigint) =>
+  ({ address: nft, abi: erc721Abi, functionName: "approve", args: [operator, tokenId] }) as const;
 export const approveForBids = (d: Deployment, nft: Address, tokenId: bigint) =>
   ({ address: nft, abi: erc721Abi, functionName: "approve", args: [d.exchange!, tokenId] }) as const;
 export const revokeTokenApproval = (nft: Address, tokenId: bigint) =>
@@ -153,7 +143,7 @@ export const revokeTokenApproval = (nft: Address, tokenId: bigint) =>
 export const revokeAllForBids = (d: Deployment, nft: Address) =>
   ({ address: nft, abi: erc721Abi, functionName: "setApprovalForAll", args: [d.exchange!, false] }) as const;
 
-/** Transfer an Actions token directly (only possible while its underlying order is live). */
+/** Transfer an order to a new owner by moving its Actions token (only while the order is live). */
 export const transferAction = (d: Deployment, from: Address, to: Address, tokenId: bigint) =>
   ({ address: d.actions!, abi: erc721Abi, functionName: "transferFrom", args: [from, to, tokenId] }) as const;
 
@@ -166,10 +156,10 @@ export const releaseCredit = (order: Address, beneficiary: Address) =>
 /** A beneficiary sends its own credit anywhere. */
 export const withdrawCredit = (order: Address, recipient: Address) =>
   ({ address: order, abi: orderAbi, functionName: "withdrawCredit", args: [recipient] }) as const;
-/** The residual beneficiary takes uncredited ETH once the order is not live. */
+/** The residual (owner when the order ended) takes uncredited ETH. */
 export const withdrawSurplus = (order: Address, recipient: Address, amount: bigint) =>
   ({ address: order, abi: orderAbi, functionName: "withdrawSurplus", args: [recipient, amount] }) as const;
-/** Authenticated collateral recovery: the action returns backing to `recipient`. */
+/** Backing cleanup of an ended order; the action decides what goes where (covered: always the issuer). */
 export const release = (order: Address, recipient: Address, input: Hex = "0x") =>
   ({ address: order, abi: orderAbi, functionName: "release", args: [recipient, input] }) as const;
 
@@ -178,24 +168,19 @@ export type AcquireParams = {
   listing: Address; account: Address; nft: Address; tokenId: bigint; executionPrice: bigint;
   activationTermsHash: Hex; maxPremium: bigint; maxTotal: bigint; recipient: Address; refundTo: Address; deadline: bigint;
 };
-/** Buy a listed Actions token and exercise its covered purchase atomically. Send `maxTotal`. */
+/** Buy a listed covered order's Actions token and execute it atomically. Send `maxTotal`. */
 export const acquireAndExecute = (d: Deployment, p: AcquireParams, value: bigint) =>
   ({ address: d.acquireAndExecute!, abi: acquireAndExecuteAbi, functionName: "acquireAndExecute", args: [p], value }) as const;
 
-/** Artwork example: the token owner reserves one future change for an executor address. */
-export const artworkReserve = (artwork: Address, executor: Address, tokenId: bigint, kind: number, allowedMask: bigint, deadline: bigint, value: bigint) =>
-  ({ address: artwork, abi: artworkAbi, functionName: "reserve", args: [executor, tokenId, kind, allowedMask, deadline, value] }) as const;
-
 export type ContractCall =
-  | ReturnType<typeof create> | ReturnType<typeof createAndActivate> | ReturnType<typeof createAndActivateMany>
-  | ReturnType<typeof approveAll> | ReturnType<typeof activate>
-  | ReturnType<typeof cancel> | ReturnType<typeof surrender> | ReturnType<typeof finalizeExpiry>
-  | ReturnType<typeof depositNft> | ReturnType<typeof buy> | ReturnType<typeof sellToBid>
+  | ReturnType<typeof create> | ReturnType<typeof createMany>
+  | ReturnType<typeof approveAll> | ReturnType<typeof approveToken>
+  | ReturnType<typeof cancel> | ReturnType<typeof finalizeExpiry>
+  | ReturnType<typeof buy> | ReturnType<typeof sellToBid>
   | ReturnType<typeof exerciseCovered> | ReturnType<typeof executeReserved>
   | ReturnType<typeof approveForBids> | ReturnType<typeof revokeTokenApproval> | ReturnType<typeof revokeAllForBids>
   | ReturnType<typeof transferAction> | ReturnType<typeof releaseCredit> | ReturnType<typeof withdrawCredit>
-  | ReturnType<typeof withdrawSurplus> | ReturnType<typeof release> | ReturnType<typeof acquireAndExecute>
-  | ReturnType<typeof artworkReserve>;
+  | ReturnType<typeof withdrawSurplus> | ReturnType<typeof release> | ReturnType<typeof acquireAndExecute>;
 
 /** Gas limit for a write: estimate plus 30%. An execution estimated at the quote block can take a
  * cheaper branch than at inclusion, and an exact limit then runs out of gas. Unused gas is free. */
