@@ -7,7 +7,5 @@ export const saleConfigParam = {"name":"config","type":"tuple","components":[{"n
 
 export const bidConfigParam = {"name":"config","type":"tuple","components":[{"name":"side","type":"uint8"},{"name":"nft","type":"address"},{"name":"anyToken","type":"bool"},{"name":"tokenId","type":"uint256"},{"name":"schedule","type":"tuple","components":[{"name":"startPrice","type":"uint256"},{"name":"endPrice","type":"uint256"},{"name":"startTime","type":"uint64"},{"name":"endTime","type":"uint64"}]},{"name":"maxFeeBps","type":"uint16"},{"name":"maxExecutions","type":"uint64"},{"name":"minActionTimeLeft","type":"uint64"}]} as const;
 
-export const coveredConfigParam = {"name":"config","type":"tuple","components":[{"name":"nft","type":"address"},{"name":"tokenId","type":"uint256"},{"name":"price","type":"uint256"},{"name":"maxRoyaltyBps","type":"uint16"}]} as const;
-
 export const reservedConfigParam = {"name":"config","type":"tuple","components":[{"name":"target","type":"address"},{"name":"operation","type":"bytes"},{"name":"price","type":"uint256"},{"name":"targetValue","type":"uint256"},{"name":"ownerOnly","type":"bool"}]} as const;
 

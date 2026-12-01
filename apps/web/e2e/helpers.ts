@@ -16,6 +16,7 @@ import {
 import {
   deploymentFor,
   erc721Abi,
+  exchangeActionAbi,
   fixedSchedule,
   tx,
   type ApiPositions,
@@ -96,17 +97,26 @@ export async function offerOnChain(owner: Address, nft: Address, anyToken: boole
   return order;
 }
 
-/** Issue a live fixed-price purchase on chain, returning the backing account (== the order address,
- * == the Actions-token id). The issuer approves CoveredNFTPurchase, then `create` escrows the NFT
- * and activates; the issuer holds the freshly minted Actions token. */
-export async function issueCovered(issuer: Address, nft: Address, tokenId: bigint, priceWei: bigint, opts: { deadline?: bigint; maxRoyaltyBps?: number } = {}): Promise<Address> {
-  const spec = tx.coveredSpec(D, { nft, tokenId, price: priceWei, maxRoyaltyBps: opts.maxRoyaltyBps ?? 1000, deadline: opts.deadline ?? 0n });
-  await send(issuer, tx.approveToken(nft, D.coveredNFTPurchase!, tokenId));
-  const order = await createOrder(issuer, spec);
+/** Buy only a listing order's Actions token on chain (D516): the NFT stays in the order. */
+export async function buyActionsToken(buyer: Address, order: Address, priceWei: bigint) {
+  await send(buyer, tx.buyActionsToken(order, buyer, priceWei));
   await mineBlocks();
   await waitIndexer();
-  return order;
 }
+
+/** Buy a listing and claim its NFT on chain. */
+export async function buyAndClaim(buyer: Address, order: Address, priceWei: bigint) {
+  await send(buyer, tx.buy(order, buyer, priceWei));
+  await mineBlocks();
+  await waitIndexer();
+}
+
+/** The owner of an order's Actions token (the order address as the id). */
+export const actionsOwnerOf = (order: Address) => ownerOf(D.actions!, BigInt(order));
+
+/** The royalty a collection asks at `price` (ExchangeAction.royaltyOf, uncapped). */
+export const royaltyAt = async (nft: Address, id: bigint, price: bigint) =>
+  (await pub.readContract({ address: D.exchange!, abi: exchangeActionAbi, functionName: "royaltyOf", args: [nft, id, price] }))[1];
 
 /** Advance the dev chain's clock just past `ts` (workers=1, so serial tests own the clock). Real
  * chain time, not a mock: the next block carries the new timestamp and later blocks stay monotonic. */

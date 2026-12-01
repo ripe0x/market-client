@@ -1,5 +1,5 @@
-// A seeded local market for owned orders (D514): sales, bids and a fixed-price covered purchase
-// in several states, made with real transactions from Anvil's unlocked accounts. Used by
+// A seeded local market for owned orders whose listings sell their order's Actions token (D516):
+// sales, bids, a bought-and-unclaimed listing and a resale, in several states, made with real transactions from Anvil's unlocked accounts. Used by
 // `pnpm dev:chain` and (once migrated) the indexer and e2e suites.
 import { encodeAbiParameters, getAddress, parseEther, type Address } from "viem";
 import { fixedSchedule, type Schedule } from "../src/schedule";
@@ -50,7 +50,7 @@ export async function seed(c: Chain) {
   const buyer = BIDDERS[1];
   await send(c, buyer, tx.buy(orders.fixed, buyer, E("0.85")));
 
-  // --- A covered purchase, its Actions-token resale (both executed), and a reserved Artwork
+  // --- Listings bought without claiming (one held by ME, one resold), and a reserved Artwork
   //     action. ---
   const accounts = await seedActionAccounts(c, col, buyer, t);
 
@@ -58,30 +58,25 @@ export async function seed(c: Chain) {
 }
 
 /**
- * A covered purchase (issued by SELLERS[0]) whose Actions token is listed for a 0.2 ETH premium,
- * bought and executed by `buyer` for its separate 0.5 ETH execution price; plus a reserved Artwork
- * palette change (issued and executed by SELLERS[1]) that credits its surplus.
+ * D516 states: a listing whose order's Actions token ME bought without claiming (ME may claim or
+ * resell it), a listing bought without claiming by `buyer` and put back on sale at 0.7 ETH, and a
+ * reserved Artwork palette change (issued and executed by SELLERS[1]) that credits its surplus.
  */
 async function seedActionAccounts(c: Chain, col: NonNullable<Chain["collections"]>, buyer: Address, t: bigint) {
   const d = c.deployment;
   const far = t + 60n * 86_400n;
   const issuer = SELLERS[0];
 
-  // Covered purchase over a fresh meridian token (2.5% royalty); its Actions token goes to the issuer.
-  const nftId = await mint(c, col.meridian, issuer, 1n);
-  const price = E("0.5");
-  await send(c, issuer, tx.approveToken(col.meridian, d.coveredNFTPurchase!, nftId));
-  const coveredSpec = tx.coveredSpec(d, { nft: col.meridian, tokenId: nftId, price, maxRoyaltyBps: 1000, deadline: far });
-  const covered = createdOrder((await send(c, issuer, tx.create(d, coveredSpec))).receipt);
+  // ME buys a meridian listing's Actions token (2.5% royalty) and leaves the NFT in the order.
+  const heldNftId = await mint(c, col.meridian, issuer, 1n);
+  const held = await listOn(c, issuer, col.meridian, heldNftId, fixedSchedule(E("0.5")), 1000, far);
+  await send(c, ME, tx.buyActionsToken(held, ME, E("0.5")));
 
-  // List the Actions token for a 0.2 ETH premium, separate from the 0.5 ETH execution price.
-  const premium = E("0.2");
-  const actionTokenId = BigInt(covered);
-  const coveredListing = await listOn(c, issuer, d.actions!, actionTokenId, fixedSchedule(premium), 0);
-
-  // Buyer acquires the Actions token (premium) then executes the covered purchase (execution price).
-  await send(c, buyer, tx.buy(coveredListing, buyer, premium));
-  await send(c, buyer, tx.exerciseCovered(covered, buyer, price));
+  // `buyer` does the same with another listing, then asks 0.7 ETH for the order's Actions token.
+  const resaleNftId = await mint(c, col.meridian, issuer, 1n);
+  const resale = await listOn(c, issuer, col.meridian, resaleNftId, fixedSchedule(E("0.4")), 1000);
+  await send(c, buyer, tx.buyActionsToken(resale, buyer, E("0.4")));
+  await send(c, buyer, tx.setAsk(d, resale, fixedSchedule(E("0.7")), 0n, 1000));
 
   // Reserved Artwork action: mint, approve ReservedAction for the token, create (which reserves), execute.
   let reserved: Address | undefined;
@@ -106,7 +101,7 @@ async function seedActionAccounts(c: Chain, col: NonNullable<Chain["collections"
   const blockedNftId = await mint(c, col.driftlines, SELLERS[1], 1n);
   const royaltyBlocked = await listOn(c, SELLERS[1], col.driftlines, blockedNftId, fixedSchedule(E("1.3")), 0);
 
-  return { covered, coveredListing, coveredNftId: nftId, actionTokenId, premium, executionPrice: price, reserved, artwork: c.artwork, artworkTokenId, royaltyBlocked };
+  return { held, heldNftId, resale, resaleNftId, reserved, artwork: c.artwork, artworkTokenId, royaltyBlocked };
 }
 
 /** A listing is one approval to ExchangeAction for the token, then one create that pulls it in. */

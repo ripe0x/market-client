@@ -8,14 +8,15 @@
 // `Market.create(spec, owner)` deploys and activates an order in one transaction and returns its
 // address; `createMany(specs, owner)` does many at once. There is no salt and no predicted address:
 // the created order's address is read back from the Market `Created` log (`createdOrders`). Backing
-// comes in during creation — the issuer approves the action for its token (sale, covered) or the
-// ReservedAction for the target token (reserved), or sends ETH with creation (bid).
+// comes in during creation — the issuer approves the action for its NFT (sale) or the
+// ReservedAction for the target token (reserved), or sends ETH with creation (bid). A sale sells its
+// order's Actions token (D516): buying claims the NFT by default, or keeps the order's Actions token.
 import {
-  OrderState, decodeCoveredConfig, decodeExchangeConfig, isExpiredAt, isSaleConfig,
+  OrderState, askOf, decodeExchangeConfig, isExpiredAt, isSaleConfig,
   newOrderFeeBps, orderFeeBps, priceAt, quoteExchange, readOrder, refusesEth, royaltyOf,
-  sameAddress, saleInput, bidInput, split, tx, erc721Abi, artworkChoiceInput, artworkOperation,
+  sameAddress, saleInput, SaleMode, bidInput, split, tx, erc721Abi, artworkChoiceInput, artworkOperation,
   artworkAbi, decodeRevert, marketAbi,
-  type ActionKind, type ApiOrder, type Deployment, type OrderSpec, type Quote,
+  type ActionKind, type ApiOrder, type Deployment, type OrderSpec, type Quote, type Schedule,
 } from "@market/protocol";
 import { decodeAbiParameters, keccak256, parseEventLogs, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { DEPLOYMENT as d, IS_ACTIONS } from "@/lib/deployment";
@@ -57,12 +58,12 @@ async function explainRefusal(pub: PublicClient, order: Address, q: Quote) {
 
 // ------------------------------------------------------------------------------------------------
 // Creation.
-// Sale and covered orders escrow an NFT (or Actions token). The issuer approves the action once per
+// Sale orders escrow an NFT (or another order's Actions token). The issuer approves the action once per
 // collection; creation then moves the token from the issuer into its own order (D513), so each
 // listing is one `create` and many are one `createMany`. A bid needs no custody: it is created and
 // funded in a single call. Every created order is owned by its issuer (owner defaults to the caller).
 
-export type EscrowKind = Extract<ActionKind, "sale" | "covered">;
+export type EscrowKind = Extract<ActionKind, "sale">;
 export type ListItem = { spec: OrderSpec; tokenId: bigint };
 
 /** Listings per createMany. One measured 1,563,120 gas on Sepolia and about 340k on mainnet; the
@@ -70,7 +71,7 @@ export type ListItem = { spec: OrderSpec; tokenId: bigint };
  * ponytail: per-chain constant, size from simulated gas if another chain prices creation differently. */
 export const LISTINGS_PER_TX = d.chainId === 11155111 ? 8 : 40;
 
-const operatorOf = (kind: EscrowKind) => (kind === "sale" ? d.exchange! : d.coveredNFTPurchase!);
+const operatorOf = (_kind: EscrowKind) => d.exchange!;
 
 /** Whether `owner` has approved the action that escrows `kind` orders for all of `nft`. */
 export const isApprovedToList = (pub: PublicClient, nft: Address, owner: Address, kind: EscrowKind) =>
@@ -144,13 +145,15 @@ export function bidSteps(spec: OrderSpec, value: bigint): Step[] {
 // ------------------------------------------------------------------------------------------------
 // Execution.
 
-/** Buy from a sale listing. For an ordinary NFT `minActionTimeLeft` must be 0; buying an Actions
- * token directly accepts a nonzero buffer so the purchased action still has life. */
-export function buySteps(o: ApiOrder, minActionTimeLeft = 0n): Step[] {
+/** Buy from a sale listing. `claim` (the default) delivers the NFT in the same execution; without
+ * it the buyer receives only the listing order's Actions token and the NFT stays in the order. A
+ * nested sale (the item is another order's Actions token) always claims. For an ordinary NFT
+ * `minActionTimeLeft` must be 0. */
+export function buySteps(o: ApiOrder, minActionTimeLeft = 0n, claim = true): Step[] {
   return [
     {
       key: "buy",
-      label: "Buy",
+      label: claim ? "Buy" : "Buy the order's Actions token",
       call: async ({ pub, account, batch }) => {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "sale" });
@@ -159,16 +162,79 @@ export function buySteps(o: ApiOrder, minActionTimeLeft = 0n): Step[] {
         if (sameAddress(info.owner, account)) throw new Stop("This is your listing.");
         const cfg = decodeExchangeConfig(info.config);
         if (!isSaleConfig(cfg)) throw new Stop("This order is not a sale.");
-        if (!sameAddress(await ownerOf(pub, cfg.nft, cfg.tokenId), o.address)) throw new Stop("This listing doesn't hold its token yet.");
-        const maxPrice = buyMaxPrice(cfg.schedule, await head(pub));
-        const input = saleInput(account, maxPrice, minActionTimeLeft);
-        const q = await quoteExchange(pub, d, o.address, input);
-        const call = tx.buy(o.address, account, maxPrice, minActionTimeLeft);
+        if (!sameAddress(await ownerOf(pub, cfg.nft, cfg.tokenId), o.address)) throw new Stop("This listing doesn't hold its NFT.");
+        const ask = await askOf(pub, d, o.address);
+        if (!ask.active) throw new Stop("This listing is not for sale right now.");
+        const mode = claim || sameAddress(cfg.nft, d.actions) ? SaleMode.BuyAndClaim : SaleMode.Buy;
+        const maxPrice = buyMaxPrice(ask.schedule, await head(pub));
+        const q = await quoteExchange(pub, d, o.address, saleInput(mode, account, maxPrice, minActionTimeLeft));
+        const call = mode === SaleMode.BuyAndClaim
+          ? tx.buy(o.address, account, maxPrice, minActionTimeLeft)
+          : tx.buyActionsToken(o.address, account, maxPrice, minActionTimeLeft);
         if (!batch) await pub.simulateContract({ ...call, account }).catch(async (e) => {
           if (decodeRevert(e).name === "Unknown") await explainRefusal(pub, o.address, q);
           throw e;
         });
         return call;
+      },
+    },
+  ];
+}
+
+/** The owner of a sale order's Actions token claims its NFT, free; the order completes. */
+export function claimSteps(o: ApiOrder, recipient?: Address): Step[] {
+  return [
+    {
+      key: "claim",
+      label: `Claim ${o.collectionName ?? ""} #${o.tokenId}`.replace("  ", " "),
+      done: async ({ pub }) => {
+        const info = await readOrder(pub, d, o.address).catch(() => null);
+        return !!info && info.state > OrderState.Live;
+      },
+      call: async ({ pub, account }) => {
+        requireActions();
+        const info = await readOrder(pub, d, o.address, { kind: "sale" });
+        if (!info.isLive) throw new Stop("This order has ended.");
+        if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has reached its deadline. Finalize expiry, then recover the NFT.");
+        if (!sameAddress(info.owner, account)) throw new Stop("Only the owner of this order's Actions token can claim it.");
+        return tx.claim(o.address, recipient ?? account);
+      },
+    },
+  ];
+}
+
+/** The owner of a sale order's Actions token sets its asking price. */
+export function setAskSteps(o: ApiOrder, schedule: Schedule, expiry: bigint, maxRoyaltyBps: number): Step[] {
+  return [
+    {
+      key: "setAsk",
+      label: "Set the price",
+      call: async ({ pub, account }) => {
+        requireActions();
+        const info = await readOrder(pub, d, o.address, { kind: "sale" });
+        if (!info.isLive) throw new Stop("This order has ended.");
+        if (!sameAddress(info.owner, account)) throw new Stop("Only the owner of this order's Actions token can set its price.");
+        if (schedule.startTime > schedule.endTime) throw new Stop("The price schedule ends before it starts.");
+        if (expiry !== 0n && expiry <= (await head(pub))) throw new Stop("The price would already have expired.");
+        if (maxRoyaltyBps > 10_000) throw new Stop("The royalty limit cannot exceed 100%.");
+        return tx.setAsk(d, o.address, schedule, expiry, maxRoyaltyBps);
+      },
+    },
+  ];
+}
+
+/** The owner of a sale order's Actions token takes it off sale; the NFT stays in the order. */
+export function cancelAskSteps(o: ApiOrder): Step[] {
+  return [
+    {
+      key: "cancelAsk",
+      label: "Stop selling",
+      call: async ({ pub, account }) => {
+        requireActions();
+        const info = await readOrder(pub, d, o.address, { kind: "sale" });
+        if (!info.isLive) throw new Stop("This order has ended.");
+        if (!sameAddress(info.owner, account)) throw new Stop("Only the owner of this order's Actions token can do that.");
+        return tx.cancelAsk(d, o.address);
       },
     },
   ];
@@ -225,25 +291,6 @@ export function acceptSteps(o: ApiOrder, tokenId: bigint, tokenLabel: string): S
   ];
 }
 
-/** Exercise a covered purchase (owner only): pay exactly `price`, deliver the NFT to `recipient`. */
-export function exerciseSteps(o: ApiOrder, recipient: Address): Step[] {
-  return [
-    {
-      key: "exercise",
-      label: "Exercise the purchase",
-      call: async ({ pub, account }) => {
-        requireActions();
-        const info = await readOrder(pub, d, o.address, { kind: "covered" });
-        if (!info.isLive) throw new Stop("This purchase is no longer live.");
-        if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This purchase has reached its deadline.");
-        if (!sameAddress(info.owner, account)) throw new Stop("Only the current owner can exercise this purchase.");
-        const price = decodeCoveredConfig(info.config).price;
-        return tx.exerciseCovered(o.address, recipient, price);
-      },
-    },
-  ];
-}
-
 /** Execute a reserved action: pay exactly `price`, run the reserved operation. */
 export function executeReservedSteps(o: ApiOrder, input: Hex, price: bigint): Step[] {
   return [
@@ -264,14 +311,14 @@ export function executeReservedSteps(o: ApiOrder, input: Hex, price: bigint): St
 // ------------------------------------------------------------------------------------------------
 // Termination, recovery, credits.
 
-/** Cancel a live order (the owner), then recover: the NFT (sale/covered) via `release`, or free ETH
- * (bid) via `withdrawSurplus`. Each step resumes independently (D15), so a failed release still
- * leaves the order cancelled and retryable. */
+/** End a live order and recover its backing. A live sale's owner claims the NFT in one execution;
+ * past the deadline the order is finalized and the NFT released. A bid is cancelled and its free
+ * ETH withdrawn. Each step resumes independently (D15), so a failed release stays retryable. */
 export function cancelSteps(o: ApiOrder): Step[] {
   const kind = o.kind;
   const close: Step = {
     key: "close",
-    label: kind === "bid" ? "Cancel the offer" : kind === "covered" ? "Cancel the purchase" : "Cancel the listing",
+    label: kind === "bid" ? "Cancel the offer" : "End the listing",
     // Ends the order: `cancel` before the deadline (owner only), `finalizeExpiry` after it (anyone;
     // cancel reverts past the deadline, and release / withdrawSurplus revert while still Live).
     done: async ({ pub }) => {
@@ -283,7 +330,8 @@ export function cancelSteps(o: ApiOrder): Step[] {
       const info = await readOrder(pub, d, o.address);
       if (isExpiredAt(info.deadline, await head(pub))) return tx.finalizeExpiry(o.address);
       if (!sameAddress(info.owner, account)) throw new Stop("Only the order's owner can cancel it.");
-      return tx.cancel(o.address);
+      // A sale's owner takes the NFT back by claiming it: one execution instead of cancel + release.
+      return kind === "sale" ? tx.claim(o.address, account) : tx.cancel(o.address);
     },
   };
   if (kind === "bid") {
@@ -452,95 +500,6 @@ export function reservedIssuanceSteps(spec: OrderSpec, target: { nft: Address; t
       },
     },
   ];
-}
-
-// ------------------------------------------------------------------------------------------------
-// Atomic covered purchase: buy a listed Actions token and exercise its covered right in one call.
-
-export type AcquireDiscovery = {
-  account: Address;
-  listing: Address;
-  nft: Address;
-  tokenId: bigint;
-  /** Resale premium at the current head (what the listing charges for the Actions token). */
-  premiumNow: bigint;
-  /** Headroom-max premium sent as the acquire limit (contract refunds the difference). */
-  maxPremium: bigint;
-  /** Fixed exercise price of the covered purchase (paid on top of the premium). */
-  executionPrice: bigint;
-  /** Trading fee rate the resale listing snapshotted (basis points). */
-  feeBps: bigint;
-  /** Royalty the exercise credits, snapshotted at the covered order's activation. */
-  royalty: bigint;
-  royaltyTo: Address;
-  /** Receives the exercise proceeds (the covered order's issuer). */
-  proceedsTo: Address;
-  /** Receives the resale premium net of fee (the listing order's owner). */
-  premiumTo: Address;
-  /** keccak256 of the covered order's on-chain activation terms (binds the account, A&E checks it). */
-  activationTermsHash: Hex;
-};
-
-/**
- * Discover, entirely on chain, whether a covered purchase's Actions token is currently listed for
- * resale, so it can be acquired-and-exercised atomically. The listing is NOT taken from the
- * indexer: the Actions-token id is the covered order address, its current owner is the candidate
- * listing order, and that listing is authenticated with `readOrder` (Market provenance + action
- * codehash) as a live ExchangeAction SALE of this exact Actions token. Returns null when there is
- * no such listing. The activation-terms hash is read from the covered order itself.
- */
-export async function discoverAcquire(pub: PublicClient, account: Address): Promise<AcquireDiscovery | null> {
-  if (!IS_ACTIONS || !d.acquireAndExecute) return null;
-  const covered = await readOrder(pub, d, account, { kind: "covered" }).catch(() => null);
-  if (!covered || !covered.isLive) return null;
-  const cfg = decodeCoveredConfig(covered.config);
-  const underlyingId = BigInt(account);
-  const owner = await ownerOf(pub, d.actions!, underlyingId);
-  if (!owner || sameAddress(owner, account)) return null;
-  // The Actions token's owner is the candidate resale listing order; authenticate it.
-  const listing = await readOrder(pub, d, owner, { kind: "sale" }).catch(() => null);
-  if (!listing || !listing.isLive) return null;
-  const lc = decodeExchangeConfig(listing.config);
-  if (!isSaleConfig(lc) || !sameAddress(lc.nft, d.actions!) || lc.tokenId !== underlyingId) return null;
-  const now = await head(pub);
-  const [royaltyTo, royalty] = decodeAbiParameters([{ type: "address" }, { type: "uint256" }], covered.activationTerms) as [Address, bigint];
-  return {
-    account, listing: owner, nft: cfg.nft, tokenId: cfg.tokenId,
-    premiumNow: priceAt(lc.schedule, now), maxPremium: buyMaxPrice(lc.schedule, now),
-    executionPrice: cfg.price, feeBps: orderFeeBps(listing), royalty, royaltyTo,
-    proceedsTo: covered.issuer, premiumTo: listing.owner ?? owner, activationTermsHash: keccak256(covered.activationTerms),
-  };
-}
-
-/** Build AcquireParams from a discovery: premium limit = headroom-max, total = premium + execution
- * price, refund to the payer, explicit NFT recipient, exclusive tx deadline. Send `maxTotal`. */
-export function acquireParams(disc: AcquireDiscovery, recipient: Address, refundTo: Address, deadline: bigint): tx.AcquireParams {
-  return {
-    listing: disc.listing, account: disc.account, nft: disc.nft, tokenId: disc.tokenId,
-    executionPrice: disc.executionPrice, activationTermsHash: disc.activationTermsHash,
-    maxPremium: disc.maxPremium, maxTotal: disc.maxPremium + disc.executionPrice,
-    recipient, refundTo, deadline,
-  };
-}
-
-export function acquireSteps(params: tx.AcquireParams): Step[] {
-  return [{
-    key: "acquire",
-    label: "Buy and exercise",
-    call: async ({ pub }) => {
-      requireActions();
-      // Re-authenticate both the listing and the backing covered account against Market, and
-      // re-check the listing still holds the Actions token, before sending.
-      const covered = await readOrder(pub, d, params.account, { kind: "covered" });
-      if (!covered.isLive) throw new Stop("This purchase is no longer live.");
-      if (keccak256(covered.activationTerms) !== params.activationTermsHash) throw new Stop("The purchase's terms changed. Refresh and try again.");
-      const listing = await readOrder(pub, d, params.listing, { kind: "sale" });
-      if (!listing.isLive) throw new Stop("This resale listing has closed.");
-      if (!sameAddress(await ownerOf(pub, d.actions!, BigInt(params.account)), params.listing)) throw new Stop("The resale listing no longer holds this purchase.");
-      if (isExpiredAt(listing.deadline, await head(pub)) || isExpiredAt(covered.deadline, await head(pub))) throw new Stop("The listing or the purchase has reached its deadline.");
-      return tx.acquireAndExecute(d, params, params.maxTotal);
-    },
-  }];
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ import styles from "./TokenDetail.module.css";
 
 export type TokenOffer = { price: bigint; desc: string; expires: string };
 export type HistoryEvent = {
-  kind: "Minted" | "Listed" | "Sold" | "Returned" | "Transferred";
+  kind: "Minted" | "Listed" | "Sold" | "Actions token sold" | "Claimed" | "Returned" | "Transferred";
   from: Addr;
   to: Addr;
   price?: bigint;
@@ -56,15 +56,17 @@ export function TokenDetail(props: TokenDetailProps) {
   const royaltyText = royaltyBps ? `${pct(royaltyBps)}, paid from the sale` : "No royalty";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
 
-  const listed = order && !isClosed(order) && order.status !== "sold" && order.status !== "cancelled";
+  const listed = order && !isClosed(order) && order.status !== "sold" && order.status !== "cancelled" && order.status !== "not_for_sale";
+  // Bought without claiming, or taken off sale: the listing order still holds the NFT (D516).
+  const held = !!order && !isClosed(order) && order.status === "not_for_sale";
   const s = order ? scheduleOf(order) : null;
   const changing = s ? !isFixed(s) : false;
 
   const metaRows: KeyValueRow[] = [];
   if (listed) metaRows.push({ key: "Seller", value: <Address value={order.owner} explorer={EXPLORER} /> });
-  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
+  else if (holder) metaRows.push({ key: held ? "Owner of the listing's Actions token" : "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
   metaRows.push({ key: "Artist royalty", value: royaltyText });
-  if (listed)
+  if (listed || held)
     metaRows.push({
       key: "Held in",
       value: (
@@ -137,7 +139,7 @@ export function TokenDetail(props: TokenDetailProps) {
           </>
         ) : (
           <div className={styles.unlisted}>
-            <div className={styles.unlistedLabel}>{order?.status === "sold" ? "Sold" : "Not listed"}</div>
+            <div className={styles.unlistedLabel}>{order?.status === "sold" ? "Sold" : held ? "Not for sale" : "Not listed"}</div>
             <div className={styles.cta}>
               {cta ?? (
                 <Button href={offerHref} variant="secondary" size="desktop" block>

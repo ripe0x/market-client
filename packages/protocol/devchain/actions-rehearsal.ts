@@ -147,61 +147,46 @@ export async function runActionsRehearsal(c: Chain): Promise<Evidence> {
     ] });
   }
 
-  // ---- Flow 3: covered purchase, Actions resale, atomic acquireAndExecute, credit receipts ----
+  // ---- Flow 3 (D516): buy only the listing order's Actions token, resell it, buy and claim ----
   {
-    const issuer = signer("coverIssuer"); const buyer = signer("coverBuyer");
-    const premiumSink = signer("premiumSink");
-    signers.coverIssuer = issuer.address; signers.coverBuyer = buyer.address; signers.premiumSink = premiumSink.address;
-    await fund(issuer, E("1")); await fund(buyer, E("2"));
-    const nftId = await mintTo(col.meridian, issuer.address, 1n); // 2.5% royalty
-    const price = E("0.5");
-    const far = (await c.pub.getBlock()).timestamp + 30n * 86_400n;
-    const coverSpec = tx.coveredSpec(d, { nft: col.meridian, tokenId: nftId, price, maxRoyaltyBps: 1000, deadline: far });
+    const seller = signer("tokSeller"); const first = signer("tokFirstBuyer"); const second = signer("tokSecondBuyer");
+    const sellerSink = signer("tokSellerSink");
+    signers.tokSeller = seller.address; signers.tokFirstBuyer = first.address; signers.tokSecondBuyer = second.address; signers.tokSellerSink = sellerSink.address;
+    await fund(seller, E("1")); await fund(first, E("2")); await fund(second, E("2"));
+    const nftId = await mintTo(col.meridian, seller.address, 1n); // 2.5% royalty
     const steps: Step[] = [];
-    steps.push(step("approve CoveredNFTPurchase (single token)", await send(issuer, tx.approveToken(col.meridian, d.coveredNFTPurchase!, nftId))));
-    const account = createdOrder(await send(issuer, tx.create(d, coverSpec)));
-    steps.push(step("create covered purchase (pulls NFT, mints Actions token)", await c.pub.getTransactionReceipt({ hash: txs[txs.length - 1]! })));
-    const tokenId = BigInt(account);
-    // List the Actions token through ExchangeAction (premium = 0.2 ETH); the listing is owned by
-    // the premium sink, so the premium is paid to it.
-    const premium = E("0.2");
-    const listSpec = tx.saleSpec(d, { nft: d.actions!, tokenId, schedule: fixedSchedule(premium), maxRoyaltyBps: 0 });
-    steps.push(step("approve ExchangeAction for the Actions token", await send(issuer, tx.approveToken(d.actions!, d.exchange!, tokenId))));
-    const listing = createdOrder(await send(issuer, tx.create(d, listSpec, 0n, premiumSink.address)));
-    steps.push(step("create Actions-token listing (owner = premium sink)", await c.pub.getTransactionReceipt({ hash: txs[txs.length - 1]! })));
-    const info = await readOrder(c.pub, d, account);
-    const feeBefore = await bal(FEE_TO); const premBefore = await bal(premiumSink.address);
-    const params: tx.AcquireParams = {
-      listing, account, nft: col.meridian, tokenId: nftId, executionPrice: price,
-      activationTermsHash: keccak256(info.activationTerms), maxPremium: premium, maxTotal: premium + price,
-      recipient: buyer.address, refundTo: buyer.address, deadline: far,
-    };
-    steps.push(step("acquireAndExecute (premium 0.2 + exec 0.5)", await send(buyer, tx.acquireAndExecute(d, params, premium + price))));
-    // Premium settles on the listing: 1% fee of 0.2, no royalty (Actions), 0.198 to premiumSink.
-    const premFee = (await bal(FEE_TO)) - feeBefore;
-    const premProceeds = (await bal(premiumSink.address)) - premBefore;
-    assertEq("premium.fee (1% of 0.2)", premFee, E("0.002"));
-    assertEq("premium.proceeds", premProceeds, E("0.198"));
-    // Execution credits on the covered account (withdrawn, not pushed). Royalty 2.5% of 0.5.
-    const acct = await readOrder(c.pub, d, account);
-    assertEq("covered.totalCredits (royalty + proceeds = price)", acct.totalCredits, price);
-    const royCredit = await c.pub.readContract({ address: account, abi: orderAbi, functionName: "creditOf", args: [ROYALTY_TO] }) as bigint;
-    const procCredit = await c.pub.readContract({ address: account, abi: orderAbi, functionName: "creditOf", args: [issuer.address] }) as bigint;
-    assertEq("covered.royaltyCredit (2.5% of 0.5)", royCredit, E("0.0125"));
-    assertEq("covered.issuerCredit (price - royalty)", procCredit, E("0.5") - E("0.0125"));
-    if (getAddress(acct.residual!) !== getAddress(d.acquireAndExecute!)) throw new Error("covered: ending owner is not the helper");
-    if (getAddress(await c.pub.readContract({ address: col.meridian, abi: A.TestNFT.abi, functionName: "ownerOf", args: [nftId] }) as Address) !== getAddress(buyer.address)) throw new Error("covered: buyer did not receive NFT");
-    // Credit receipts: anyone pays the royalty beneficiary; the issuer withdraws its own credit.
-    const royPaidBefore = await bal(ROYALTY_TO);
-    steps.push(step("releaseCredit(royaltyTo)", await send(buyer, tx.releaseCredit(account, ROYALTY_TO))));
-    assertEq("covered.royaltyCredit paid", (await bal(ROYALTY_TO)) - royPaidBefore, E("0.0125"));
-    const sink = signer("creditSink"); signers.creditSink = sink.address;
-    const sinkBefore = await bal(sink.address);
-    steps.push(step("withdrawCredit(issuer -> sink)", await send(issuer, tx.withdrawCredit(account, sink.address))));
-    assertEq("covered.issuerCredit withdrawn", (await bal(sink.address)) - sinkBefore, E("0.5") - E("0.0125"));
-    flows.push({ name: "covered+acquire", steps, money: [
-      line("premium fee -> FeeConfig recipient", FEE_TO, premFee), line("premium proceeds -> listing owner", premiumSink.address, premProceeds),
-      line("execution royalty credit", ROYALTY_TO, royCredit), line("execution price credit -> issuer", issuer.address, procCredit),
+    steps.push(step("approve ExchangeAction (single token)", await send(seller, tx.approveToken(col.meridian, d.exchange!, nftId))));
+    // The listing is created for the seller's sink, so the config price belongs to the sink (D516).
+    const spec = tx.saleSpec(d, { nft: col.meridian, tokenId: nftId, schedule: fixedSchedule(E("0.5")), maxRoyaltyBps: 1000 });
+    const listing = createdOrder(await send(seller, tx.create(d, spec, 0n, sellerSink.address)));
+    steps.push(step("create listing owned by the seller's sink", await c.pub.getTransactionReceipt({ hash: txs[txs.length - 1]! })));
+
+    // First buyer takes only the order's Actions token: 0.5 = 0.0125 royalty + 0.005 fee + 0.4825.
+    let fee0 = await bal(FEE_TO); let roy0 = await bal(ROYALTY_TO); const sink0 = await bal(sellerSink.address);
+    steps.push(step("buy the listing order's Actions token (0.5, no claim)", await send(first, tx.buyActionsToken(listing, first.address, E("0.5")))));
+    const fee1 = (await bal(FEE_TO)) - fee0; const roy1 = (await bal(ROYALTY_TO)) - roy0; const proc1 = (await bal(sellerSink.address)) - sink0;
+    assertEq("buy.fee (1% of 0.5)", fee1, E("0.005"));
+    assertEq("buy.royalty (2.5% of 0.5)", roy1, E("0.0125"));
+    assertEq("buy.proceeds -> seller sink", proc1, E("0.4825"));
+    const held = await readOrder(c.pub, d, listing);
+    if (!held.isLive || getAddress(held.owner!) !== getAddress(first.address)) throw new Error("buy: first buyer does not own the order's Actions token");
+    if (getAddress(await c.pub.readContract({ address: col.meridian, abi: A.TestNFT.abi, functionName: "ownerOf", args: [nftId] }) as Address) !== getAddress(listing)) throw new Error("buy: NFT left the order");
+
+    // First buyer asks 0.8; second buyer buys and claims: 0.8 = 0.02 royalty + 0.008 fee + 0.772.
+    steps.push(step("setAsk 0.8 (first buyer)", await send(first, tx.setAsk(d, listing, fixedSchedule(E("0.8")), 0n, 1000))));
+    fee0 = await bal(FEE_TO); roy0 = await bal(ROYALTY_TO); const f0 = await bal(first.address);
+    steps.push(step("buy and claim (0.8, second buyer)", await send(second, tx.buy(listing, second.address, E("0.8")))));
+    const fee2 = (await bal(FEE_TO)) - fee0; const roy2 = (await bal(ROYALTY_TO)) - roy0; const proc2 = (await bal(first.address)) - f0;
+    assertEq("resale.fee (1% of 0.8)", fee2, E("0.008"));
+    assertEq("resale.royalty (2.5% of 0.8)", roy2, E("0.02"));
+    assertEq("resale.proceeds -> first buyer", proc2, E("0.772"));
+    if (getAddress(await c.pub.readContract({ address: col.meridian, abi: A.TestNFT.abi, functionName: "ownerOf", args: [nftId] }) as Address) !== getAddress(second.address)) throw new Error("resale: second buyer did not receive the NFT");
+    assertEq("listing balance after completion", await bal(listing), 0n);
+    flows.push({ name: "actions-token sale + resale", steps, money: [
+      line("first sale fee -> FeeConfig recipient", FEE_TO, fee1), line("first sale royalty", ROYALTY_TO, roy1),
+      line("first sale proceeds -> seller sink", sellerSink.address, proc1),
+      line("resale fee -> FeeConfig recipient", FEE_TO, fee2), line("resale royalty", ROYALTY_TO, roy2),
+      line("resale proceeds -> first buyer", first.address, proc2),
     ] });
   }
 
@@ -254,17 +239,13 @@ export async function runActionsRehearsal(c: Chain): Promise<Evidence> {
     steps.push(step("withdrawSurplus -> sink", await send(issuer, tx.withdrawSurplus(bid, sink.address, E("0.5")))));
     assertEq("recovery.surplus (full bid funding)", (await bal(sink.address)) - before, E("0.5"));
 
-    // A covered purchase, canceled by its owner, then collateral released: it always returns to
-    // the issuer, whatever recipient is named.
+    // An unsold listing whose owner claims the NFT back (free, one execution).
     const id = await mintTo(col.driftlines, issuer.address, 1n);
-    const far = (await c.pub.getBlock()).timestamp + 30n * 86_400n;
-    const coverSpec = tx.coveredSpec(d, { nft: col.driftlines, tokenId: id, price: E("0.3"), maxRoyaltyBps: 1000, deadline: far });
-    steps.push(step("approve CoveredNFTPurchase", await send(issuer, tx.approveToken(col.driftlines, d.coveredNFTPurchase!, id))));
-    const account = createdOrder(await send(issuer, tx.create(d, coverSpec)));
-    steps.push(step("create covered", await c.pub.getTransactionReceipt({ hash: txs[txs.length - 1]! })));
-    steps.push(step("cancel (burns token)", await send(issuer, tx.cancel(account))));
-    steps.push(step("release (NFT returns to issuer)", await send(issuer, tx.release(account, sink.address))));
-    if (getAddress(await c.pub.readContract({ address: col.driftlines, abi: A.TestNFT.abi, functionName: "ownerOf", args: [id] }) as Address) !== getAddress(issuer.address)) throw new Error("recovery: NFT not returned to issuer");
+    steps.push(step("approve ExchangeAction", await send(issuer, tx.approveToken(col.driftlines, d.exchange!, id))));
+    const listing = createdOrder(await send(issuer, tx.create(d, tx.saleSpec(d, { nft: col.driftlines, tokenId: id, schedule: fixedSchedule(E("0.3")), maxRoyaltyBps: 1000 }))));
+    steps.push(step("create listing", await c.pub.getTransactionReceipt({ hash: txs[txs.length - 1]! })));
+    steps.push(step("claim the NFT back (owner, free)", await send(issuer, tx.claim(listing, issuer.address))));
+    if (getAddress(await c.pub.readContract({ address: col.driftlines, abi: A.TestNFT.abi, functionName: "ownerOf", args: [id] }) as Address) !== getAddress(issuer.address)) throw new Error("recovery: NFT not returned to the owner");
     flows.push({ name: "recovery", steps, money: [line("surplus recovered", sink.address, E("0.5"))] });
   }
 
@@ -295,7 +276,7 @@ function assertEq(label: string, got: bigint, want: bigint) {
 // Local input encoders (kept here to avoid exporting internals).
 import { encodeAbiParameters } from "viem";
 const saleInputFor = (recipient: Address, maxPrice: bigint, minLeft: bigint): Hex =>
-  encodeAbiParameters([{ type: "address" }, { type: "uint256" }, { type: "uint64" }], [recipient, maxPrice, minLeft]);
+  encodeAbiParameters([{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "uint64" }], [0, recipient, maxPrice, minLeft]);
 const bidInputFor = (tokenId: bigint, minProceeds: bigint, proceedsTo: Address): Hex =>
   encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "address" }], [tokenId, minProceeds, proceedsTo]);
 const inputChoice = (choice: number): Hex => encodeAbiParameters([{ type: "uint8" }], [choice]);

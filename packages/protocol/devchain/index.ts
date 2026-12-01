@@ -93,7 +93,7 @@ export async function startChain(opts: { port?: number; collections?: boolean; b
     ["script", "script/Deploy.s.sol", "--sig", "examples()", "--rpc-url", rpcUrl, "--unlocked", "--sender", ACCOUNTS[0], "--broadcast"],
     { cwd: resolve(ROOT, "contracts/market"), maxBuffer: 1 << 24, env:{...process.env,FOUNDRY_BROADCAST:broadcastDir} },
   );
-  const names = {market:"Market",orderImplementation:"Order implementation",actions:"Actions ERC721",feeConfig:"FeeConfig",exchange:"ExchangeAction",coveredNFTPurchase:"CoveredNFTPurchase",reservedAction:"ReservedAction",acquireAndExecute:"AcquireAndExecute",fillVerifier:"FillVerifier"} as const;
+  const names = {market:"Market",orderImplementation:"Order implementation",actions:"Actions ERC721",feeConfig:"FeeConfig",exchange:"ExchangeAction",reservedAction:"ReservedAction",fillVerifier:"FillVerifier"} as const;
   const artworkMatch = examplesRun.stdout.match(/Artwork \(example\) (0x[0-9a-fA-F]{40})/);
   const artwork = artworkMatch ? getAddress(artworkMatch[1]!) : undefined;
   const broadcast=JSON.parse(readFileSync(resolve(broadcastDir,"Deploy.s.sol/31337/run-latest.json"),"utf8")) as {receipts:{transactionHash:Hex}[]};
@@ -108,8 +108,8 @@ export async function startChain(opts: { port?: number; collections?: boolean; b
   if(!actual.market || !actual.exchange) throw new Error("Deploy script did not report the actions release identity");
   const codehash:Deployment["codehash"]={};
   for(const [name,address] of Object.entries(actual)) codehash[name as ContractName]=keccak256((await pub.getCode({address}))!);
-  const deployment = { ...deploymentFor(31337,"owned-v1"), ...actual, rpcUrl, codehash, startBlock:deployedAt, protocolCommit:source.trim(), status:"deployed" as const, deploymentId:`31337:owned-v1:${actual.market.toLowerCase()}` };
-  for (const a of [deployment.market, deployment.feeConfig, deployment.exchange, deployment.coveredNFTPurchase, deployment.actions]) {
+  const deployment = { ...deploymentFor(31337,"sales-v1"), ...actual, rpcUrl, codehash, startBlock:deployedAt, protocolCommit:source.trim(), status:"deployed" as const, deploymentId:`31337:sales-v1:${actual.market.toLowerCase()}` };
+  for (const a of [deployment.market, deployment.feeConfig, deployment.exchange, deployment.reservedAction, deployment.actions]) {
     if (!a || !(await pub.getCode({ address: a }))) throw new Error(`protocol not deployed at ${a}`);
   }
 

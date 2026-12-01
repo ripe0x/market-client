@@ -1,5 +1,5 @@
 import {
-  actionsAbi, coveredNFTPurchaseAbi, exchangeActionAbi, marketAbi, orderAbi, reservedActionAbi,
+  actionsAbi, exchangeActionAbi, marketAbi, orderAbi, reservedActionAbi,
 } from "@market/protocol";
 import { createConfig, factory } from "ponder";
 import { getAbiItem } from "viem";
@@ -40,7 +40,6 @@ export default createConfig({
     Actions: { chain: "market", abi: actionsAbi, address: d.actions!, startBlock },
     // Action settlement events, only from the configured action implementations.
     ExchangeAction: { chain: "market", abi: exchangeActionAbi, address: d.exchange!, startBlock },
-    CoveredNFTPurchase: { chain: "market", abi: coveredNFTPurchaseAbi, address: d.coveredNFTPurchase!, startBlock },
     ReservedAction: { chain: "market", abi: reservedActionAbi, address: d.reservedAction!, startBlock },
   },
   blocks: {

@@ -8,7 +8,6 @@ import { Positions, ApprovalsRow, Loading, ErrorNote } from "@/components/screen
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
-import { CoveredSection } from "./PurchasesView";
 import { FlowModal } from "./FlowModal";
 import { cancelSteps, topUpSteps, revokeAllSteps } from "@/data/flows";
 import type { Step as FlowStep } from "@/data/txflow";
@@ -56,10 +55,13 @@ export function PositionsView() {
 
   const ctxOf = (o: ApiOrder): ErrorContext => ({ kind: ctxKind(o.kind), owner: true, token: `#${o.tokenId}` });
 
+  // A sale's owner claims the NFT (D516): "Claim" after buying the listing's Actions token, "Take
+  // back" for one's own listing, "Recover" once it has expired.
+  const saleVerb = (o: ApiOrder) => (o.status === "expired" ? "Recover" : o.status === "not_for_sale" ? "Claim" : "Take back");
   const onCancel = (o: ApiOrder) =>
     setAction({
-      title: o.kind === "sale" ? "Cancel and withdraw" : "Cancel offer",
-      label: o.kind === "sale" ? "Cancel and withdraw" : `Cancel and refund ${eth(BigInt(o.balance))}`,
+      title: o.kind === "sale" ? `${saleVerb(o)} #${o.tokenId}` : "Cancel offer",
+      label: o.kind === "sale" ? `${saleVerb(o)} #${o.tokenId}` : `Cancel and refund ${eth(BigInt(o.balance))}`,
       steps: cancelSteps(o),
       ctx: ctxOf(o),
     });
@@ -90,9 +92,6 @@ export function PositionsView() {
         onWithdraw={onWithdraw}
         onAddFunds={(o) => setTopUp(o)}
       />
-      {IS_ACTIONS && positions.purchases && positions.purchases.length ? (
-        <div className="gutter"><CoveredSection items={positions.purchases} viewer={address} /></div>
-      ) : null}
       <ApprovalsRow
         items={approvals.map((a) => ({
           label: `Approval for all ${a.name ?? "this collection"}`,

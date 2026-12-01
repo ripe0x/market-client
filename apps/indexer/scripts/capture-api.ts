@@ -34,8 +34,9 @@ try {
     "GET /api/collections": await get("/api/collections"),
     [`GET /api/collections/${col}/offers`]: await get(`/api/collections/${col}/offers`),
     [`GET /api/orders/${s.orders.fixed}`]: await get(`/api/orders/${s.orders.fixed}`),
-    [`GET /api/orders/${s.accounts.covered} (covered purchase)`]: await get(`/api/orders/${s.accounts.covered}`),
-    [`GET /api/accounts/${s.accounts.covered} (credits+history)`]: await get(`/api/accounts/${s.accounts.covered}`),
+    [`GET /api/orders/${s.accounts.held} (bought, unclaimed)`]: await get(`/api/orders/${s.accounts.held}`),
+    [`GET /api/orders/${s.accounts.resale} (resold at a new ask)`]: await get(`/api/orders/${s.accounts.resale}`),
+    [`GET /api/accounts/${s.accounts.held} (credits+history)`]: await get(`/api/accounts/${s.accounts.held}`),
     ...(s.accounts.reserved ? { [`GET /api/accounts/${s.accounts.reserved} (reserved action)`]: await get(`/api/accounts/${s.accounts.reserved}`) } : {}),
     [`GET /api/accounts/${ME}/positions`]: await get(`/api/accounts/${ME}/positions`),
   };
