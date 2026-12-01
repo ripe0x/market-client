@@ -16,6 +16,7 @@ const origin = (url: string | undefined): string | null => {
 export function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV !== "production";
+  const wc = Boolean(process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID);
 
   const connect = [
     "'self'",
@@ -25,11 +26,23 @@ export function middleware(request: NextRequest) {
     dev ? "http://127.0.0.1:*" : null,
     dev ? "ws://127.0.0.1:*" : null,
     dev ? "ws://localhost:*" : null,
-    // WalletConnect relay/explorer only when a project id is configured (DECISIONS D32).
-    process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ? "wss://relay.walletconnect.com" : null,
-    process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ? "https://*.walletconnect.com" : null,
-    process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ? "https://*.walletconnect.org" : null,
+    // WalletConnect (Reown relay, AppKit config and pulse) and the Coinbase Wallet SDK, only when a
+    // project id is configured, since only then are those wallets offered (DECISIONS D32).
+    ...(wc
+      ? [
+          "wss://relay.walletconnect.com",
+          "wss://relay.walletconnect.org",
+          "https://*.walletconnect.com",
+          "https://*.walletconnect.org",
+          "https://*.web3modal.org",
+          "https://*.reown.com",
+          "https://*.coinbase.com",
+          "wss://www.walletlink.org",
+        ]
+      : []),
   ].filter(Boolean);
+  // Wallet icons and fonts in the WalletConnect modal.
+  const wcAssets = wc ? " https://*.walletconnect.com https://*.walletconnect.org https://*.web3modal.org https://*.reown.com" : "";
 
   const script = dev
     ? `'self' 'nonce-${nonce}' 'unsafe-eval'`
@@ -41,11 +54,11 @@ export function middleware(request: NextRequest) {
     `script-src ${script}`,
     // next/font and RainbowKit inject stylesheets; style hashes are unstable so inline is allowed.
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data: blob:`,
+    `img-src 'self' data: blob:${wcAssets}`,
     `media-src 'self'`,
-    `font-src 'self'`,
+    `font-src 'self'${wcAssets}`,
     `connect-src ${connect.join(" ")}`,
-    `frame-src 'self'`,
+    `frame-src 'self'${wc ? " https://verify.walletconnect.com https://verify.walletconnect.org" : ""}`,
     `frame-ancestors 'none'`,
     `form-action 'self'`,
     `object-src 'none'`,

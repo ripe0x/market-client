@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { encodeFunctionData, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
 import { usePublicClient, useWalletClient } from "wagmi";
+import { useAddRecentTransaction } from "@rainbow-me/rainbowkit";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { indexer, paths } from "./indexer";
 
@@ -19,6 +20,9 @@ export type Step = {
   key: string;
   label: string;
   skippedNote?: string;
+  /** Atomic batches send steps with the same group together, one group per wallet confirmation,
+   * in order. Ungrouped steps form one batch. */
+  group?: number;
   /** True when this step's effect is already on chain (resume). */
   done?: (c: StepCtx) => Promise<boolean>;
   /** Live checks, then the call. Throw an Error with user copy to stop before the wallet. */
@@ -84,6 +88,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
   const pub = usePublicClient();
   const { data: wallet } = useWalletClient();
   const qc = useQueryClient();
+  const addRecentTx = useAddRecentTransaction();
   const results = useRef<Record<string, unknown>>({});
   const [s, set] = useState<FlowState>({
     states: steps.map(() => "todo"),
@@ -131,30 +136,37 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
       if (todo.length > 1 && mode === "atomic" && !atomic)
         throw new Stop("This wallet doesn't provide atomic execution. Choose separate transactions to continue.");
       if (atomic) {
-        // A failed atomic preparation never changes into separate transactions implicitly.
-        const prepared = await (async () => {
-          const calls: Call[] = [];
-          for (const i of todo) calls.push(await steps[i]!.call({ ...c, batch: true }));
-          const sim = await pub.simulateCalls({ account, calls: calls.map(toRaw) });
-          return sim.results.every((r) => r.status === "success") ? calls : null;
-        })().catch(() => null);
-        if (!prepared) throw new Stop("The atomic batch could not be prepared. Nothing was sent. Choose separate transactions explicitly if you want a staged flow.");
-        if (prepared) {
-          const calls = prepared;
-          set((p) => ({ ...p, current: todo[0]!, states: p.states.map((x, j) => (todo.includes(j) ? "wallet" : x)) }));
+        // A failed atomic preparation never changes into separate transactions implicitly. Each
+        // group is prepared after the previous one landed, so its checks see that state.
+        const groups = [...new Set(todo.map((i) => steps[i]!.group ?? 0))].map((g) => todo.filter((i) => (steps[i]!.group ?? 0) === g));
+        const hashes: Hex[] = [];
+        for (const group of groups) {
+          const calls = await (async () => {
+            const calls: Call[] = [];
+            for (const i of group) calls.push(await steps[i]!.call({ ...c, batch: true }));
+            const sim = await pub.simulateCalls({ account, calls: calls.map(toRaw) });
+            return sim.results.every((r) => r.status === "success") ? calls : null;
+          })().catch(() => null);
+          if (!calls) throw new Stop(hashes.length
+            ? "The next batch could not be prepared. Nothing more was sent; the earlier batches went through. Try again to continue."
+            : "The atomic batch could not be prepared. Nothing was sent. Choose separate transactions explicitly if you want a staged flow.");
+          set((p) => ({ ...p, current: group[0]!, states: p.states.map((x, j) => (group.includes(j) ? "wallet" : x)) }));
           const { id } = await wallet.sendCalls({ account, chain: pub.chain, calls: calls.map(toRaw), forceAtomic: true });
-          set((p) => ({ ...p, states: p.states.map((x, j) => (todo.includes(j) ? "pending" : x)) }));
+          set((p) => ({ ...p, states: p.states.map((x, j) => (group.includes(j) ? "pending" : x)) }));
           const status = await wallet.waitForCallsStatus({ id, timeout: 180_000 });
           const receipts = status.receipts ?? [];
-          if (status.status !== "success") throw new Error("The transaction failed. Nothing changed.");
-          block = receipts.reduce((m, r) => (r.blockNumber > m ? r.blockNumber : m), 0n);
-          states = states.map(() => "done");
-          set((p) => ({ ...p, states, hashes: receipts.map((r) => r.transactionHash), current: null }));
-          await indexerAt(block);
-          await qc.invalidateQueries();
-          set((p) => ({ ...p, running: false, done: true }));
-          return;
+          if (status.status !== "success") throw new Error(hashes.length ? "The last batch failed and changed nothing. The earlier batches went through." : "The transaction failed. Nothing changed.");
+          block = receipts.reduce((m, r) => (r.blockNumber > m ? r.blockNumber : m), block);
+          hashes.push(...receipts.map((r) => r.transactionHash));
+          const description = group.map((i) => steps[i]!.label).join(", ");
+          for (const r of receipts) addRecentTx({ hash: r.transactionHash, description });
+          set((p) => ({ ...p, states: p.states.map((x, j) => (group.includes(j) ? "done" : x)), hashes: [...hashes] }));
         }
+        set((p) => ({ ...p, current: null }));
+        await indexerAt(block);
+        await qc.invalidateQueries();
+        set((p) => ({ ...p, running: false, done: true }));
+        return;
       }
 
       for (const i of todo) {
@@ -174,6 +186,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
         const hash = isContract(call)
           ? await wallet.writeContract({ ...(sim.request as object), gas: sim.gas, account, chain: pub.chain } as never)
           : await wallet.sendTransaction({ to: call.to, value: call.value, gas: sim.gas, account, chain: pub.chain });
+        addRecentTx({ hash, description: steps[i]!.label });
         set((p) => ({ ...p, hashes: [...p.hashes, hash], states: p.states.map((x, j) => (j === i ? "pending" : x)) }));
         const receipt = await pub.waitForTransactionReceipt({ hash });
         if (receipt.status !== "success") {
@@ -195,7 +208,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
       fail(null, e);
       set((p) => ({ ...p, states: p.states.map((x) => (x === "wallet" || x === "pending" ? "todo" : x)) }));
     }
-  }, [pub, wallet, steps, ctx, qc, mode]);
+  }, [pub, wallet, steps, ctx, qc, mode, addRecentTx]);
 
   const reset = () => set({ states: steps.map(() => "todo"), current: null, error: null, note: null, hashes: [], running: false, done: false });
   return { ...s, run, reset, ready: !!wallet?.account && !!pub };

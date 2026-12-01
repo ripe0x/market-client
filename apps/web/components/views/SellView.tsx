@@ -18,9 +18,9 @@ import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
-import { escrowListingSteps, depositStep, previewSplits } from "@/data/flows";
+import { listingSteps, depositStep, previewSplits, isApprovedToList } from "@/data/flows";
 import { buildSaleSpec, parseEth } from "@/lib/listingConfig";
-import { CHAIN_ID } from "@/lib/env";
+import { CHAIN_ID, holdingCollections } from "@/lib/env";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { Button } from "@/components/ui";
 
@@ -41,8 +41,9 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const pub = usePublicClient();
   const head = useHead();
 
-  const collections = useIndexer<ApiCollection[]>(paths.collections({})).data ?? [];
-  const colQuery = collections.slice(0, 50).map((c) => `collection=${c.address}`).join("&");
+  const collectionsQuery = useIndexer<ApiCollection[]>(paths.collections({}));
+  const collections = collectionsQuery.data ?? [];
+  const colQuery = holdingCollections(collections).slice(0, 50).map((a) => `collection=${a}`).join("&");
   const holdingsQuery = useApi<Owned[]>(address && colQuery ? `/api/nfts/owned?owner=${address}&${colQuery}` : null);
   const holdings = holdingsQuery.data ?? [];
   const positions = useIndexer<ApiPositions>(address ? paths.positions(address) : null).data;
@@ -65,6 +66,9 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   }, [holdings, positions, manual]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selectedId, setSelectedId] = useState<string | undefined>(id ?? (nft && id ? id : undefined));
+  // Bulk listing: token ids from the selected token's collection, each its own order with its own salt.
+  const [bulkIds, setBulkIds] = useState<string[] | null>(null);
+  const bulkSalts = useRef(new Map<string, Hex>());
   const selected = walletNfts.find((n) => n.tokenId === selectedId && (!nft || sameAddress(n.nft, nft as Address))) ?? walletNfts.find((n) => !n.listed);
   const selNft = selected?.nft as Address | undefined;
   const selId = selected?.tokenId;
@@ -85,6 +89,8 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
       if (raw) restored = JSON.parse(raw);
     } catch {}
     setValue(restored.value ?? DEFAULT);
+    // A restored draft keeps the royalty limit it was saved with.
+    if (restored.value) royaltyTouched.current = true;
     setSalt(restored.salt ?? randomSalt());
     setAnchor(restored.anchor ? BigInt(restored.anchor) : head);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +109,9 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   useEffect(() => {
     if (askedBps === undefined || royaltyTouched.current) return;
     setValue((v) => ({ ...v, maxRoyaltyBps: askedBps ?? 0 }));
-  }, [askedBps]);
+    // Also on token change: the draft reset above sets the limit to 0, and two tokens of one
+    // collection usually ask the same royalty, so askedBps alone would not re-run this.
+  }, [askedBps, selNft, selId]);
 
   // Refine the default to the ceil at both prices once we have live royalty reads.
   useEffect(() => {
@@ -172,20 +180,40 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     { label: "No limit", bps: 10000 },
   ];
 
-  // Flow: resume an awaiting_nft listing with just the deposit, else create + deposit.
-  const awaiting = positions?.listings.find((l) => selNft && sameAddress(l.nft, selNft) && l.tokenId === selId && l.status === "awaiting_nft");
-  const spec = anchor && selNft && selId && address ? buildSaleSpec(DEPLOYMENT, value, { nft: selNft, tokenId: BigInt(selId), proceedsTo: address }, anchor) : null;
-  const flowSteps = awaiting ? depositStep(awaiting, tok) : spec && salt && selNft && selId ? escrowListingSteps(spec, salt, { nft: selNft, tokenId: BigInt(selId), kind: "sale" }, tok) : [];
-  const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "sale", token: tok });
+  // Flow: resume an awaiting_nft listing with just the deposit, else approve once and list in one call.
+  const awaiting = !bulkIds && positions?.listings.find((l) => selNft && sameAddress(l.nft, selNft) && l.tokenId === selId && l.status === "awaiting_nft");
+  const [approved, setApproved] = useState(false);
+  useEffect(() => {
+    if (!pub || !selNft || !address) return;
+    let live = true;
+    isApprovedToList(pub, selNft, address, "sale").then((a) => live && setApproved(!!a));
+    return () => {
+      live = false;
+    };
+  }, [pub, selNft, address]);
+  const ids = bulkIds ?? (selId ? [selId] : []);
+  const saltFor = (tid: string) => {
+    if (!bulkIds && salt) return salt;
+    if (!bulkSalts.current.has(tid)) bulkSalts.current.set(tid, randomSalt());
+    return bulkSalts.current.get(tid)!;
+  };
+  const items =
+    anchor && selNft && address && (bulkIds || salt)
+      ? ids.map((tid) => ({ spec: buildSaleSpec(DEPLOYMENT, value, { nft: selNft, tokenId: BigInt(tid), proceedsTo: address }, anchor), salt: saltFor(tid), tokenId: BigInt(tid) }))
+      : [];
+  const flowSteps = awaiting ? depositStep(awaiting, tok) : items.length ? listingSteps(selNft!, "sale", items, approved, (x) => `#${x}`) : [];
+  const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "sale", token: bulkIds ? `${bulkIds.length} NFTs` : tok });
+  const toggleBulk = (tid: string) =>
+    setBulkIds((ids) => (ids!.includes(tid) ? (ids!.length > 1 ? ids!.filter((x) => x !== tid) : ids) : [...ids!, tid]));
 
   // A changing price starts at `anchor` and the expiry counts from it, so keep it at the current
   // block until the listing is created: a page left open must not create a listing that is
-  // already part-way down its price curve. Frozen while a flow runs and once step 1 is done, so
-  // step 2 still targets the predicted order address.
+  // already part-way down its price curve. Frozen while a flow runs so every step targets the
+  // same predicted addresses; creation and activation are one call, so nothing is half made.
   useEffect(() => {
-    if (anchor === undefined || flow.running || flow.states[0] === "done") return;
+    if (anchor === undefined || flow.running) return;
     if (head - anchor > 30n) setAnchor(head);
-  }, [head, anchor, flow.running, flow.states]);
+  }, [head, anchor, flow.running]);
 
   if (!address) return <ErrorNote>Connect your wallet to list a token.</ErrorNote>;
   if (!positions && !holdings.length && collections.length === 0) return <Loading />;
@@ -193,7 +221,12 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const startOk = parseEth(value.startPrice) > 0n;
   const endOk = !value.changeOverTime || parseEth(value.endPrice) > 0n;
   const kindError = kind && kind !== "erc721" ? KIND_COPY[kind] : null;
-  const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length;
+  const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length && askedBps !== undefined;
+  const batches = new Set(flowSteps.map((st) => st.group ?? 0)).size;
+  const gasNote =
+    flowSteps.length <= 1
+      ? "1 wallet confirmation. It pays network gas."
+      : `${flowSteps.length} wallet confirmations, or ${batches} if your wallet batches them. Each pays network gas.`;
 
   return (
     <>
@@ -201,8 +234,22 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
       <CreateListingForm
         now={head}
         walletNfts={walletNfts}
+        walletLoading={holdingsQuery.isLoading || collectionsQuery.isLoading}
         selectedTokenId={selId}
-        onSelectToken={setSelectedId}
+        onSelectToken={(tid) => (bulkIds ? toggleBulk(tid) : setSelectedId(tid))}
+        bulkIds={bulkIds ?? undefined}
+        isUnavailable={bulkIds ? (n) => !selNft || !sameAddress(n.nft, selNft) : undefined}
+        gasNote={gasNote}
+        walletAction={
+          <button
+            type="button"
+            disabled={flow.running || !selId}
+            onClick={() => setBulkIds((ids) => (ids ? null : selId ? [selId] : null))}
+            style={{ fontSize: 13, color: "var(--ink-3)", textDecoration: "underline" }}
+          >
+            {bulkIds ? "List one" : "List several"}
+          </button>
+        }
         value={value}
         onChange={onChange}
         breakdown={breakdown}
@@ -229,9 +276,14 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
             />
             {selNft && DEPLOYMENT.rights && sameAddress(selNft, DEPLOYMENT.rights) ? <><p>This token is an execution right. Open its terms to list a premium with time left for exercise.</p><Button href={selId && BigInt(selId) < 2n ** 160n ? `/rights/0x${BigInt(selId).toString(16).padStart(40, "0")}` : "/rights"}>Open right terms</Button></> : <FlowButton
               flow={flow}
-              label={awaiting ? `Move ${tok} into it` : `List ${tok}`}
+              label={bulkIds ? `List ${bulkIds.length} NFT${bulkIds.length === 1 ? "" : "s"}` : awaiting ? `Move ${tok} into it` : `List ${tok}`}
               disabled={!canList}
               onDone={() => {
+                if (bulkIds) {
+                  setBulkIds(null);
+                  bulkSalts.current.clear();
+                  return router.push("/positions");
+                }
                 try {
                   if (selNft && selId) localStorage.removeItem(KEY(address!, selNft, selId));
                 } catch {}

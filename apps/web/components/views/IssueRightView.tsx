@@ -13,6 +13,7 @@ import { useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { issuanceSteps, predictedRight, rightDraftKey, type RightDraft } from "@/data/rightsFlows";
 import { IS_ACTIONS } from "@/lib/deployment";
+import { holdingCollections } from "@/lib/env";
 import type { ExecutionMode } from "@/data/txflow";
 import styles from "./Rights.module.css";
 
@@ -29,7 +30,7 @@ export function IssueRightView() {
   const [predicted, setPredicted] = useState<Address | null>(null);
   const key = address ? rightDraftKey(address) : null;
   const collections = useIndexer<ApiCollection[]>(paths.collections({})).data ?? [];
-  const owned = useApi<{ nft: Address; tokenId: string; collectionName?: string }[]>(address && collections.length ? `/api/nfts/owned?owner=${address}&${collections.map(c => `collection=${c.address}`).join("&")}` : null);
+  const owned = useApi<{ nft: Address; tokenId: string; collectionName?: string }[]>(address && holdingCollections(collections).length ? `/api/nfts/owned?owner=${address}&${holdingCollections(collections).slice(0, 50).map((a) => `collection=${a}`).join("&")}` : null);
   useEffect(() => {
     if (!key) return;
     let restored = fresh();
@@ -66,7 +67,7 @@ export function IssueRightView() {
       </div>
       <div className={styles.panel}><h2>Commitment</h2><p className={styles.note}>After activation, you can't withdraw the nft through Market while the right is live. A holder's surrender or expiry releases the collateral to you. You can surrender an unsold or bought-back right. The nft collection's own rules can still affect delivery.</p><p className={styles.mono}>Issuer and residual beneficiary<br />{address}</p>
         <div className={styles.mode}><label><input type="radio" name="issuanceMode" checked={mode === "staged"} onChange={() => setMode("staged")} disabled={flow.running} />Separate transactions</label><label><input type="radio" name="issuanceMode" checked={mode === "atomic"} onChange={() => setMode("atomic")} disabled={flow.running} />Atomic wallet batch</label></div>
-        <p className={styles.note}>{mode === "staged" ? "Create, deposit, and activate in three transactions. A failed activation won't undo an earlier deposit. You can resume or cancel the pending setup." : "Your wallet must execute all calls atomically. If preparation fails, nothing is sent. This flow won't switch to separate transactions automatically."}</p>
+        <p className={styles.note}>{mode === "staged" ? "Allow purchase rights from this collection once, then issue in one transaction." : "Your wallet must execute all calls atomically. If preparation fails, nothing is sent. This flow won't switch to separate transactions automatically."}</p>
         <StepList steps={uiSteps} />
         <FlowButton flow={flow} label="Issue and activate right" disabled={!draft || loaded !== key || !steps.length} onDone={() => { if (key) localStorage.removeItem(key); if (predicted) router.push(`/rights/${predicted}`); }} />
         {predicted ? <p className={styles.mono}><Link href={`/rights/${predicted}`}>Pending account {predicted}</Link></p> : null}

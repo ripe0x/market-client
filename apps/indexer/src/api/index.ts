@@ -47,6 +47,7 @@ const status = (at: bigint) => sql<OrderStatus>`(CASE
   WHEN ${o.state} = 4 THEN 'expired'
   WHEN (${o.kind} = 'sale' OR ${o.kind} = 'covered') AND NOT ${o.escrowed} THEN 'awaiting_nft'
   WHEN ${o.deadline} <> 0 AND ${num(at)} >= ${o.deadline} THEN 'expired'
+  WHEN ${o.state} = 0 THEN 'pending'
   WHEN (${o.kind} = 'sale' OR ${o.kind} = 'bid') AND ${num(at)} < ${o.startTime} THEN 'not_started'
   WHEN ${o.quoteError} IS NOT NULL THEN 'blocked'
   WHEN ${o.kind} = 'bid' AND ${o.balance} < ${priceNow(at)} THEN 'underfunded'

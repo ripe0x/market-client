@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { shortAddress } from "@market/protocol";
 import styles from "./WalletButton.module.css";
 
-// 42px, bg #fff, text #000, mono 500 14px. Connected → links to /positions showing 0x7a…e41;
-// disconnected → "Connect"; wrong network → "Wrong network" opening the chain modal (PLAN.md §9).
+// 42px, bg #fff, text #000, mono 500 14px. Connected shows 0x7a…e41 and opens the RainbowKit
+// account modal (copy, recent transactions, disconnect); disconnected opens the connect modal;
+// wrong network opens the chain modal.
 export function WalletButton() {
   return (
     <ConnectButton.Custom>
-      {({ account, chain, openConnectModal, openChainModal, mounted }) => {
+      {({ account, chain, openAccountModal, openConnectModal, openChainModal, mounted }) => {
         const ready = mounted;
         const connected = ready && account && chain;
         return (
@@ -24,9 +24,9 @@ export function WalletButton() {
                 Wrong network
               </button>
             ) : (
-              <Link href="/positions" className={styles.button} data-interactive>
+              <button type="button" className={styles.button} onClick={openAccountModal} data-interactive>
                 {shortAddress(account.address, 4, 3)}
-              </Link>
+              </button>
             )}
           </div>
         );

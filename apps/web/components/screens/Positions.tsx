@@ -31,6 +31,7 @@ export type PositionsProps = PositionsCallbacks & {
 const LISTING_STATUS: Record<OrderStatus, string> = {
   live: "Listed",
   awaiting_nft: "Awaiting NFT",
+  pending: "Not active",
   not_started: "Not started",
   expired: "Expired",
   blocked: "Sale stopped",
@@ -52,6 +53,11 @@ function listingActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
     return [
       { label: `Move ${tok} into it`, primary: true, onClick: () => cb.onMoveNft?.(o) },
       { label: "Cancel", onClick: () => cb.onCancel?.(o) },
+    ];
+  if (o.status === "pending")
+    return [
+      { label: "Activate", primary: true, onClick: () => cb.onMoveNft?.(o) },
+      { label: "Cancel and withdraw", onClick: () => cb.onCancel?.(o) },
     ];
   // live, expired, blocked, not_started — cancel then recover (DECISIONS D15).
   return [{ label: "Cancel and withdraw", onClick: () => cb.onCancel?.(o) }];
