@@ -13,6 +13,9 @@
   # Chain reads use Tenderly's public gateway only (DECISIONS D31).
   NEXT_PUBLIC_RPC_URL = "https://sepolia.gateway.tenderly.co"
   RPC_URL = "https://sepolia.gateway.tenderly.co"
+  # Holdings on /sell are read only for indexed collections plus these, unless ALCHEMY_API_KEY is
+  # set, so a fresh release needs its collections seeded: Shapes and the example Artwork.
+  NEXT_PUBLIC_COLLECTIONS = "0x6C2F9c00F44FBBF141dD166979903004b80D5f99,0x4B5fd42434f16198f6F2fDd0916E99150FB87a36"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
