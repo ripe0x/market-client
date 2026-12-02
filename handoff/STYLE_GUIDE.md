@@ -120,7 +120,7 @@ Pairing patterns
 - Default to 2-column grids for media, list rows for data.
 
 **Logo mark (reference)**
-- 22×22 square outline, 2px #FFF stroke, single diagonal; wordmark Archivo 800 22px, −0.03em, gap 12px. Replace with the new brand's mark but keep it geometric, monoline and square.
+- 22×22 square outline, 2px #FFF stroke, single diagonal from bottom left to top right; wordmark Archivo 800 22px, −0.03em, gap 12px. Replace with the new brand's mark but keep it geometric, monoline and square.
 
 ## 6. Motion
 - Minimal. Hover/state changes 120ms ease on background and colour only. No slide-ins, no bounce, no parallax.
