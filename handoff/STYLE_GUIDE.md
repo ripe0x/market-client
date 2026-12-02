@@ -37,32 +37,33 @@ Fonts (Google Fonts): **Archivo** 400/500/700/800 for UI and display; **JetBrain
 
 Always on numbers: `font-variant-numeric: tabular-nums`.
 
-| Role | Font | Size (desktop / mobile) | Weight | Tracking | Line-height |
-|---|---|---|---|---|---|
-| Hero / page title | Archivo | 88–64 / 40–32px | 800 | −0.05em | 0.9 |
-| Section title | Archivo | 56–40 / 28px | 800 | −0.05em | 0.95 |
-| Big figure | Archivo | 76–48 / 36px | 700 | −0.045em | 1 |
-| Figure | Archivo | 36–22 / 18px | 700 | −0.02 to −0.03em | 1.1 |
-| Item title | Archivo | 17–19px | 700 | −0.01em | 1.25 |
-| Body | Archivo | 15–17px | 400/500 | 0 | 1.45 |
-| Note / explainer | Archivo | 13–14px, #7A7A7A or #B5B5B5 | 400 | 0 | 1.5 |
-| Label | JetBrains Mono | 11–12px, UPPERCASE | 500 | 0.06em | 1.2 |
-| Meta / ID / address | JetBrains Mono | 12–13px, #7A7A7A | 400/500 | 0 | 1.3 |
-| Unit suffix | JetBrains Mono | 10–13px, #7A7A7A, after the number with ~6px gap | 500 | 0 | — |
+Every size is one token in `apps/web/app/tokens.css`; `pnpm --filter @market/web lint:styles` fails on any other value. A smaller screen uses the next step down, never a value between steps.
+
+| Token | Size | Role | Font | Weight | Tracking | Line-height |
+|---|---|---|---|---|---|---|
+| `--t-hero` | 88px | Page title (token, collection) | Archivo | 800 | `--track-display` −0.05em | 0.9 |
+| `--t-display` | 64px | Giant tabs, big price figure | Archivo | 800 / 700 | `--track-display` | 0.9–1 |
+| `--t-section` | 40px | Section title, mobile page title | Archivo | 800 | `--track-display` | 0.95 |
+| `--t-figure` | 28px | Figure, empty-state title, big-figure unit | Archivo | 700 | `--track-figure` −0.03em | 1.1 |
+| `--t-figure-sm` | 22px | Table figures, wordmark | Archivo | 700 | `--track-figure` | 1.1 |
+| `--t-title` | 17px | Item title, grid-card figure | Archivo | 700 | 0 | 1.25 |
+| `--t-body` | 15px | Body, controls, inputs | Archivo | 400/500 | 0 | 1.45 |
+| `--t-small` | 13px | Notes (#7A7A7A or #B5B5B5), meta, IDs, addresses (mono), units | Archivo or JetBrains Mono | 400/500 | 0 | 1.3–1.5 |
+| `--t-label` | 11px | Labels and table headers, UPPERCASE | JetBrains Mono | 500 | `--track-label` 0.06em | 1.2 |
 
 Pairing patterns
 - **Figure + unit:** `1.42` Archivo 700 large #FFF, then `UNIT` mono small #7A7A7A, baseline-aligned.
 - **Label over value:** mono uppercase label #7A7A7A, 8px gap, value Archivo 700.
-- **Giant tabs:** sibling page sections as 64px/800 words side by side (gap 36px); active #FFF, inactive #3D3D3D.
+- **Giant tabs:** sibling page sections as 64px/800 words side by side (gap 40px); active #FFF, inactive #3D3D3D.
 
 ## 4. Spacing & layout
-- Scale (px): 4, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72.
+- Scale: `--s-4` … `--s-64` = 4, 8, 12, 16, 20, 24, 32, 40, 48, 64px. Padding, margin and gap use only these, 0, or a 1–2px hairline nudge. Fixed sizes (heights, widths, the gutter) are layout values, not spacing.
 - Desktop canvas 1440px; page gutter **40px**. Mobile 390px; gutter **18px**.
 - Top bar 76px tall, bottom border 1px #262626. Grid `fixed-left | 1fr | auto`.
 - Toolbars 64px tall with top and bottom 1px #262626 borders; controls left, view switches right.
-- Two-column detail layout: `1fr | 520px`, left column `border-right: 1px solid #262626`. Media sits in the left column with generous padding (56–72px); dense info/form in the right panel (padding 56px 48px).
+- Two-column detail layout: `1fr | 520px`, left column `border-right: 1px solid #262626`. Media sits in the left column with padding 64px; dense info/form in the right panel (padding 64px 48px).
 - Grids of media: 1px #262626 gutters (draw them with `gap:1px` on a #262626 background) or 24px open gaps. Media always square.
-- Hero header blocks: padding 40–48px top, 32–36px bottom.
+- Hero header blocks: padding 40–48px top, 32–40px bottom.
 
 ## 5. Components
 

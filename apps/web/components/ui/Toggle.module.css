@@ -4,7 +4,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  padding: 3px;
+  padding: var(--s-4);
   border: 1px solid var(--line-strong);
   background: transparent;
   flex: none;

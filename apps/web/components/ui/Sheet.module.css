@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--s-24);
 }
 .panel {
   width: 100%;
@@ -19,15 +19,15 @@
   justify-content: space-between;
   align-items: center;
   height: 52px;
-  padding: 0 20px;
+  padding: 0 var(--s-20);
   border-bottom: 1px solid var(--line);
 }
 .title {
   font-weight: 700;
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .close {
-  font-size: 22px;
+  font-size: var(--t-figure-sm);
   color: var(--ink-3);
   line-height: 1;
 }
@@ -35,7 +35,7 @@
   color: var(--ink);
 }
 .body {
-  padding: 20px;
+  padding: var(--s-20);
 }
 
 @media (max-width: 767px) {

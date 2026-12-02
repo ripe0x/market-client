@@ -6,14 +6,14 @@
 .headerRow {
   display: grid;
   align-items: center;
-  column-gap: 24px;
+  column-gap: var(--s-24);
   height: 48px;
   padding: 0 var(--gutter);
   border-bottom: 1px solid var(--line);
 }
 .headerCell {
-  font: 500 12px/1.4 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font: 500 var(--t-label)/1.4 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -24,21 +24,21 @@
   color: var(--ink);
 }
 .groupSpan {
-  font: 500 11px/1 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font: 500 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--ink-4);
-  padding-bottom: 8px;
+  padding-bottom: var(--s-8);
   border-bottom: 1px solid var(--line);
 }
 
 .row {
   display: grid;
   align-items: center;
-  column-gap: 24px;
+  column-gap: var(--s-24);
   padding: 0 var(--gutter);
   border-bottom: 1px solid var(--line-soft);
-  font-size: 15px;
+  font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -50,13 +50,13 @@
 .groupHeader {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s-12);
   height: 44px;
   padding: 0 var(--gutter);
   background: var(--fill-group);
   border-bottom: 1px solid var(--line);
-  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font: 500 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
 }
 .groupName {
@@ -70,10 +70,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
+  gap: var(--s-24);
   min-height: 64px;
-  padding: 12px var(--gutter);
-  font-size: 15px;
+  padding: var(--s-12) var(--gutter);
+  font-size: var(--t-body);
   color: var(--ink-3);
 }
 .note {
@@ -81,7 +81,7 @@
 }
 .more {
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--t-body);
   white-space: nowrap;
 }
 .more:hover {

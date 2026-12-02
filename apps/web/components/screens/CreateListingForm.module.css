@@ -13,7 +13,7 @@
   height: 64px;
   padding: 0 var(--gutter);
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .strong {
   font-weight: 700;
@@ -30,7 +30,7 @@
 .nftCard {
   min-width: 0;
   background: var(--bg);
-  padding: 24px;
+  padding: var(--s-24);
   text-align: left;
   color: var(--ink);
 }
@@ -46,41 +46,41 @@
 }
 .nftMeta {
   min-width: 0;
-  gap: 8px;
+  gap: var(--s-8);
   flex-wrap: wrap;
   overflow-wrap: anywhere;
   display: flex;
   justify-content: space-between;
-  margin-top: 18px;
-  font-size: 15px;
+  margin-top: var(--s-20);
+  font-size: var(--t-body);
 }
 .nftId {
   font-family: var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-small);
 }
 
 .panel {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 40px 48px 48px;
+  padding: var(--s-40) var(--s-48) var(--s-48);
 }
 .collection {
-  font-size: 15px;
+  font-size: var(--t-body);
   color: var(--ink-2);
 }
 .title {
   overflow-wrap: anywhere;
-  font-size: 64px;
+  font-size: var(--t-display);
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--track-display);
   line-height: 0.95;
-  margin-top: 4px;
+  margin-top: var(--s-4);
 }
 
 .cells {
-  margin-top: 36px;
+  margin-top: var(--s-40);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -90,7 +90,7 @@
 .cellBaseline,
 .cellCenter {
   background: var(--bg);
-  padding: 16px 18px;
+  padding: var(--s-16) var(--s-20);
   display: flex;
   justify-content: space-between;
 }
@@ -99,21 +99,21 @@
 }
 .cellCenter {
   align-items: center;
-  padding: 12px 12px 12px 18px;
+  padding: var(--s-12) var(--s-12) var(--s-12) var(--s-20);
 }
 .cellLabel {
-  font-size: 15px;
+  font-size: var(--t-body);
   color: var(--ink-2);
 }
 .cellLabelInk {
-  font-size: 15px;
+  font-size: var(--t-body);
   color: var(--ink);
 }
 
 .priceInput {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s-8);
 }
 .priceField {
   width: 110px;
@@ -121,22 +121,22 @@
   background: transparent;
   border: none;
   color: var(--ink);
-  font-size: 30px;
+  font-size: var(--t-figure);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--track-figure);
   font-variant-numeric: tabular-nums;
 }
 .priceField:focus {
   outline: none;
 }
 .unit {
-  font: 500 15px/1 var(--font-mono), ui-monospace, monospace;
+  font: 500 var(--t-body)/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
 }
 
 .royaltyMenu {
   position: relative;
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .royaltyButton {
   color: var(--ink);
@@ -145,7 +145,7 @@
   position: absolute;
   right: 0;
   top: 100%;
-  margin-top: 6px;
+  margin-top: var(--s-8);
   z-index: 10;
   display: flex;
   flex-direction: column;
@@ -155,8 +155,8 @@
 }
 .royaltyOpt {
   text-align: left;
-  padding: 10px 14px;
-  font-size: 14px;
+  padding: var(--s-12) var(--s-16);
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 .royaltyOpt:hover {
@@ -168,12 +168,12 @@
 }
 
 .chart {
-  margin-top: 22px;
+  margin-top: var(--s-24);
 }
 
 .receiveBlock {
-  margin-top: 28px;
-  padding: 18px 0;
+  margin-top: var(--s-32);
+  padding: var(--s-20) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -183,24 +183,24 @@
   align-items: baseline;
 }
 .receiveFig {
-  font-size: 26px;
+  font-size: var(--t-figure);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--track-figure);
   font-variant-numeric: tabular-nums;
 }
 .table {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 88px 88px;
-  row-gap: 6px;
-  margin-top: 14px;
-  font-size: 13px;
+  row-gap: var(--s-8);
+  margin-top: var(--s-16);
+  font-size: var(--t-small);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .colHead {
   text-align: right;
-  font: 500 11px/1 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font: 500 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
 }
 .num {
@@ -210,33 +210,33 @@
   color: var(--ink);
 }
 .single {
-  margin-top: 8px;
-  font-size: 13px;
+  margin-top: var(--s-8);
+  font-size: var(--t-small);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .srow {
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
+  margin-top: var(--s-4);
 }
 
 .copy {
-  margin-top: 28px;
-  font-size: 14px;
+  margin-top: var(--s-32);
+  font-size: var(--t-small);
   line-height: 1.5;
   color: var(--ink-2);
 }
 .steps {
-  margin-top: 20px;
+  margin-top: var(--s-20);
 }
 .gasNote {
-  margin-top: 12px;
-  font-size: 13px;
+  margin-top: var(--s-12);
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 .cta {
-  margin-top: 20px;
+  margin-top: var(--s-20);
 }
 
 @media (max-width: 1099px) {
@@ -248,9 +248,9 @@
     border-bottom: 1px solid var(--line);
   }
   .panel {
-    padding: 24px var(--gutter);
+    padding: var(--s-24) var(--gutter);
   }
   .title {
-    font-size: 44px;
+    font-size: var(--t-section);
   }
 }

@@ -7,38 +7,24 @@ export function PriceFigure({
   wei,
   text,
   round = "down",
-  size = 22,
+  size = "md",
   unit = "ETH",
-  unitSize,
-  tone = "ink",
   className,
 }: {
   /** Amount in wei; omit when passing a preformatted `text`. */
   wei?: bigint;
   text?: string;
   round?: "up" | "down";
-  /** Number font-size in px. */
-  size?: number;
+  /** sm: grid cards, md: table cells, lg: the token page price. */
+  size?: "sm" | "md" | "lg";
   unit?: string | null;
-  unitSize?: number;
-  tone?: "ink" | "ink-2";
   className?: string;
 }) {
   const value = text ?? (wei !== undefined ? eth(wei, round) : "—");
-  const us = unitSize ?? Math.max(10, Math.min(28, Math.round(size * (size > 40 ? 0.37 : 0.55))));
   return (
-    <span className={`${styles.fig} ${className ?? ""}`}>
-      <span
-        className={styles.num}
-        style={{ fontSize: size, letterSpacing: size >= 40 ? "-0.045em" : "-0.02em", color: tone === "ink-2" ? "var(--ink-2)" : "var(--ink)" }}
-      >
-        {value}
-      </span>
-      {unit && (
-        <span className={styles.unit} style={{ fontSize: us }}>
-          {unit}
-        </span>
-      )}
+    <span className={`${styles.fig} ${styles[size]} ${className ?? ""}`}>
+      <span className={styles.num}>{value}</span>
+      {unit && <span className={styles.unit}>{unit}</span>}
     </span>
   );
 }

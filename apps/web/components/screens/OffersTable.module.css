@@ -1,7 +1,7 @@
 .offerCell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s-8);
   min-width: 0;
 }
 .remaining {
@@ -11,6 +11,6 @@
   text-align: right;
 }
 .under {
-  font-size: 12px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }

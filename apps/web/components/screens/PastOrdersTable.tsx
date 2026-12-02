@@ -54,7 +54,7 @@ export function PastOrdersTable({ orders, title = "Past" }: { orders: ApiOrder[]
               href={href}
             />
             {/* A finished price is a record, not a bound: show it to 6 decimals, not rounded to 4. */}
-            <PriceFigure text={eth(amountOf(o), "down", 2, 6)} size={22} />
+            <PriceFigure text={eth(amountOf(o), "down", 2, 6)} />
             <span className={common.muted}>{statusOf(o)}</span>
             <span className={cx(common.right, common.muted)}>{ago(finishedAt(o))}</span>
             <span />

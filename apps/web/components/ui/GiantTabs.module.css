@@ -1,10 +1,10 @@
 .tabs {
   display: flex;
   align-items: baseline;
-  gap: 36px;
-  font-size: 64px;
+  gap: var(--s-40);
+  font-size: var(--t-display);
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--track-display);
   line-height: 0.9;
 }
 .tab {
@@ -22,8 +22,8 @@
 
 @media (max-width: 767px) {
   .tabs {
-    gap: 18px;
-    font-size: 32px;
+    gap: var(--s-20);
+    font-size: var(--t-figure);
     line-height: 1;
   }
 }

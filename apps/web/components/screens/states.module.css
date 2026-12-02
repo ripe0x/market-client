@@ -3,64 +3,64 @@
   align-items: center;
   justify-content: center;
   min-height: 240px;
-  padding: 64px var(--gutter);
+  padding: var(--s-64) var(--gutter);
 }
 .loading {
-  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font: 500 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--ink-3);
 }
 .block {
-  padding: 64px var(--gutter);
+  padding: var(--s-64) var(--gutter);
 }
 .title {
-  font-size: 28px;
+  font-size: var(--t-figure);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--track-figure);
 }
 .note {
-  margin-top: 12px;
-  font-size: 15px;
+  margin-top: var(--s-12);
+  font-size: var(--t-body);
   color: var(--ink-3);
   max-width: 460px;
   line-height: 1.5;
 }
 .action {
-  margin-top: 20px;
+  margin-top: var(--s-20);
 }
 .banner {
-  padding: 10px var(--gutter);
+  padding: var(--s-12) var(--gutter);
   border-bottom: 1px solid var(--line);
-  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font: 500 var(--t-small)/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   color: var(--ink-3);
 }
 .tx {
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 .txLink {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 .txFail {
-  font-size: 14px;
+  font-size: var(--t-body);
   color: var(--ink);
   line-height: 1.5;
 }
 .muted {
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 .err {
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--ink-3);
   line-height: 1.5;
 }
 .errEmph {
-  font-size: 14px;
+  font-size: var(--t-body);
   color: var(--ink);
   line-height: 1.5;
 }

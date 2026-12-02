@@ -112,7 +112,7 @@ export function TokenDetail(props: TokenDetailProps) {
           <>
             <div className={styles.priceLabel}>Price</div>
             <div className={styles.price}>
-              <PriceFigure wei={priceNow(order, now)} round="up" size={76} unit="ETH" unitSize={28} />
+              <PriceFigure wei={priceNow(order, now)} round="up" size="lg" />
             </div>
 
             {changing && (

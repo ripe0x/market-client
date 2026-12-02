@@ -44,7 +44,7 @@ export function OffersTable({
         return (
           <Row key={o.address} columns={COLS} height={76}>
             <div className={styles.offerCell}>
-              <PriceFigure wei={priceNow(o, now)} size={22} />
+              <PriceFigure wei={priceNow(o, now)} />
               {!isFixed(s) && (
                 <span className={common.subline}>
                   {moveWords(s, now).ing} to {eth(s.endPrice)} by {when(s.endTime, now)}

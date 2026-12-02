@@ -7,18 +7,18 @@
   flex-direction: column;
 }
 .gap {
-  margin-top: 40px;
+  margin-top: var(--s-40);
 }
 .sectionHead {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
+  gap: var(--s-24);
   height: 56px;
   padding: 0 var(--gutter);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .sectionTitle {
   font-weight: 700;
@@ -28,10 +28,10 @@
   flex-wrap: wrap;
   justify-self: end;
   display: flex;
-  gap: 8px;
+  gap: var(--s-8);
 }
 .unit {
-  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
+  font: 500 var(--t-small)/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
 }
 .actCol {
@@ -40,48 +40,48 @@
 }
 .tx a {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
 .approvals {
-  padding: 20px var(--gutter);
+  padding: var(--s-20) var(--gutter);
   border-top: 1px solid var(--line);
 }
 .approvalItems {
-  margin-top: 12px;
+  margin-top: var(--s-12);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s-12);
 }
 .approvalItem {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: var(--s-16);
   max-width: 420px;
-  font-size: 14px;
+  font-size: var(--t-body);
 }
 
 .addInfo {
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--ink-2);
   line-height: 1.5;
-  margin-bottom: 16px;
+  margin-bottom: var(--s-16);
 }
 .addLabel {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 14px 0;
+  padding: var(--s-16) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 16px;
+  margin-bottom: var(--s-16);
 }
 .addField {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s-8);
 }
 .addField input {
   width: 120px;
@@ -89,7 +89,7 @@
   background: transparent;
   border: none;
   color: var(--ink);
-  font-size: 24px;
+  font-size: var(--t-figure-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -107,9 +107,9 @@
 @media (max-width: 767px) {
   .tabBar {
     display: flex;
-    gap: 18px;
-    padding: 12px var(--gutter);
-    font-size: 14px;
+    gap: var(--s-20);
+    padding: var(--s-12) var(--gutter);
+    font-size: var(--t-body);
     font-weight: 700;
   }
   .tab {
@@ -139,11 +139,11 @@
 
 @media (max-width: 767px) {
   .tableHead { display: none; }
-  .sectionHead { height: auto; min-height: 56px; flex-wrap: wrap; gap: 8px; padding-block: 12px; }
+  .sectionHead { height: auto; min-height: 56px; flex-wrap: wrap; gap: var(--s-8); padding-block: var(--s-12); }
   .positionRow {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    row-gap: 12px;
-    padding-block: 16px;
+    row-gap: var(--s-12);
+    padding-block: var(--s-16);
   }
   .positionRow > :first-child { grid-column: 1 / -1; }
   .positionRow .actions { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-start; }

@@ -1,8 +1,8 @@
 .sorts {
   display: flex;
-  gap: 28px;
+  gap: var(--s-32);
   align-items: center;
-  font-size: 15px;
+  font-size: var(--t-body);
   color: var(--ink-3);
 }
 .opt {

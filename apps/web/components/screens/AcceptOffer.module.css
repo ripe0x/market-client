@@ -1,43 +1,43 @@
 .panel {
-  padding: 24px var(--gutter) 40px;
+  padding: var(--s-24) var(--gutter) var(--s-40);
   max-width: 520px;
   overflow-wrap: anywhere;
 }
 .lead {
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 .amount {
-  margin-top: 6px;
+  margin-top: var(--s-8);
   line-height: 1;
 }
 .num {
-  font-size: 48px;
+  font-size: var(--t-section);
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: var(--track-display);
 }
 .unit {
-  font-size: 20px;
+  font-size: var(--t-figure-sm);
   color: var(--ink-3);
 }
 .from {
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--ink-3);
-  margin-top: 10px;
+  margin-top: var(--s-12);
 }
 .mono {
   font-family: var(--font-mono), ui-monospace, monospace;
 }
 .chooseLabel {
-  margin-top: 24px;
-  font-size: 14px;
+  margin-top: var(--s-24);
+  font-size: var(--t-body);
   font-weight: 700;
 }
 .picker {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 12px;
+  gap: var(--s-12);
+  margin-top: var(--s-12);
 }
 .pick {
   text-align: left;
@@ -53,9 +53,9 @@
 .pickMeta {
   display: flex;
   justify-content: space-between;
-  margin-top: 10px;
-  gap: 8px;
-  font-size: 14px;
+  margin-top: var(--s-12);
+  gap: var(--s-8);
+  font-size: var(--t-body);
 }
 .pickId {
   font-weight: 700;
@@ -66,18 +66,18 @@
   flex-shrink: 0;
 }
 .breakdown {
-  margin-top: 22px;
-  padding: 14px 0;
+  margin-top: var(--s-24);
+  padding: var(--s-16) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  font-size: 14px;
+  font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
 }
 .brow {
   display: flex;
   justify-content: space-between;
   color: var(--ink-3);
-  margin-top: 6px;
+  margin-top: var(--s-8);
 }
 .brow:first-child {
   margin-top: 0;
@@ -86,27 +86,27 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-top: 12px;
+  margin-top: var(--s-12);
   color: var(--ink);
 }
 .receiveVal {
-  font-size: 20px;
+  font-size: var(--t-figure-sm);
   font-weight: 700;
 }
 .unitSm {
-  font-size: 12px;
+  font-size: var(--t-small);
   color: var(--ink-3);
   font-weight: 500;
 }
 .steps {
-  margin-top: 18px;
+  margin-top: var(--s-20);
 }
 .note {
-  margin-top: 14px;
-  font-size: 13px;
+  margin-top: var(--s-16);
+  font-size: var(--t-small);
   line-height: 1.5;
   color: var(--ink-2);
 }
 .cta {
-  margin-top: 18px;
+  margin-top: var(--s-20);
 }

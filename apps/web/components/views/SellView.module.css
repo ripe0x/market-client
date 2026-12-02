@@ -1,0 +1,34 @@
+.textButton {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  text-decoration: underline;
+}
+.manual {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+.manual summary {
+  cursor: pointer;
+  padding: var(--s-4) 0;
+}
+.manualRow {
+  display: flex;
+  gap: var(--s-8);
+  margin-top: var(--s-8);
+}
+.manualContract,
+.manualId,
+.manualUse {
+  height: 36px;
+  border: 1px solid var(--line-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-small);
+  padding: 0 var(--s-12);
+}
+.manualContract {
+  flex: 2;
+}
+.manualId {
+  flex: 1;
+}

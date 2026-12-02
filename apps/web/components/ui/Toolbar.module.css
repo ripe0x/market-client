@@ -2,7 +2,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
+  gap: var(--s-24);
   min-height: var(--toolbar-h);
   padding: 0 var(--gutter);
   border-top: 1px solid var(--line);
@@ -10,13 +10,13 @@
 }
 .left {
   display: flex;
-  gap: 48px;
+  gap: var(--s-48);
   align-items: center;
   min-width: 0;
 }
 .right {
   display: flex;
-  gap: 12px;
+  gap: var(--s-12);
   align-items: center;
   flex: none;
 }
@@ -24,24 +24,24 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 40px;
-  padding: 48px var(--gutter) 32px;
+  gap: var(--s-40);
+  padding: var(--s-48) var(--gutter) var(--s-32);
 }
 
 @media (max-width: 767px) {
   .hero {
-    padding: 22px var(--gutter) 16px;
+    padding: var(--s-24) var(--gutter) var(--s-16);
     flex-wrap: wrap;
-    row-gap: 14px;
+    row-gap: var(--s-16);
   }
   .left {
-    gap: 24px;
+    gap: var(--s-24);
   }
   /* Narrow screens: let toolbar controls wrap to a second row instead of overflowing the viewport. */
   .toolbar {
     flex-wrap: wrap;
-    row-gap: 10px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    row-gap: var(--s-12);
+    padding-top: var(--s-12);
+    padding-bottom: var(--s-12);
   }
 }

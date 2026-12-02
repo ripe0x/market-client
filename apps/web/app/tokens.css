@@ -17,32 +17,33 @@
 
   /* --font-ui / --font-mono are set on <html> by next/font (app/fonts.ts). */
 
-  /* Type roles (STYLE_GUIDE §3). Display/figure sizes are set per use; these are the shared knobs. */
-  --fs-hero: 88px;
-  --fs-section: 56px;
-  --fs-big-figure: 76px;
-  --fs-figure: 36px;
-  --tracking-display: -0.05em;
-  --tracking-figure: -0.045em;
+  /* Type scale (STYLE_GUIDE §3). Every font-size in a module is one of these; scripts/check-styles.mjs
+     enforces it. Body copy is Archivo; labels and meta are JetBrains Mono. */
+  --t-hero: 88px;
+  --t-display: 64px;
+  --t-section: 40px;
+  --t-figure: 28px;
+  --t-figure-sm: 22px;
+  --t-title: 17px;
+  --t-body: 15px;
+  --t-small: 13px;
+  --t-label: 11px;
 
-  /* Spacing scale (STYLE_GUIDE §4) */
+  --track-display: -0.05em;
+  --track-figure: -0.03em;
+  --track-label: 0.06em;
+
+  /* Spacing scale (STYLE_GUIDE §4). Padding, margin and gap use only these, or 1px/2px hairline nudges. */
   --s-4: 4px;
   --s-8: 8px;
-  --s-10: 10px;
   --s-12: 12px;
-  --s-14: 14px;
   --s-16: 16px;
-  --s-18: 18px;
   --s-20: 20px;
   --s-24: 24px;
-  --s-28: 28px;
   --s-32: 32px;
-  --s-36: 36px;
   --s-40: 40px;
   --s-48: 48px;
-  --s-56: 56px;
   --s-64: 64px;
-  --s-72: 72px;
 
   /* Layout */
   --gutter: 40px;

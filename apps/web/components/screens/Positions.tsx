@@ -102,7 +102,7 @@ export function Positions(props: PositionsProps) {
           return (
             <Row key={o.address} columns={LISTING_COLS} height={76} className={styles.positionRow}>
               <TokenCell src={mediaOf?.(o)} title={o.collectionName ?? "Collection"} meta={`#${shortId(o.tokenId ?? "")}`} size={48} />
-              <PriceFigure wei={priceNow(o, now)} size={20} />
+              <PriceFigure wei={priceNow(o, now)} />
               <div className={common.pricing}>
                 <span>{pricingText(o, now) ?? ""}</span>
                 {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}
@@ -135,7 +135,7 @@ export function Positions(props: PositionsProps) {
           return (
             <Row key={o.address} columns={OFFER_COLS} height={72} className={styles.positionRow}>
               <span>
-                <PriceFigure wei={priceNow(o, now)} size={20} />
+                <PriceFigure wei={priceNow(o, now)} />
               </span>
               <span className={common.ink}>{o.anyToken ? `Any ${o.collectionName ?? "collection"}` : `#${o.tokenId}`}</span>
               <span className={common.right}>

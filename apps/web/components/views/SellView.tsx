@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAccount, usePublicClient } from "wagmi";
+import styles from "./SellView.module.css";
 import { getAddress, isAddress, type Address } from "viem";
 import {
   collectionKind,
@@ -233,7 +234,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
             type="button"
             disabled={flow.running || !selId}
             onClick={() => setBulkIds((ids) => (ids ? null : selId ? [selId] : null))}
-            style={{ fontSize: 13, color: "var(--ink-3)", textDecoration: "underline" }}
+            className={styles.textButton}
           >
             {bulkIds ? "List one" : "List several"}
           </button>
@@ -286,12 +287,12 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
 
 function ManualEntry({ nft, id, onNft, onId, onUse }: { nft: string; id: string; onNft: (v: string) => void; onId: (v: string) => void; onUse: () => void }) {
   return (
-    <details style={{ fontSize: 13, color: "var(--ink-3)" }}>
-      <summary style={{ cursor: "pointer", padding: "4px 0" }}>List a token from another collection</summary>
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-        <input placeholder="Contract address" value={nft} onChange={(e) => onNft(e.target.value)} style={{ flex: 2, height: 36, background: "transparent", border: "1px solid var(--line-control)", color: "var(--ink)", padding: "0 10px", fontSize: 13 }} />
-        <input placeholder="Token ID" value={id} onChange={(e) => onId(e.target.value)} style={{ flex: 1, height: 36, background: "transparent", border: "1px solid var(--line-control)", color: "var(--ink)", padding: "0 10px", fontSize: 13 }} />
-        <button type="button" onClick={onUse} style={{ height: 36, padding: "0 14px", border: "1px solid var(--line-control)", color: "var(--ink)", fontSize: 13 }}>
+    <details className={styles.manual}>
+      <summary>List a token from another collection</summary>
+      <div className={styles.manualRow}>
+        <input className={styles.manualContract} placeholder="Contract address" value={nft} onChange={(e) => onNft(e.target.value)} />
+        <input className={styles.manualId} placeholder="Token ID" value={id} onChange={(e) => onId(e.target.value)} />
+        <button type="button" className={styles.manualUse} onClick={onUse}>
           Use
         </button>
       </div>

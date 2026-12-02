@@ -3,13 +3,13 @@
   justify-content: space-between;
   align-items: center;
   height: 52px;
-  padding: 0 18px;
+  padding: 0 var(--s-20);
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .lead {
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--t-body);
   min-width: 44px;
   text-align: left;
 }
