@@ -13,7 +13,7 @@ import {
   type ApiPositions,
   type CollectionKind,
 } from "@market/protocol";
-import { CreateListingForm, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures, type RoyaltyOption } from "@/components/screens";
+import { CreateListingForm, ConnectWallet, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures, type RoyaltyOption } from "@/components/screens";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
@@ -204,7 +204,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     if (head - anchor > 30n) setAnchor(head);
   }, [head, anchor, flow.running]);
 
-  if (!address) return <ErrorNote>Connect your wallet to list a token.</ErrorNote>;
+  if (!address) return <ConnectWallet to="list a token" />;
   if (!positions && !holdings.length && collections.length === 0) return <Loading />;
 
   const startOk = parseEth(value.startPrice) > 0n;

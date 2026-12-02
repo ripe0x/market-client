@@ -1,4 +1,5 @@
 .addr {
+  white-space: nowrap;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: var(--t-small);
   color: var(--ink-3);

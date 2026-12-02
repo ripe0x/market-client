@@ -17,3 +17,8 @@
 .active:hover {
   color: var(--ink);
 }
+@media (max-width: 767px) {
+  .sorts {
+    gap: var(--s-20);
+  }
+}

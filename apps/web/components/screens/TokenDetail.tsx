@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Address as Addr } from "viem";
+import { isAddress, type Address as Addr } from "viem";
 import { eth, pct, until, when, isFixed, type ApiOrder } from "@market/protocol";
 import {
   TokenMedia,
@@ -161,7 +161,7 @@ export function TokenDetail(props: TokenDetailProps) {
         {offers && offers.length > 0 && (
           <>
             <div className={styles.offersHead}>
-              <span className={styles.offersTitle}>Offers</span>
+              <span className="label">Offers</span>
               <span className={styles.muted}>{offers.length} active</span>
             </div>
             <div className={styles.offers}>
@@ -181,7 +181,7 @@ export function TokenDetail(props: TokenDetailProps) {
         {(!!history?.length || historyError) && (
           <>
             <div className={styles.offersHead}>
-              <span className={styles.offersTitle}>History</span>
+              <span className="label">History</span>
             </div>
             <div className={styles.offers}>
               {historyError && <div className={styles.offerRow}>History unavailable.</div>}
@@ -211,14 +211,17 @@ export function TokenDetail(props: TokenDetailProps) {
         {actionsToken && (
           <>
             <div className={styles.offersHead}>
-              <span className={styles.offersTitle}>Listing's Actions token</span>
+              <span className="label">Listing's Actions token</span>
             </div>
             {actionsToken.image && <img className={styles.actionsCard} src={actionsToken.image} alt={actionsToken.name ?? "Actions token"} />}
             <KeyValueRows
               className={styles.meta}
               rows={[
                 ...(actionsToken.name ? [{ key: "Name", value: actionsToken.name }] : []),
-                ...actionsToken.attributes.map((a) => ({ key: a.trait_type, value: a.value })),
+                ...actionsToken.attributes.map((a) => ({
+                  key: a.trait_type.charAt(0).toUpperCase() + a.trait_type.slice(1),
+                  value: isAddress(a.value) ? <Address value={a.value} explorer={EXPLORER} /> : a.value,
+                })),
               ]}
             />
           </>
@@ -230,7 +233,7 @@ export function TokenDetail(props: TokenDetailProps) {
       {moreFrom && moreFrom.length > 0 && (
         <div className={styles.more}>
           <div className={styles.moreHead}>
-            <span className={styles.offersTitle}>More from {collectionName ?? "collection"}</span>
+            <span className="label">More from {collectionName ?? "collection"}</span>
             {totalListed !== undefined && <span className={styles.muted}>{totalListed} listed</span>}
           </div>
           <div className={styles.moreGrid}>

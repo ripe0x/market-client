@@ -34,7 +34,7 @@ a:hover {
 }
 
 button {
-  font-family: inherit;
+  font: inherit;
   cursor: pointer;
   background: none;
   border: none;
@@ -42,8 +42,10 @@ button {
   padding: 0;
 }
 
-input {
-  font-family: inherit;
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 /* Only colour/background transitions, per STYLE_GUIDE §6. */

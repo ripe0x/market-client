@@ -12,11 +12,12 @@ export function Loading({ label = "Loading" }: { label?: string }) {
   );
 }
 
-export function Empty({ title, note }: { title: string; note?: React.ReactNode }) {
+export function Empty({ title, note, action }: { title: string; note?: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className={styles.block}>
       <div className={styles.title}>{title}</div>
       {note && <div className={styles.note}>{note}</div>}
+      {action && <div className={styles.action}>{action}</div>}
     </div>
   );
 }

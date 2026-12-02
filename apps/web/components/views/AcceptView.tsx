@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAccount, usePublicClient } from "wagmi";
 import type { Address } from "viem";
 import { sameAddress, type ApiOrder } from "@market/protocol";
-import { AcceptOffer, ErrorNote, Loading, type EligibleNft, type AcceptBreakdown } from "@/components/screens";
+import { AcceptOffer, ConnectWallet, Empty, Loading, type EligibleNft, type AcceptBreakdown } from "@/components/screens";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
@@ -56,13 +56,13 @@ export function AcceptView({ nft, order: orderAddr }: { nft: Address; order: Add
   const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "bid", token: tok });
 
   if (!order) return <Loading />;
-  if (!address) return <ErrorNote>Connect your wallet to sell to this offer.</ErrorNote>;
+  if (!address) return <ConnectWallet to="sell to this offer" />;
 
   return (
     <>
       <LagBanner />
       {eligible.length === 0 ? (
-        <ErrorNote>You don&apos;t hold an eligible token for this offer. Cancel a listing first to sell its NFT.</ErrorNote>
+        <Empty title="No eligible token" note="You don&apos;t hold an eligible token for this offer. Cancel a listing first to sell its NFT." />
       ) : (
         <AcceptOffer
           offer={order}

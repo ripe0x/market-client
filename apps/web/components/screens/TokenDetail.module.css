@@ -89,18 +89,18 @@
   justify-content: space-between;
   align-items: baseline;
 }
-.offersTitle {
-  font-size: var(--t-body);
-  font-weight: 700;
-}
 .offers {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
   margin-top: var(--s-12);
   font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
 }
+/* Rows share the list's columns, so the first column fits its longest entry. */
 .offerRow {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) auto;
+  grid-template-columns: subgrid;
   column-gap: var(--s-16);
   align-items: baseline;
   padding: var(--s-12) 0;

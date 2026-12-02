@@ -28,4 +28,5 @@ export {
   ErrorNote,
   type TxPhase,
 } from "./states";
+export { ConnectWallet } from "./ConnectWallet";
 export { PastOrdersTable } from "./PastOrdersTable";
