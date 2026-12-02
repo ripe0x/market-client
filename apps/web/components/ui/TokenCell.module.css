@@ -1,7 +1,7 @@
 .cell {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--s-16);
   min-width: 0;
 }
 .mediaLink {
@@ -22,10 +22,10 @@
 .title {
   font-weight: 700;
   color: var(--ink);
-  font-size: 17px;
+  font-size: var(--t-title);
 }
 .meta {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }

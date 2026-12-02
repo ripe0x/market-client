@@ -5,7 +5,7 @@
 .media {
   grid-column: 1;
   border-right: 1px solid var(--line);
-  padding: 72px;
+  padding: var(--s-64);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -18,107 +18,114 @@
   grid-column: 2;
   display: flex;
   flex-direction: column;
-  padding: 56px 48px;
+  padding: var(--s-64) var(--s-48);
 }
 .collection {
-  font-size: 16px;
+  font-size: var(--t-body);
   font-weight: 500;
   color: var(--ink-2);
 }
 .title {
-  font-size: 88px;
+  font-size: var(--t-hero);
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--track-display);
   line-height: 0.9;
-  margin-top: 8px;
+  margin-top: var(--s-8);
 }
 .priceLabel {
-  margin-top: 56px;
-  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  margin-top: var(--s-64);
+  font: 500 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--ink-3);
 }
 .price {
-  margin-top: 10px;
+  margin-top: var(--s-12);
 }
 .changeBlock {
-  margin-top: 28px;
-  padding: 18px 0 16px;
+  margin-top: var(--s-32);
+  padding: var(--s-20) 0 var(--s-16);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 .changeHead {
   display: flex;
   justify-content: space-between;
-  font-size: 15px;
-  margin-bottom: 14px;
+  font-size: var(--t-body);
+  margin-bottom: var(--s-16);
 }
 .changeFoot {
-  margin-top: 10px;
-  font-size: 13px;
+  margin-top: var(--s-12);
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 .muted {
   color: var(--ink-3);
 }
 .cta {
-  margin-top: 28px;
+  margin-top: var(--s-32);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s-12);
 }
 .note {
-  margin-top: 14px;
-  font-size: 14px;
+  margin-top: var(--s-16);
+  font-size: var(--t-small);
   color: var(--ink-3);
   line-height: 1.5;
 }
 .unlisted {
-  margin-top: 40px;
+  margin-top: var(--s-40);
 }
 .unlistedLabel {
-  font-size: 22px;
+  font-size: var(--t-figure-sm);
   font-weight: 700;
   color: var(--ink-2);
 }
 
 .offersHead {
-  margin-top: 44px;
+  margin-top: var(--s-48);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
 }
-.offersTitle {
-  font-size: 15px;
-  font-weight: 700;
-}
 .offers {
-  margin-top: 12px;
-  font-size: 14px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  margin-top: var(--s-12);
+  font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
 }
+/* Rows share the list's columns, so the first column fits its longest entry. */
 .offerRow {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) auto;
-  column-gap: 16px;
+  grid-template-columns: subgrid;
+  column-gap: var(--s-16);
   align-items: baseline;
-  padding: 11px 0;
+  padding: var(--s-12) 0;
   border-top: 1px solid var(--line);
   color: var(--ink-2);
 }
 .offerRow b {
   color: var(--ink);
   font-weight: 700;
-  font-size: 16px;
+  font-size: var(--t-body);
 }
 .unit {
-  font: 500 11px/1 var(--font-mono), ui-monospace, monospace;
+  font: 500 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
 }
+.actionsCard {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin-top: var(--s-16);
+}
+
 .meta {
-  margin-top: 40px;
-  font-size: 14px;
+  margin-top: var(--s-40);
+  font-size: var(--t-body);
 }
 
 .more {
@@ -131,7 +138,7 @@
   align-items: center;
   height: 64px;
   padding: 0 var(--gutter);
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .moreGrid {
   display: grid;
@@ -142,7 +149,7 @@
 }
 .moreCard {
   background: var(--bg);
-  padding: 16px;
+  padding: var(--s-16);
   color: var(--ink);
 }
 .moreCard:hover {
@@ -153,8 +160,8 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-top: 12px;
-  font-size: 14px;
+  margin-top: var(--s-12);
+  font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
 }
 .moreMeta b {
@@ -163,23 +170,23 @@
 
 @media (max-width: 1099px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .media {
     grid-column: 1;
     border-right: none;
     border-bottom: 1px solid var(--line);
-    padding: 24px var(--gutter);
+    padding: var(--s-24) var(--gutter);
   }
   .panel {
     grid-column: 1;
-    padding: 24px var(--gutter);
+    padding: var(--s-24) var(--gutter);
   }
   .title {
-    font-size: 56px;
+    font-size: var(--t-display);
   }
   .priceLabel {
-    margin-top: 32px;
+    margin-top: var(--s-32);
   }
   .moreGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

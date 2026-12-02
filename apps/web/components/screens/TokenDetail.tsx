@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Address as Addr } from "viem";
+import { isAddress, type Address as Addr } from "viem";
 import { eth, pct, until, when, isFixed, type ApiOrder } from "@market/protocol";
 import {
   TokenMedia,
@@ -22,6 +22,12 @@ export type HistoryEvent = {
   price?: bigint;
   time: number;
   tx: `0x${string}`;
+};
+
+export type ActionsTokenCard = {
+  name: string | null;
+  image: string | null;
+  attributes: { trait_type: string; value: string }[];
 };
 
 export type TokenDetailProps = {
@@ -48,10 +54,12 @@ export type TokenDetailProps = {
   cta?: React.ReactNode;
   /** Show the "You pay at most…" note; hide it when the listing isn't buyable. */
   payNote?: boolean;
+  /** The Actions token of the order holding this NFT, as its on-chain tokenURI describes it. */
+  actionsToken?: ActionsTokenCard | null;
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true } =
+  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken } =
     props;
   const royaltyText = royaltyBps ? `${pct(royaltyBps)}, paid from the sale` : "No royalty";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -104,7 +112,7 @@ export function TokenDetail(props: TokenDetailProps) {
           <>
             <div className={styles.priceLabel}>Price</div>
             <div className={styles.price}>
-              <PriceFigure wei={priceNow(order, now)} round="up" size={76} unit="ETH" unitSize={28} />
+              <PriceFigure wei={priceNow(order, now)} round="up" size="lg" />
             </div>
 
             {changing && (
@@ -139,7 +147,7 @@ export function TokenDetail(props: TokenDetailProps) {
           </>
         ) : (
           <div className={styles.unlisted}>
-            <div className={styles.unlistedLabel}>{order?.status === "sold" ? "Sold" : held ? "Not for sale" : "Not listed"}</div>
+            <div className={styles.unlistedLabel}>{held ? "Not for sale" : "Not listed"}</div>
             <div className={styles.cta}>
               {cta ?? (
                 <Button href={offerHref} variant="secondary" size="desktop" block>
@@ -153,7 +161,7 @@ export function TokenDetail(props: TokenDetailProps) {
         {offers && offers.length > 0 && (
           <>
             <div className={styles.offersHead}>
-              <span className={styles.offersTitle}>Offers</span>
+              <span className="label">Offers</span>
               <span className={styles.muted}>{offers.length} active</span>
             </div>
             <div className={styles.offers}>
@@ -173,7 +181,7 @@ export function TokenDetail(props: TokenDetailProps) {
         {(!!history?.length || historyError) && (
           <>
             <div className={styles.offersHead}>
-              <span className={styles.offersTitle}>History</span>
+              <span className="label">History</span>
             </div>
             <div className={styles.offers}>
               {historyError && <div className={styles.offerRow}>History unavailable.</div>}
@@ -200,13 +208,32 @@ export function TokenDetail(props: TokenDetailProps) {
           </>
         )}
 
+        {actionsToken && (
+          <>
+            <div className={styles.offersHead}>
+              <span className="label">Listing's Actions token</span>
+            </div>
+            {actionsToken.image && <img className={styles.actionsCard} src={actionsToken.image} alt={actionsToken.name ?? "Actions token"} />}
+            <KeyValueRows
+              className={styles.meta}
+              rows={[
+                ...(actionsToken.name ? [{ key: "Name", value: actionsToken.name }] : []),
+                ...actionsToken.attributes.map((a) => ({
+                  key: a.trait_type.charAt(0).toUpperCase() + a.trait_type.slice(1),
+                  value: isAddress(a.value) ? <Address value={a.value} explorer={EXPLORER} /> : a.value,
+                })),
+              ]}
+            />
+          </>
+        )}
+
         <KeyValueRows rows={metaRows} className={styles.meta} />
       </div>
 
       {moreFrom && moreFrom.length > 0 && (
         <div className={styles.more}>
           <div className={styles.moreHead}>
-            <span className={styles.offersTitle}>More from {collectionName ?? "collection"}</span>
+            <span className="label">More from {collectionName ?? "collection"}</span>
             {totalListed !== undefined && <span className={styles.muted}>{totalListed} listed</span>}
           </div>
           <div className={styles.moreGrid}>

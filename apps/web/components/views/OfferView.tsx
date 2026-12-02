@@ -8,7 +8,7 @@ import {
   eth, until, fixedSchedule, sameAddress, tx,
   type ApiCollection, type ApiOrder, type OrderSpec,
 } from "@market/protocol";
-import { MakeOfferForm, ErrorNote, Loading, type MakeOfferValue, type LadderRow } from "@/components/screens";
+import { MakeOfferForm, Empty, ErrorNote, Loading, type MakeOfferValue, type LadderRow } from "@/components/screens";
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
 import { priceNow, deadlineOf, remaining } from "@/lib/orderDisplay";
@@ -53,7 +53,7 @@ export function OfferView({ nft, tokenId }: { nft: Address; tokenId?: string }) 
     if (!flow.running && !flow.done && !flow.error && now - anchor > 30n) setAnchor(now);
   }, [now, anchor, flow.running, flow.done, flow.error]);
 
-  if (isActions && !single) return <ErrorNote>Offers on Actions tokens must name one token. Open the token to make an offer.</ErrorNote>;
+  if (isActions && !single) return <Empty title="Choose one token" note="Offers on Actions tokens must name one token. Open the token to make an offer." />;
   if (!col) return <Loading />;
 
   // Ladder: existing offers with the user's prospective offer inserted, highest first.

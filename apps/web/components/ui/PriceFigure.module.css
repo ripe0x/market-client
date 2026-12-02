@@ -1,7 +1,7 @@
 .fig {
   display: inline-flex;
   align-items: baseline;
-  gap: 7px;
+  gap: var(--s-8);
   font-variant-numeric: tabular-nums;
 }
 .num {
@@ -12,4 +12,23 @@
   font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 500;
   color: var(--ink-3);
+}
+.sm .num {
+  font-size: var(--t-title);
+  letter-spacing: var(--track-figure);
+}
+.md .num {
+  font-size: var(--t-figure-sm);
+  letter-spacing: var(--track-figure);
+}
+.lg .num {
+  font-size: var(--t-display);
+  letter-spacing: var(--track-display);
+}
+.sm .unit,
+.md .unit {
+  font-size: var(--t-small);
+}
+.lg .unit {
+  font-size: var(--t-figure);
 }

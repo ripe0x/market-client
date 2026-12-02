@@ -17,13 +17,13 @@
 }
 .md .cell {
   height: 40px;
-  padding: 0 14px;
-  font-size: 15px;
+  padding: 0 var(--s-16);
+  font-size: var(--t-body);
 }
 .sm .cell {
   height: 30px;
-  padding: 0 8px;
-  font-size: 14px;
+  padding: 0 var(--s-8);
+  font-size: var(--t-body);
 }
 .selected {
   background: var(--ink);
@@ -31,7 +31,7 @@
   font-weight: 700;
 }
 .sub {
-  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
+  font: 500 var(--t-small)/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
 }
 .selected .sub {

@@ -2,15 +2,15 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 14px 0;
+  padding: var(--s-16) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 16px;
+  margin-bottom: var(--s-16);
 }
 .amountField {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s-8);
 }
 .amountField input {
   width: 120px;
@@ -18,7 +18,7 @@
   background: transparent;
   border: none;
   color: var(--ink);
-  font-size: 24px;
+  font-size: var(--t-figure-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -26,12 +26,12 @@
   outline: none;
 }
 .unit {
-  font: 500 13px/1 var(--font-mono), ui-monospace, monospace;
+  font: 500 var(--t-small)/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink-3);
 }
 .muted {
   color: var(--ink-3);
 }
 .steps {
-  margin-bottom: 16px;
+  margin-bottom: var(--s-16);
 }

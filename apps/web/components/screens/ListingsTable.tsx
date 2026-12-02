@@ -41,7 +41,7 @@ export function ListingsTable({ orders, now, mediaOf, moreLabel, moreHref, onMor
               meta={`#${shortId(o.tokenId ?? "")}`}
               href={href}
             />
-            <PriceFigure wei={priceNow(o, now)} round="up" size={22} />
+            <PriceFigure wei={priceNow(o, now)} round="up" />
             <div className={common.pricing}>
               <span>{pt ?? ""}</span>
               {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}

@@ -33,4 +33,6 @@ jobs:
       - if: steps.changed.outputs.indexer == 'true'
         run: pnpm --filter @market/indexer test
       - if: steps.changed.outputs.web == 'true'
+        run: pnpm --filter @market/web lint:styles
+      - if: steps.changed.outputs.web == 'true'
         run: pnpm --filter @market/web build

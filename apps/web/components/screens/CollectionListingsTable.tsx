@@ -35,7 +35,7 @@ export function CollectionListingsTable({
         return (
           <Row key={o.address} columns={COLS}>
             <TokenCell src={mediaOf?.(o)} title={`#${shortId(o.tokenId ?? "")}`} href={href} />
-            <PriceFigure wei={priceNow(o, now)} round="up" size={22} />
+            <PriceFigure wei={priceNow(o, now)} round="up" />
             <div className={common.pricing}>
               <span>{pricingText(o, now) ?? ""}</span>
               {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}

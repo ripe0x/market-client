@@ -48,7 +48,7 @@ export function Chrome({
       ) : (
         <div className={styles.mobileOnly}>
           <div className={styles.mobileHead}>
-            <Logo size={20} />
+            <Logo />
             <WalletButton />
           </div>
           <div className={styles.mobileSearch}><Link href="/positions">Positions</Link>

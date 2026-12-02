@@ -1,14 +1,15 @@
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s-12);
   color: var(--ink);
 }
 .logo:hover {
   color: var(--ink);
 }
 .word {
+  font-size: var(--t-figure-sm);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--track-figure);
   line-height: 1;
 }

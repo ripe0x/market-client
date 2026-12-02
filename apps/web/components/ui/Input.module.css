@@ -4,8 +4,8 @@
   border: 1px solid var(--line-control);
   background: transparent;
   color: var(--ink);
-  padding: 0 16px;
-  font-size: 15px;
+  padding: 0 var(--s-16);
+  font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
 }
 .input::placeholder {

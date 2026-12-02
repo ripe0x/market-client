@@ -65,8 +65,14 @@ export async function tokenMeta(nft: Address, tokenId: bigint): Promise<TokenMet
       }
     } catch {}
   }
+  const uri = await client.readContract({ address: nft, abi: erc721Abi, functionName: "tokenURI", args: [tokenId] }).catch(() => null);
+  return metaFromUri(uri);
+}
+
+/** Name and image from a tokenURI; nulls when it is missing, unreachable or malformed. */
+async function metaFromUri(tokenUri: unknown): Promise<TokenMeta> {
   try {
-    const uri = normalizeUri(await client.readContract({ address: nft, abi: erc721Abi, functionName: "tokenURI", args: [tokenId] }));
+    const uri = normalizeUri(typeof tokenUri === "string" ? tokenUri : null);
     if (!uri) return { name: null, image: null };
     const j = (await fetchJson(uri)) as { name?: unknown; image?: unknown; image_url?: unknown };
     return { name: text(j.name), image: normalizeUri(text(j.image, 100_000) ?? text(j.image_url, 100_000)) };
@@ -74,6 +80,11 @@ export async function tokenMeta(nft: Address, tokenId: bigint): Promise<TokenMet
     return { name: null, image: null };
   }
 }
+
+/** On-chain renderers are expensive: one Shapes tokenURI costs about 1.3M gas, and a call over the
+ * gateway's gas limit fails every token in it.
+ * ponytail: fixed count, split by measured gas if a collection renders far more expensively. */
+const TOKEN_URIS_PER_CALL = 6;
 
 const transfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)");
 
@@ -121,14 +132,25 @@ export async function ownedTokens(owner: Address, collections: Address[]): Promi
       ] as never,
     })) as { status: "success" | "failure"; result?: unknown }[];
     const name = nameResult?.status === "success" ? (nameResult.result as string) : null;
-    for (const [i, id] of ids.entries()) {
-      const o = owners[i];
-      // A failed ownerOf here means a burned token, not a transport error (multicall itself threw on those).
-      if (o?.status === "success" && getAddress(o.result as string) === getAddress(owner)) {
-        const m = await tokenMeta(nft, id);
-        out.push({ nft, tokenId: id.toString(), name: m.name, collectionName: name, image: m.image });
-      }
+    // A failed ownerOf here means a burned token, not a transport error (multicall itself threw on those).
+    const held = ids.filter((_, i) => owners[i]?.status === "success" && getAddress(owners[i]!.result as string) === getAddress(owner));
+    if (held.length === 0) continue;
+    // tokenURIs through Multicall3, TOKEN_URIS_PER_CALL per call (one RPC round trip each, not one
+    // per token); metadata documents are then read in parallel.
+    const uris: { status: "success" | "failure"; result?: unknown }[] = [];
+    for (let i = 0; i < held.length; i += TOKEN_URIS_PER_CALL) {
+      uris.push(
+        ...((await client.multicall({
+          multicallAddress: MULTICALL3,
+          allowFailure: true,
+          contracts: held
+            .slice(i, i + TOKEN_URIS_PER_CALL)
+            .map((id) => ({ address: nft, abi: erc721Abi, functionName: "tokenURI", args: [id] }) as const) as never,
+        })) as { status: "success" | "failure"; result?: unknown }[]),
+      );
     }
+    const metas = await Promise.all(uris.map((u) => metaFromUri(u.status === "success" ? u.result : null)));
+    held.forEach((id, i) => out.push({ nft, tokenId: id.toString(), name: metas[i]!.name, collectionName: name, image: metas[i]!.image }));
   }
   return out;
 }

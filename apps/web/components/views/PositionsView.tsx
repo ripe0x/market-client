@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAccount, usePublicClient } from "wagmi";
 import type { Address } from "viem";
 import { eth, sameAddress, erc721Abi, type ApiPositions, type ApiFill, type ApiOrder, type Page, type ErrorContext, type ActionKind } from "@market/protocol";
-import { Positions, ApprovalsRow, Loading, ErrorNote } from "@/components/screens";
+import { Positions, ApprovalsRow, Loading, ConnectWallet } from "@/components/screens";
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
@@ -50,7 +50,7 @@ export function PositionsView() {
     };
   }, [pub, address, collections]);
 
-  if (!address) return <ErrorNote>Connect your wallet to see your positions.</ErrorNote>;
+  if (!address) return <ConnectWallet to="see your positions" />;
   if (!positions) return <Loading />;
 
   const ctxOf = (o: ApiOrder): ErrorContext => ({ kind: ctxKind(o.kind), owner: true, token: `#${o.tokenId}` });

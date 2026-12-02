@@ -16,7 +16,7 @@ import {
   OrderState,
 } from "@market/protocol";
 import { Button, KeyValueRows, StepList } from "@/components/ui";
-import { ErrorNote, Loading } from "@/components/screens";
+import { ConnectWallet, Empty, Loading } from "@/components/screens";
 import { useHead } from "@/data/hooks";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { FlowModal } from "./FlowModal";
@@ -78,8 +78,8 @@ export function ReservedView() {
     if (!flow.running && !flow.done && now - anchor > 30n) setAnchor(now);
   }, [now, anchor, flow.running, flow.done]);
 
-  if (!IS_ACTIONS) return <ErrorNote>This release has no reserved actions.</ErrorNote>;
-  if (!ARTWORK) return <ErrorNote>The Artwork example isn&apos;t configured for this deployment.</ErrorNote>;
+  if (!IS_ACTIONS) return <Empty title="Not available" note="This release has no reserved actions." />;
+  if (!ARTWORK) return <Empty title="Not available" note="The Artwork example isn&apos;t configured for this deployment." />;
 
   return (
     <>
@@ -91,7 +91,7 @@ export function ReservedView() {
         <input aria-label="Reserved order address" placeholder="Reserved order address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
         {isAddress(lookup) ? <Button variant="text" href={`/reserved/${getAddress(lookup)}`}>Inspect reserved action</Button> : null}
       </div>
-      {!address ? <ErrorNote>Connect your wallet to issue a reserved action.</ErrorNote> : (
+      {!address ? <ConnectWallet to="issue a reserved action" /> : (
         <div className={styles.layout}>
           <div className={styles.main}>
             <label className={styles.label}>Artwork token id<input aria-label="Artwork token id" inputMode="numeric" value={tokenId} onChange={(e) => setTokenId(e.target.value)} /></label>
@@ -164,8 +164,8 @@ export function ReservedDetailView({ order }: { order: Address }) {
     },
   });
 
-  if (!IS_ACTIONS) return <ErrorNote>This release has no reserved actions.</ErrorNote>;
-  if (q.error) return <ErrorNote>{q.error.message}</ErrorNote>;
+  if (!IS_ACTIONS) return <Empty title="Not available" note="This release has no reserved actions." />;
+  if (q.error) return <Empty title="Couldn&apos;t load" note={q.error.message} />;
   if (!q.data) return <Loading />;
   const { info, cfg, op, isArtwork, curColor, curRenderer } = q.data;
   const o = { address: order, kind: "reserved", config: info.config, deadline: info.deadline.toString() } as unknown as import("@market/protocol").ApiOrder;

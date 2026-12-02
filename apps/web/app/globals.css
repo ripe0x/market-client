@@ -34,7 +34,7 @@ a:hover {
 }
 
 button {
-  font-family: inherit;
+  font: inherit;
   cursor: pointer;
   background: none;
   border: none;
@@ -42,8 +42,10 @@ button {
   padding: 0;
 }
 
-input {
-  font-family: inherit;
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 /* Only colour/background transitions, per STYLE_GUIDE §6. */
@@ -62,15 +64,15 @@ svg {
 }
 
 .label {
-  font: 500 12px/1.2 var(--font-mono), ui-monospace, monospace;
+  font: 500 var(--t-label)/1.2 var(--font-mono), ui-monospace, monospace;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-label);
   color: var(--ink-3);
 }
 
 .display {
   font-weight: 800;
-  letter-spacing: var(--tracking-display);
+  letter-spacing: var(--track-display);
   line-height: 0.9;
 }
 

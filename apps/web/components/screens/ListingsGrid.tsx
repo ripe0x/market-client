@@ -25,7 +25,7 @@ export function ListingsGrid({
               {o.collectionName ?? "Collection"} <span className={styles.id}>#{o.tokenId}</span>
             </div>
             <div className={styles.price}>
-              <PriceFigure wei={priceNow(o, now)} round="up" size={18} />
+              <PriceFigure wei={priceNow(o, now)} round="up" size="sm" />
             </div>
             <div className={styles.pricing}>{pricingShort(o, now) ?? ""}</div>
           </Link>

@@ -13,12 +13,12 @@
 }
 .card {
   background: var(--bg);
-  padding: 14px;
+  padding: var(--s-16);
   color: var(--ink);
 }
 @media (min-width: 768px) {
   .card {
-    padding: 16px;
+    padding: var(--s-16);
   }
 }
 .card:hover {
@@ -26,8 +26,8 @@
   background: var(--hover);
 }
 .name {
-  margin-top: 10px;
-  font-size: 13px;
+  margin-top: var(--s-12);
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 .id {
@@ -35,11 +35,11 @@
   color: var(--ink-3);
 }
 .price {
-  margin-top: 4px;
+  margin-top: var(--s-4);
 }
 .pricing {
-  margin-top: 3px;
+  margin-top: var(--s-4);
   min-height: 16px;
-  font-size: 12px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
