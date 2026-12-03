@@ -101,7 +101,7 @@ export function FlowButton({
           Connect wallet
         </Button>
       ) : (
-        <Button size={size} block onClick={flow.run} disabled={disabled || flow.running}>
+        <Button size={size} block onClick={flow.run} disabled={disabled || flow.running} busy={flow.running}>
           {flow.error ? "Try again" : label}
         </Button>
       )}
