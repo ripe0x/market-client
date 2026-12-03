@@ -85,19 +85,19 @@ export function ReservedView() {
     <>
       <header className={styles.header}>
         <h1>Reserved actions</h1>
-        <p>Reserve one future Artwork change for an order. The executor pays the set price; the surplus over the amount forwarded to the artist is credited to the payee.</p>
+        <p>Offer one paid change to an Artwork NFT.</p>
       </header>
       <div className={styles.toolbar}>
         <input aria-label="Reserved order address" placeholder="Reserved order address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
-        {isAddress(lookup) ? <Button variant="text" href={`/reserved/${getAddress(lookup)}`}>Inspect reserved action</Button> : null}
+        {isAddress(lookup) ? <Button variant="text" href={`/reserved/${getAddress(lookup)}`}>Open the reserved action</Button> : null}
       </div>
       {!address ? <ConnectWallet to="issue a reserved action" /> : (
         <div className={styles.layout}>
           <div className={styles.main}>
-            <label className={styles.label}>Artwork token id<input aria-label="Artwork token id" inputMode="numeric" value={tokenId} onChange={(e) => setTokenId(e.target.value)} /></label>
+            <label className={styles.label}>Artwork NFT<input aria-label="Artwork NFT number" inputMode="numeric" value={tokenId} onChange={(e) => setTokenId(e.target.value)} /></label>
             <label className={styles.label}>Change<select aria-label="Change kind" value={kind} onChange={(e) => setKind(Number(e.target.value))}><option value={ArtworkKind.Palette}>Palette</option><option value={ArtworkKind.Renderer}>Renderer</option></select></label>
             <fieldset className={styles.section}>
-              <legend className={styles.label}>Allowed options</legend>
+              <legend className={styles.label}>Options they can choose</legend>
               <div className={styles.actions}>
                 {Array.from({ length: 8 }, (_, i) => (
                   <label key={i} className={styles.check}>
@@ -106,21 +106,21 @@ export function ReservedView() {
                 ))}
               </div>
             </fieldset>
-            <label className={styles.label}>Price in ETH (executor pays)<input aria-label="Price in ETH" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-            <label className={styles.label}>Forwarded to the artist in ETH<input aria-label="Forwarded to the artist" inputMode="decimal" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} /></label>
-            <label className={styles.label}>Deadline in hours<input aria-label="Deadline in hours" inputMode="numeric" value={deadlineH} onChange={(e) => setDeadlineH(e.target.value)} /></label>
-            <label className={styles.check}><input type="checkbox" checked={ownerOnly} onChange={(e) => setOwnerOnly(e.target.checked)} />Only the owner may execute</label>
+            <label className={styles.label}>Price per use in ETH<input aria-label="Price in ETH" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+            <label className={styles.label}>Of which, sent to Artwork in ETH<input aria-label="Sent to Artwork" inputMode="decimal" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} /></label>
+            <label className={styles.label}>Expires in hours<input aria-label="Expires in hours" inputMode="numeric" value={deadlineH} onChange={(e) => setDeadlineH(e.target.value)} /></label>
+            <label className={styles.check}><input type="checkbox" checked={ownerOnly} onChange={(e) => setOwnerOnly(e.target.checked)} />Only its owner can use it</label>
           </div>
           <div className={styles.panel}>
             <h2>Reservation</h2>
             <KeyValueRows rows={[
-              { key: "Executor pays", value: `${eth(parseEthSafe(price), "up")} ETH` },
-              { key: "To the artist", value: `${eth(parseEthSafe(targetValue), "up")} ETH` },
-              { key: "Credited to the payee", value: `${eth(parseEthSafe(price) - parseEthSafe(targetValue))} ETH` },
-              { key: "Who may execute", value: ownerOnly ? "Owner only" : "Anyone" },
-              { key: "Allowed options", value: choices.join(", ") || "none" },
+              { key: "Each use pays", value: `${eth(parseEthSafe(price), "up")} ETH` },
+              { key: "Sent to Artwork", value: `${eth(parseEthSafe(targetValue), "up")} ETH` },
+              { key: "Credited to you", value: `${eth(parseEthSafe(price) - parseEthSafe(targetValue))} ETH` },
+              { key: "Who can use it", value: ownerOnly ? "Its owner" : "Anyone" },
+              { key: "Options", value: choices.join(", ") || "None" },
             ]} />
-            <p className={styles.note}>You own this Artwork token. {mode === "staged" ? "Two steps: allow the reserved action for this token, then create." : "One atomic batch where your wallet supports it."}</p>
+            <p className={styles.note}>{mode === "staged" ? "Two wallet confirmations." : "One wallet confirmation."}</p>
             <div className={styles.mode}>
               <label><input type="radio" name="reservedMode" checked={mode === "staged"} onChange={() => setMode("staged")} disabled={flow.running} />Separate transactions</label>
               <label><input type="radio" name="reservedMode" checked={mode === "atomic"} onChange={() => setMode("atomic")} disabled={flow.running} />Atomic wallet batch</label>
@@ -181,21 +181,21 @@ export function ReservedDetailView({ order }: { order: Address }) {
     <>
       <header className={styles.header}>
         <Link href="/reserved">← Reserved actions</Link>
-        <h1>{isArtwork ? `${KIND_LABEL[op.kind]} change · token #${op.tokenId.toString()}` : "Reserved action"}</h1>
-        <p>Deadline: {info.deadline === 0n ? "Perpetual" : until(deadlineOf(o), now)}</p>
+        <h1>{isArtwork ? `${KIND_LABEL[op.kind]} change · Artwork #${op.tokenId.toString()}` : "Reserved action"}</h1>
+        <p>Expires: {info.deadline === 0n ? "Never" : until(deadlineOf(o), now)}</p>
         <p className={styles.mono}>{order}</p>
       </header>
       <div className={styles.layout}>
         <div className={styles.main}>
           <section className={styles.section}>
-            <h2>Committed terms</h2>
+            <h2>Terms</h2>
             <KeyValueRows rows={[
-              { key: "State", value: expired && info.state < OrderState.Completed ? "Expired, awaiting finalization" : ["Not created", "Live", "Executed", "Cancelled", "Expired"][info.state] ?? String(info.state) },
+              { key: "State", value: expired && info.state < OrderState.Completed ? "Expired" : ["Not created", "Live", "Used", "Cancelled", "Expired"][info.state] ?? String(info.state) },
               { key: "Target", value: <span className={styles.mono}>{cfg.target}</span> },
-              { key: "Price", value: `${eth(cfg.price, "up")} ETH` },
-              { key: "Forwarded to target", value: `${eth(cfg.targetValue, "up")} ETH` },
-              { key: "Who may execute", value: cfg.ownerOnly ? "Owner only" : "Anyone" },
-              { key: "Surplus credited to", value: <span className={styles.mono}>{payee}</span> },
+              { key: "Each use pays", value: `${eth(cfg.price, "up")} ETH` },
+              { key: "Sent to the target", value: `${eth(cfg.targetValue, "up")} ETH` },
+              { key: "Who can use it", value: cfg.ownerOnly ? "Its owner" : "Anyone" },
+              { key: "Credited to", value: <span className={styles.mono}>{payee}</span> },
               ...(isArtwork ? [
                 { key: "Change", value: `${KIND_LABEL[op.kind]} → one of ${options.join(", ")}` },
                 { key: "Current palette", value: curColor != null ? String(curColor) : "—" },
@@ -207,23 +207,23 @@ export function ReservedDetailView({ order }: { order: Address }) {
         <div className={styles.panel}>
           {active ? (
             <section className={styles.section}>
-              <h2>Execute</h2>
-              <label className={styles.label}>Choice<select aria-label="Choice" value={choice ?? ""} onChange={(e) => setChoice(e.target.value === "" ? null : Number(e.target.value))}><option value="">Choose an allowed option</option>{options.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-              <p className={styles.note}>Pay exactly {eth(cfg.price, "up")} ETH to apply the change.{cfg.ownerOnly ? " Only the order's owner may execute." : ""}</p>
-              <Button disabled={choice === null} onClick={() => choice !== null && run("Execute", `Execute for ${eth(cfg.price, "up")} ETH`, executeArtworkSteps(o, choice, cfg.price))}>Execute</Button>
+              <h2>Use</h2>
+              <label className={styles.label}>Choice<select aria-label="Choice" value={choice ?? ""} onChange={(e) => setChoice(e.target.value === "" ? null : Number(e.target.value))}><option value="">Choose an option</option>{options.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+              <p className={styles.note}>Costs {eth(cfg.price, "up")} ETH.{cfg.ownerOnly ? " Only its owner can use it." : ""}</p>
+              <Button disabled={choice === null} onClick={() => choice !== null && run("Use", `Change ${KIND_LABEL[op.kind]?.toLowerCase() ?? "it"} for ${eth(cfg.price, "up")} ETH`, executeArtworkSteps(o, choice, cfg.price))}>{`Change ${KIND_LABEL[op.kind]?.toLowerCase() ?? "it"} for ${eth(cfg.price, "up")} ETH`}</Button>
             </section>
           ) : null}
           {expired && info.state < OrderState.Completed ? (
             <section className={styles.section}>
               <h2>Expiry</h2>
-              <p className={styles.note}>This reservation passed its deadline. Anyone can finalize it.</p>
-              <Button onClick={() => run("Finalize expiry", "Finalize expiry", finalizeExpirySteps(o))}>Finalize expiry</Button>
+              <p className={styles.note}>Expired. Anyone can close it.</p>
+              <Button onClick={() => run("Close", "Close the expired order", finalizeExpirySteps(o))}>Close the expired order</Button>
             </section>
           ) : null}
           {terminal && isResidual && info.freeBalance > 0n ? (
             <section className={styles.section}>
-              <h2>Recover</h2>
-              <Button variant="secondary" onClick={() => run("Recover", "Recover backing", releaseSteps(o, info.residual!))}>Recover to residual</Button>
+              <h2>Release</h2>
+              <Button variant="secondary" onClick={() => run("Release", "Release the reservation", releaseSteps(o, info.residual!))}>Release the reservation</Button>
             </section>
           ) : null}
         </div>

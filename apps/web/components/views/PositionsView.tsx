@@ -13,6 +13,7 @@ import { cancelSteps, topUpSteps, revokeAllSteps } from "@/data/flows";
 import type { Step as FlowStep } from "@/data/txflow";
 import { priceNow, remaining } from "@/lib/orderDisplay";
 import { DEPLOYMENT, IS_ACTIONS } from "@/lib/deployment";
+import { verb } from "@/lib/words";
 
 type FlowAction = { title: string; label: string; steps: FlowStep[]; ctx: ErrorContext };
 
@@ -55,20 +56,19 @@ export function PositionsView() {
 
   const ctxOf = (o: ApiOrder): ErrorContext => ({ kind: ctxKind(o.kind), owner: true, token: `#${o.tokenId}` });
 
-  // A sale's owner claims the NFT (D516): "Claim" after buying the listing's Actions token, "Take
-  // back" for one's own listing, "Recover" once it has expired.
-  const saleVerb = (o: ApiOrder) => (o.status === "expired" ? "Recover" : o.status === "not_for_sale" ? "Claim" : "Take back");
+  // A sale's owner claims the NFT, whether the listing is live, not for sale or expired (D516);
+  // the cancel or expiry step folds into the one verb.
   const onCancel = (o: ApiOrder) =>
     setAction({
-      title: o.kind === "sale" ? `${saleVerb(o)} #${o.tokenId}` : "Cancel offer",
-      label: o.kind === "sale" ? `${saleVerb(o)} #${o.tokenId}` : `Cancel and refund ${eth(BigInt(o.balance))}`,
+      title: o.kind === "sale" ? verb.claim(`#${o.tokenId}`) : verb.cancelOffer,
+      label: o.kind === "sale" ? verb.claim(`#${o.tokenId}`) : `Cancel offer and withdraw ${eth(BigInt(o.balance))} ETH`,
       steps: cancelSteps(o),
       ctx: ctxOf(o),
     });
   const onWithdraw = (o: ApiOrder) =>
     setAction({
-      title: "Recover",
-      label: o.kind === "sale" ? `Recover #${o.tokenId}` : `Withdraw ${eth(BigInt(o.balance))} ETH`,
+      title: o.kind === "sale" ? verb.claim(`#${o.tokenId}`) : "Withdraw",
+      label: o.kind === "sale" ? verb.claim(`#${o.tokenId}`) : verb.withdraw(BigInt(o.balance)),
       steps: cancelSteps(o),
       ctx: ctxOf(o),
     });
@@ -102,8 +102,8 @@ export function PositionsView() {
       {action && <FlowModal title={action.title} ctaLabel={action.label} ctx={action.ctx} steps={action.steps} onClose={() => setAction(null)} />}
       {topUp && (
         <FlowModal
-          title="Add funds"
-          ctaLabel="Add funds"
+          title="Add ETH"
+          ctaLabel="Add ETH"
           ctx={{ kind: "bid", owner: true }}
           amount={{ suggested, build: (v) => topUpSteps(topUp, v) }}
           onClose={() => setTopUp(null)}

@@ -74,7 +74,7 @@ export function ListingsView({ collection, sort = "newest", view = "table" }: { 
         past.length ? (
           <Empty title="No live listings" note="Past listings are below." />
         ) : (
-          <Empty title="No listings yet" note="When sellers list tokens here, they appear in this table." />
+          <Empty title="No listings yet" note="Listings appear here." />
         )
       ) : view === "grid" ? (
         <ListingsGrid orders={items} now={now} />

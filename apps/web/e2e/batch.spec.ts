@@ -23,7 +23,7 @@ test("accept an offer with a batching wallet: one prompt, token delivered, proce
   const proceeds = eth((await page.locator("body").innerText()).match(/You receive\s*([\d.]+)/)![1]!);
 
   const before = await balance(ACC.me);
-  await page.getByRole("button", { name: /^Approve #/ }).click();
+  await page.getByRole("button", { name: /^Allow #/ }).click();
   await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(OFFER_OWNER));
 
   const delta = (await balance(ACC.me)) - before;

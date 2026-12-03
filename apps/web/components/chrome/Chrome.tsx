@@ -35,6 +35,7 @@ export function Chrome({
             Sell
           </Link>
           <Link href="/positions" className={styles.sell}>Positions</Link>
+          <Link href="/faq" className={styles.sell}>FAQ</Link>
           {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <a href={LEGACY_MARKET_URL} className={styles.sell}>Legacy positions</a> : null}
           <WalletButton />
         </div>
@@ -51,7 +52,7 @@ export function Chrome({
             <Logo />
             <WalletButton />
           </div>
-          <div className={styles.mobileSearch}><Link href="/positions">Positions</Link>
+          <div className={styles.mobileSearch}><Link href="/positions">Positions</Link> · <Link href="/faq">FAQ</Link>
             {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <> · <a href={LEGACY_MARKET_URL}>Legacy positions</a></> : null}
             <SearchField mobile />
           </div>

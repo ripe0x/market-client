@@ -192,7 +192,7 @@ export function DevScreens() {
         <IndexerBehind />
         <div className={styles.states}>
           <Loading />
-          <Empty title="No listings yet" note="When sellers list tokens here, they appear in this table." />
+          <Empty title="No listings yet" note="Listings appear here." />
           <WrongNetwork chainName="Sepolia" onSwitch={() => {}} />
           <div className={styles.txRow}>
             <TxStatus phase={{ kind: "confirm" }} />

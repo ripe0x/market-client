@@ -20,7 +20,7 @@ test.describe("listing order's Actions token", () => {
     await injectWallet(page);
     await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
-    await page.getByRole("button", { name: "Buy the listing's Actions token only" }).click();
+    await page.getByRole("button", { name: /^Buy the Actions token for/ }).click();
 
     await waitFor(() => actionsOwnerOf(order), (o) => lower(o) === lower(ACC.me));
     expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(order)); // the NFT stays in the order
@@ -50,7 +50,7 @@ test.describe("listing order's Actions token", () => {
     await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
     await page.getByLabel("Asking price in ETH").fill("2");
-    await page.getByRole("button", { name: /Sell the listing's Actions token for 2/ }).click();
+    await page.getByRole("button", { name: /List the Actions token for 2/ }).click();
     await waitFor(() => getToken(c.driftlines, id), (t) => t.listing?.status === "live");
 
     const me0 = await balance(ACC.me);

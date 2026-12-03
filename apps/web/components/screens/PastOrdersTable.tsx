@@ -37,7 +37,7 @@ export function PastOrdersTable({ orders, title = "Past" }: { orders: ApiOrder[]
     <Table>
       <GroupHeaderRow name={title} count={orders.length} />
       <HeaderRow columns={COLS}>
-        <HeaderCell>{orders[0]!.kind === "sale" ? "Token" : "For"}</HeaderCell>
+        <HeaderCell>{orders[0]!.kind === "sale" ? "NFT" : "For"}</HeaderCell>
         <HeaderCell>Price</HeaderCell>
         <HeaderCell>Status</HeaderCell>
         <HeaderCell align="right">Ended</HeaderCell>
@@ -50,7 +50,7 @@ export function PastOrdersTable({ orders, title = "Past" }: { orders: ApiOrder[]
           <Row key={o.address} columns={COLS}>
             <TokenCell
               title={o.collectionName ?? "Collection"}
-              meta={any ? "Any token" : `#${shortId(o.tokenId ?? "")}`}
+              meta={any ? "Any NFT" : `#${shortId(o.tokenId ?? "")}`}
               href={href}
             />
             {/* A finished price is a record, not a bound: show it to 6 decimals, not rounded to 4. */}

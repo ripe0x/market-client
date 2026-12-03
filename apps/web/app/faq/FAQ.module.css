@@ -1,0 +1,30 @@
+.title {
+  font-size: var(--t-display);
+  font-weight: 800;
+  letter-spacing: var(--track-display);
+  line-height: 0.9;
+  padding: var(--s-40) 0 var(--s-32);
+  margin: 0;
+}
+.item {
+  border-top: 1px solid var(--line);
+  max-width: 760px;
+}
+.q {
+  font-size: var(--t-title);
+  font-weight: 700;
+  padding: var(--s-20) 0;
+  cursor: pointer;
+}
+.a {
+  color: var(--ink-2);
+  font-size: var(--t-body);
+  line-height: 1.45;
+  margin: 0;
+  padding: 0 0 var(--s-24);
+}
+@media (max-width: 767px) {
+  .title {
+    font-size: var(--t-section);
+  }
+}

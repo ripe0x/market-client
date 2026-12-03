@@ -153,7 +153,7 @@ export function buySteps(o: ApiOrder, minActionTimeLeft = 0n, claim = true): Ste
   return [
     {
       key: "buy",
-      label: claim ? "Buy" : "Buy the order's Actions token",
+      label: claim ? "Buy" : "Buy the Actions token",
       call: async ({ pub, account, batch }) => {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "sale" });
@@ -195,7 +195,7 @@ export function claimSteps(o: ApiOrder, recipient?: Address): Step[] {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "sale" });
         if (!info.isLive) throw new Stop("This order has ended.");
-        if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has reached its deadline. Finalize expiry, then recover the NFT.");
+        if (info.isExpired || isExpiredAt(info.deadline, await head(pub))) throw new Stop("This order has expired. Claim the NFT instead.");
         if (!sameAddress(info.owner, account)) throw new Stop("Only the owner of this order's Actions token can claim it.");
         return tx.claim(o.address, recipient ?? account);
       },
@@ -228,7 +228,7 @@ export function cancelAskSteps(o: ApiOrder): Step[] {
   return [
     {
       key: "cancelAsk",
-      label: "Stop selling",
+      label: "Unlist",
       call: async ({ pub, account }) => {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "sale" });
@@ -296,7 +296,7 @@ export function executeReservedSteps(o: ApiOrder, input: Hex, price: bigint): St
   return [
     {
       key: "execute",
-      label: "Execute the reserved action",
+      label: "Use the reserved action",
       call: async ({ pub }) => {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "reserved" });
@@ -345,7 +345,7 @@ export function cancelSteps(o: ApiOrder): Step[] {
       call: async ({ pub, account }) => {
         const info = await readOrder(pub, d, o.address);
         if (info.isLive) throw new Stop("Cancel the offer before withdrawing.");
-        if (!sameAddress(info.residual, account)) throw new Stop("Only the residual beneficiary can withdraw free ETH.");
+        if (!sameAddress(info.residual, account)) throw new Stop("Only the order's owner when it ended can withdraw.");
         if (info.freeBalance === 0n) throw new Stop("No free ETH to withdraw.");
         return tx.withdrawSurplus(o.address, account, info.freeBalance);
       },
@@ -367,17 +367,17 @@ export function cancelSteps(o: ApiOrder): Step[] {
   };
   const release: Step = {
     key: "release",
-    label: `Recover ${o.collectionName ?? ""} #${o.tokenId}`.replace("  ", " "),
+    label: `Claim ${o.collectionName ?? ""} #${o.tokenId}`.replace("  ", " "),
     done: async ({ pub }) => !sameAddress(await ownerOf(pub, nft, tokenId), o.address) || (await underlyingDead(pub)),
     skippedNote: listedIsActions
-      ? "This Actions token's underlying order is no longer live, so nothing can be returned. The listing is still cancelled."
-      : "The token is no longer held by this order, so no recovery is required.",
+      ? "The Actions token's order has ended. Nothing to claim; the listing is cancelled."
+      : "The order no longer holds the NFT. Nothing to claim.",
     call: async ({ pub, account }) => {
       const info = await readOrder(pub, d, o.address);
-      if (info.isLive) throw new Stop("Cancel the order before recovering its token.");
-      if (!sameAddress(info.residual, account)) throw new Stop("Only the residual beneficiary can recover the backing.");
-      if (!sameAddress(await ownerOf(pub, nft, tokenId), o.address)) throw new Stop("This order no longer holds the token.");
-      if (await underlyingDead(pub)) throw new Stop("This Actions token's underlying order is no longer live, so nothing can be returned. The listing stays cancelled.");
+      if (info.isLive) throw new Stop("Cancel the order before claiming the NFT.");
+      if (!sameAddress(info.residual, account)) throw new Stop("Only the order's owner when it ended can claim.");
+      if (!sameAddress(await ownerOf(pub, nft, tokenId), o.address)) throw new Stop("The order no longer holds the NFT.");
+      if (await underlyingDead(pub)) throw new Stop("The Actions token's order has ended. Nothing to claim; the listing stays cancelled.");
       return tx.release(o.address, account);
     },
   };
@@ -388,7 +388,7 @@ export function cancelSteps(o: ApiOrder): Step[] {
 export function finalizeExpirySteps(o: ApiOrder): Step[] {
   return [{
     key: "finalize",
-    label: "Finalize expiry",
+    label: "Close the expired order",
     call: async ({ pub }) => {
       requireActions();
       const info = await readOrder(pub, d, o.address);
@@ -404,12 +404,12 @@ export function finalizeExpirySteps(o: ApiOrder): Step[] {
 export function releaseSteps(o: ApiOrder, recipient: Address): Step[] {
   return [{
     key: "release",
-    label: "Recover backing",
+    label: "Release the reservation",
     call: async ({ pub, account }) => {
       requireActions();
       const info = await readOrder(pub, d, o.address);
-      if (info.isLive) throw new Stop("The order is still live; recover after it ends.");
-      if (!sameAddress(info.residual, account)) throw new Stop("Only the residual beneficiary can recover the backing.");
+      if (info.isLive) throw new Stop("The order is still live; release it after it ends.");
+      if (!sameAddress(info.residual, account)) throw new Stop("Only the order's owner when it ended can release it.");
       return tx.release(o.address, recipient);
     },
   }];
@@ -418,24 +418,24 @@ export function releaseSteps(o: ApiOrder, recipient: Address): Step[] {
 /** Pay a beneficiary its reserved credit (anyone may trigger; destination fixed). Retryable and
  * independent of termination. */
 export function releaseCreditSteps(o: ApiOrder, beneficiary: Address): Step[] {
-  return [{ key: "releaseCredit", label: "Release payment", call: async () => { requireActions(); return tx.releaseCredit(o.address, beneficiary); } }];
+  return [{ key: "releaseCredit", label: "Withdraw the payment", call: async () => { requireActions(); return tx.releaseCredit(o.address, beneficiary); } }];
 }
 
 /** A beneficiary sends its own credit to any recipient. */
 export function withdrawCreditSteps(o: ApiOrder, recipient: Address): Step[] {
-  return [{ key: "withdrawCredit", label: "Withdraw your payment", call: async () => { requireActions(); return tx.withdrawCredit(o.address, recipient); } }];
+  return [{ key: "withdrawCredit", label: "Withdraw the payment", call: async () => { requireActions(); return tx.withdrawCredit(o.address, recipient); } }];
 }
 
 /** The residual beneficiary takes uncredited (free) ETH once the order is not live. */
 export function withdrawSurplusSteps(o: ApiOrder, recipient: Address): Step[] {
   return [{
     key: "surplus",
-    label: "Withdraw free ETH",
+    label: "Withdraw ETH",
     call: async ({ pub, account }) => {
       requireActions();
       const info = await readOrder(pub, d, o.address);
       if (info.isLive) throw new Stop("The order is still live.");
-      if (!sameAddress(info.residual, account)) throw new Stop("Only the residual beneficiary can withdraw free ETH.");
+      if (!sameAddress(info.residual, account)) throw new Stop("Only the order's owner when it ended can withdraw.");
       if (info.freeBalance === 0n) throw new Stop("No free ETH to withdraw.");
       return tx.withdrawSurplus(o.address, recipient, info.freeBalance);
     },
@@ -480,12 +480,12 @@ export function reservedIssuanceSteps(spec: OrderSpec, target: { nft: Address; t
   return [
     {
       key: "approve",
-      label: "Allow the reserved action for this token",
+      label: "Allow reserved actions on the NFT",
       group: 0,
       done: ({ pub, account }) => reservedApproved(pub, account),
       call: async ({ pub, account }) => {
         requireActions();
-        if (!sameAddress(await ownerOf(pub, target.nft, target.tokenId), account)) throw new Stop("You no longer hold this token.");
+        if (!sameAddress(await ownerOf(pub, target.nft, target.tokenId), account)) throw new Stop("You no longer hold the NFT.");
         return tx.approveToken(target.nft, d.reservedAction!, target.tokenId);
       },
     },
@@ -495,7 +495,7 @@ export function reservedIssuanceSteps(spec: OrderSpec, target: { nft: Address; t
       group: 0,
       call: async ({ pub, account, batch }) => {
         requireActions();
-        if (!batch && !(await reservedApproved(pub, account))) throw new Stop("Allow the reserved action for this token first.");
+        if (!batch && !(await reservedApproved(pub, account))) throw new Stop("Allow reserved actions on the NFT first.");
         return tx.create(d, spec);
       },
     },

@@ -8,7 +8,7 @@ export default async function Page({ params }: { params: Promise<{ nft: string; 
   const { nft, tokenId } = await params;
   if (!isAddress(nft) || !/^\d{1,78}$/.test(tokenId)) notFound();
   return (
-    <Chrome mobileNav={{ title: "Token", backHref: `/c/${nft}` }}>
+    <Chrome mobileNav={{ title: "NFT", backHref: `/c/${nft}` }}>
       <div className="page">
         <TokenDetailView nft={getAddress(nft)} tokenId={tokenId} />
       </div>

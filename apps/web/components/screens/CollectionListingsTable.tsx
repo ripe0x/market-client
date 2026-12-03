@@ -23,11 +23,11 @@ export function CollectionListingsTable({
   return (
     <Table>
       <HeaderRow columns={COLS}>
-        <HeaderCell>Token</HeaderCell>
+        <HeaderCell>NFT</HeaderCell>
         <HeaderCell sorted="asc">Price</HeaderCell>
         <HeaderCell>Pricing</HeaderCell>
         <HeaderCell align="right">Last sale</HeaderCell>
-        <HeaderCell align="right">Seller</HeaderCell>
+        <HeaderCell align="right">Owner</HeaderCell>
         <HeaderCell />
       </HeaderRow>
       {orders.map((o) => {

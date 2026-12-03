@@ -62,7 +62,7 @@ export function AcceptView({ nft, order: orderAddr }: { nft: Address; order: Add
     <>
       <LagBanner />
       {eligible.length === 0 ? (
-        <Empty title="No eligible token" note="You don&apos;t hold an eligible token for this offer. Cancel a listing first to sell its NFT." />
+        <Empty title="No matching NFT" note="You hold no NFT this offer accepts. An NFT in a listing must be claimed first." />
       ) : (
         <AcceptOffer
           offer={order}

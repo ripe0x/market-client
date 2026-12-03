@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
-import { eth, when, until, sameAddress, priceAt, marketAbi, fixedSchedule, type ApiFill, type ApiOrder } from "@market/protocol";
+import { eth, pct, when, until, sameAddress, priceAt, marketAbi, fixedSchedule, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, ErrorNote, Loading, type TokenOffer, type HistoryEvent, type ActionsTokenCard } from "@/components/screens";
 import { Button, Input } from "@/components/ui";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
@@ -15,16 +15,17 @@ import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { buySteps, claimSteps, setAskSteps, cancelAskSteps } from "@/data/flows";
 import { parseEth } from "@/lib/listingConfig";
 import { buyMaxPrice, controllerOf, deadlineOf, remaining, scheduleOf } from "@/lib/orderDisplay";
+import { verb } from "@/lib/words";
 
 const statusNote = (o: ApiOrder, now: bigint): string | null => {
   const s = scheduleOf(o);
   switch (o.status) {
     case "not_started":
-      return `This listing opens ${when(s.startTime, now)}.`;
+      return `Starts ${when(s.startTime, now)}.`;
     case "expired":
-      return `This listing expired ${when(deadlineOf(o), now)}.`;
+      return `Listing expired ${when(deadlineOf(o), now)}.`;
     case "blocked":
-      return "Sale stopped: the collection's royalty is above the seller's limit.";
+      return "Sale stopped: royalty above the seller's limit.";
     default:
       return null;
   }
@@ -152,7 +153,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
 
   const offerHref = `/c/${nft}/${tokenId}/offer`;
   const offerBtn = (
-    <Button href={offerHref} variant="secondary" size="desktop" block>
+    <Button href={offerHref} variant="secondary" size="medium" block>
       Make offer
     </Button>
   );
@@ -161,7 +162,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
   const buyable = listing && listing.status === "live" && !own && !royaltyBlocked;
   const nested = !!listing?.isActionsCollection;
   const note = royaltyBlocked
-    ? "Sale stopped: the collection's royalty is above the seller's limit."
+    ? `Sale stopped: royalty ${pct(royaltyBps ?? 0)} is above the seller's ${pct(limitBps)} limit.`
     : listing ? statusNote(listing, now) : null;
 
   let cta: React.ReactNode;
@@ -169,9 +170,9 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
   if (buyable && listing) {
     cta = (
       <>
-        <FlowButton flow={flow} label={`Buy for ${eth(buyMaxPrice(scheduleOf(listing), now), "up")} ETH`} />
+        <FlowButton flow={flow} label={verb.buy(`#${tokenId}`, buyMaxPrice(scheduleOf(listing), now))} />
         {!nested && (
-          <FlowButton flow={tokenFlow} label="Buy the listing's Actions token only" />
+          <FlowButton flow={tokenFlow} label={verb.buyActionsToken(buyMaxPrice(scheduleOf(listing), now))} />
         )}
         {offerBtn}
       </>
@@ -183,10 +184,10 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
       <>
         <ErrorNote emphasis>
           {forSale
-            ? `You own this listing's Actions token, for sale at ${eth(priceAt(scheduleOf(listing), now))} ETH.`
-            : `You own this listing's Actions token. #${tokenId} is held in the order until you claim it.`}
+            ? `You own this listing's Actions token. Listed at ${eth(priceAt(scheduleOf(listing), now))} ETH.`
+            : `You own this listing's Actions token. #${tokenId} is in the listing until you claim it.`}
         </ErrorNote>
-        <FlowButton flow={claimFlow} label={`Claim #${tokenId}`} />
+        <FlowButton flow={claimFlow} label={verb.claim(`#${tokenId}`)} />
         <Input
           inputMode="decimal"
           placeholder={forSale ? "New price in ETH" : "Price in ETH"}
@@ -196,18 +197,18 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         />
         <FlowButton
           flow={askFlow}
-          label={askWei > 0n ? `Sell the listing's Actions token for ${eth(askWei)} ETH` : "Enter a price to sell"}
+          label={verb.listActionsToken(askWei)}
           disabled={askWei === 0n || royaltyBps === undefined}
         />
-        {forSale && <FlowButton flow={stopFlow} label="Stop selling" />}
+        {forSale && <FlowButton flow={stopFlow} label={verb.unlist} />}
       </>
     );
   } else if (mine) {
     cta = (
       <>
-        <ErrorNote emphasis>You own this.</ErrorNote>
+        <ErrorNote emphasis>In your wallet.</ErrorNote>
         <Button href={`/sell?nft=${nft}&id=${tokenId}`} size="desktop" block>
-          List for sale
+          {verb.list(`#${tokenId}`)}
         </Button>
       </>
     );
@@ -225,7 +226,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
     const rem = remaining(o);
     return {
       price: priceAt(scheduleOf(o), now),
-      desc: o.anyToken ? `Any ${o.collectionName ?? "collection"}${rem > 1 ? ` · ${rem} left` : ""}` : `For #${o.tokenId} only`,
+      desc: o.anyToken ? `Any ${o.collectionName ?? "collection"}${rem > 1 ? ` · ${rem} left` : ""}` : `For #${o.tokenId}`,
       expires: until(deadlineOf(o), now),
     };
   });

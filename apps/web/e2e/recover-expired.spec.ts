@@ -30,8 +30,8 @@ test("recover the NFT from a live listing past its deadline", async ({ page }) =
   await page.goto("/positions");
   await connect(page);
   const row = page.locator('[role="row"]').filter({ hasText: `#${id}` }).first();
-  await row.getByRole("button", { name: /Recover/ }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /Recover/ }).first().click();
+  await row.getByRole("button", { name: /^Claim #/ }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Claim #/ }).first().click();
 
   await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(ACC.me));
   expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(ACC.me));

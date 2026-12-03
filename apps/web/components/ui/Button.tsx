@@ -3,11 +3,11 @@ import { cx } from "@/lib/cx";
 import styles from "./Button.module.css";
 
 type Variant = "primary" | "secondary" | "text";
-type Size = "inline" | "mobile" | "desktop";
+type Size = "inline" | "medium" | "mobile" | "desktop";
 
 type Common = {
   variant?: Variant;
-  /** 40 (inline) / 58 (mobile CTA) / 64 (desktop CTA). STYLE_GUIDE §5. */
+  /** 40 (inline) / 48 (secondary beside a CTA) / 58 (mobile CTA) / 64 (desktop CTA). STYLE_GUIDE §5. */
   size?: Size;
   /** Full width (for CTAs). */
   block?: boolean;

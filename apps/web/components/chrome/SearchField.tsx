@@ -29,8 +29,8 @@ export function SearchField({ mobile }: { mobile?: boolean }) {
       <input
         className={styles.input}
         type="search"
-        placeholder="Search collections and tokens"
-        aria-label="Search collections and tokens"
+        placeholder="Search collections and NFTs"
+        aria-label="Search collections and NFTs"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => setFocused(true)}
@@ -52,10 +52,10 @@ export function SearchField({ mobile }: { mobile?: boolean }) {
           )}
           {data!.tokens.length > 0 && (
             <div className={styles.group}>
-              <div className={styles.groupLabel}>Tokens</div>
+              <div className={styles.groupLabel}>NFTs</div>
               {data!.tokens.map((t) => (
                 <Link key={`${t.nft}-${t.tokenId}`} href={`/c/${t.nft}/${t.tokenId}`} className={styles.row} onClick={() => setQ("")}>
-                  <span className={styles.name}>{t.collectionName ?? "Token"}</span>
+                  <span className={styles.name}>{t.collectionName ?? "NFT"}</span>
                   <span className={styles.meta}>#{t.tokenId}</span>
                 </Link>
               ))}

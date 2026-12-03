@@ -27,7 +27,7 @@ test("accept an offer: approve + sell; seller receives the proceeds, token deliv
   const proceeds = eth(proceedsStr);
 
   const before = await balance(ACC.me);
-  await page.getByRole("button", { name: /^Approve #/ }).click();
+  await page.getByRole("button", { name: /^Allow #/ }).click();
 
   // The offer delivers the token to its recipient (account 4) and pays the seller.
   await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(OFFER_OWNER));

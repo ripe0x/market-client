@@ -34,8 +34,8 @@ test("taking back a listing returns the NFT", async ({ page }) => {
 
   const row = page.locator('[role="row"]').filter({ hasText: `#${id}` }).first();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await row.getByRole("button", { name: /Take back/ }).click();
-  const confirm = page.getByRole("dialog").getByRole("button", { name: /Take back/ });
+  await row.getByRole("button", { name: /^Claim #/ }).click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: /^Claim #/ });
   await confirm.scrollIntoViewIfNeeded();
   expect(await confirm.evaluate(el => {
     const r = el.getBoundingClientRect();
@@ -58,8 +58,8 @@ test("cancel and withdraw an offer refunds the ETH", async ({ page }) => {
   await connect(page);
   await selectTab(page, "Offers");
 
-  await page.getByRole("button", { name: /Cancel and refund 0\.333/ }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /Cancel and refund 0\.333/ }).click();
+  await page.getByRole("row").filter({ hasText: "0.333" }).getByRole("button", { name: "Cancel offer" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /Cancel offer and withdraw 0\.333/ }).click();
 
   await waitFor(() => balance(order), (b) => b === 0n);
   expect(await balance(order)).toBe(0n);
@@ -78,7 +78,7 @@ test("add funds to an underfunded offer", async ({ page }) => {
   await selectTab(page, "Offers");
 
   const row = page.locator('[role="row"]').filter({ hasText: "0.37" }).first();
-  await row.getByRole("button", { name: "Add funds" }).click();
+  await row.getByRole("button", { name: "Add ETH" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Add/ }).click();
 
   await waitFor(() => balance(order), (b) => b > eth("1.5"));

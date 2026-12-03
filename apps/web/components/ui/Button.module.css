@@ -21,6 +21,10 @@
   height: 58px;
   font-size: var(--t-title);
 }
+.medium {
+  height: 48px;
+  font-size: var(--t-body);
+}
 .desktop {
   height: 64px;
   font-size: var(--t-title);
