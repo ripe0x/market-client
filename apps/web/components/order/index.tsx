@@ -71,7 +71,7 @@ export function Figure({
   );
 }
 
-export type BarAction = { label: string; href?: string; onClick?: () => void };
+export type BarAction = { label: string; href?: string; onClick?: () => void; disabled?: boolean };
 
 const act = (a: BarAction, variant: "primary" | "secondary" | "text", size: "desktop" | "medium" | "inline") =>
   a.href ? (
@@ -79,13 +79,13 @@ const act = (a: BarAction, variant: "primary" | "secondary" | "text", size: "des
       {a.label}
     </Button>
   ) : (
-    <Button onClick={a.onClick} variant={variant} size={size} block={variant !== "text"}>
+    <Button onClick={a.onClick} disabled={a.disabled} variant={variant} size={size} block={variant !== "text"}>
       {a.label}
     </Button>
   );
 
 /** One primary (64), at most one secondary (48 outline), the rest under More, one fact below.
- * No disabled primaries: when the primary can't run, the status line says why and none is passed. */
+ * A disabled primary always comes with a fact that says why (e.g. a buy the wallet can't cover). */
 export function ActionBar({
   primary,
   secondary,
@@ -129,7 +129,7 @@ export function More({ items }: { items: BarAction[] }) {
               {a.label}
             </Link>
           ) : (
-            <button key={a.label} type="button" className={styles.menuItem} onClick={a.onClick}>
+            <button key={a.label} type="button" className={styles.menuItem} onClick={a.onClick} disabled={a.disabled}>
               {a.label}
             </button>
           ),
@@ -280,3 +280,5 @@ export function Head({ label, aside }: { label: string; aside?: React.ReactNode 
     </div>
   );
 }
+
+export { ActionsTokenArt } from "./ActionsTokenArt";

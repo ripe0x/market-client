@@ -6,7 +6,8 @@ import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
 import { eth, pct, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Address as AddressText } from "@/components/ui";
-import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
+import { ActionBar, ActionsTokenArt, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
+import detailStyles from "@/components/screens/TokenDetail.module.css";
 import { useBoundActions, useOrderModel } from "@/components/order/OrderActions";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
@@ -49,7 +50,7 @@ function useHistory(nft: Address, tokenId: string, fills: ApiFill[] | undefined)
         const base = { from, to, time: times.get(l.blockNumber)!, tx: l.transactionHash };
         if (f) return { ...base, kind: "Sold", from: f.seller, to: f.buyer, price: BigInt(f.price) };
         if (from === zeroAddress) return { ...base, kind: "Minted" };
-        if (orders.has(to.toLowerCase())) return { ...base, kind: "Listed" };
+        if (orders.has(to.toLowerCase())) return { ...base, kind: "Listed", order: to };
         if (orders.has(from.toLowerCase())) return { ...base, kind: resold.has(from.toLowerCase()) ? "Claimed" : "Returned" };
         return { ...base, kind: "Transferred" };
       });
@@ -156,6 +157,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         status={status}
         cta={cta}
         payNote={false}
+        orderArt={(order) => <ActionsTokenArt order={order} className={detailStyles.historyArt} />}
       />
     </>
   );
@@ -180,7 +182,7 @@ function ListingBar({ o, viewer, now }: { o: ApiOrder; viewer: Address | undefin
   const pays = actions.primary === "buy" ? `You pay at most ${eth(buyMaxPrice(scheduleOf(o), now), "up")} ETH, plus network gas.` : undefined;
   return (
     <>
-      <ActionBar {...bar} fact={pays} />
+      <ActionBar {...bar} fact={bar.fact ?? pays} />
       {sheet}
     </>
   );

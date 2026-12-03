@@ -20,3 +20,10 @@
 .figure {
   margin-top: var(--s-24);
 }
+
+.art {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin-top: var(--s-16);
+}

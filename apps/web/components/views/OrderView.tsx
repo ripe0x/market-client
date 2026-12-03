@@ -6,7 +6,7 @@ import type { Address as Addr } from "viem";
 import { eth, pct, sameAddress, until, type ApiAccount, type ApiAccountEvent, type ApiOrder } from "@market/protocol";
 import { Address } from "@/components/ui";
 import { Loading, NotFound } from "@/components/screens";
-import { Figure, Head, OrderFrame, Terms, Timeline, type TimelineEvent } from "@/components/order";
+import { ActionsTokenArt, Figure, Head, OrderFrame, Terms, Timeline, type TimelineEvent } from "@/components/order";
 import { OrderActions, useOrderModel } from "@/components/order/OrderActions";
 import { LagBanner } from "@/components/app/Trading";
 import { ReservedUse } from "./ReservedView";
@@ -55,6 +55,7 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
             <div className={styles.kicker}>{spec.noun}</div>
           )}
           <h1 className={styles.title}>{what}</h1>
+          <ActionsTokenArt order={o.address} className={styles.art} link={false} />
           <OrderActions
             order={o}
             viewer={viewer}
