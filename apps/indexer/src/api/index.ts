@@ -5,7 +5,7 @@
 // client must verify an order via readOrder (Market.isOrder + actionCodehash vs deployed code)
 // before trusting it.
 import type {
-  ApiAccount, ApiAccountEvent, ApiCollection, ApiFill, ApiOrder, ApiPositions, ApiSearch, ApiStatus, OrderStatus, Page,
+  ActionKind, ApiAccount, ApiAccountEvent, ApiCollection, ApiFill, ApiOrder, ApiPositions, ApiSearch, ApiStatus, OrderStatus, Page,
 } from "@market/protocol";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -318,17 +318,27 @@ app.get("/api/accounts/:address/positions", async (c) => {
   const a = addr(c.req.param("address"));
   if (!a) return c.json({ error: "bad address" }, 400);
   const at = await atOf(c.req.query("at"));
-  const rows = (await baseQuery(at)
-    .where(and(
-      or(eq(o.issuer, a), eq(o.owner, a)),
-      or(sql`${o.state} IN (0, 1)`, eq(o.escrowed, true), sql`${o.balance} > 0`, sql`${o.totalCredits} > 0`),
-    ))
-    .orderBy(desc(o.createdAt)).limit(500)) as Row[];
-  // D516: listings are the live sale orders the account owns, for sale or not (a bought-and-
-  // unclaimed order is not_for_sale but still a listing).
+  const [rows, creditRows] = (await Promise.all([
+    baseQuery(at)
+      .where(and(
+        or(eq(o.issuer, a), eq(o.owner, a)),
+        or(sql`${o.state} IN (0, 1)`, eq(o.escrowed, true), sql`${o.balance} > 0`, sql`${o.totalCredits} > 0`),
+      ))
+      .orderBy(desc(o.createdAt)).limit(500),
+    // Credits owed TO the account by any order, which it may not own (a reserved action credits its
+    // issuer on each use). Joined to the paying order's kind.
+    db.select({ order: credit.account, kind: o.kind, amount: credit.amount })
+      .from(credit).innerJoin(o, eq(o.address, credit.account))
+      .where(and(eq(credit.beneficiary, a), sql`${credit.amount} > 0`)),
+  ])) as [Row[], { order: string; kind: string; amount: bigint }[]];
+  // D516: listings are the sale orders the account owns, for sale or not (a bought-and-unclaimed
+  // order is not_for_sale but still a listing). reserved/other apply the same row filter.
   const body: ApiPositions = {
     listings: rows.filter((r) => r.row.kind === "sale").map(toApi),
     offers: rows.filter((r) => r.row.kind === "bid").map(toApi),
+    reserved: rows.filter((r) => r.row.kind === "reserved").map(toApi),
+    other: rows.filter((r) => r.row.kind === "unknown").map(toApi),
+    credits: creditRows.map((r) => ({ order: getAddress(r.order), kind: r.kind as ActionKind, amount: r.amount.toString() })),
   };
   return c.json(body);
 });

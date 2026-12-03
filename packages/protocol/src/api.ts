@@ -112,8 +112,17 @@ export type ApiCollection = {
 
 export type Page<T> = { items: T[]; next: string | null; total: number };
 export type ApiStatus = { deploymentId?: string; releaseId?: string; chainId: number; block: string; timestamp: number; ready: boolean };
-/** Live orders the account owns: listings (for sale or not, including bought and unclaimed) and bids. */
-export type ApiPositions = { listings: ApiOrder[]; offers: ApiOrder[] };
+/** Everything an account has a stake in. listings: sale orders it owns or issued (for sale or not,
+ * including bought and unclaimed); offers: its bids; reserved/other: its reserved and unknown-kind
+ * orders under the same row filter; credits: ETH owed to the account by any order (a reserved
+ * action credits its issuer on each use), each joined to its order's kind. */
+export type ApiPositions = {
+  listings: ApiOrder[];
+  offers: ApiOrder[];
+  reserved: ApiOrder[];
+  other: ApiOrder[];
+  credits: { order: Address; kind: ActionKind; amount: Wei }[];
+};
 export type ApiSearch = {
   collections: Pick<ApiCollection, "address" | "name" | "symbol">[];
   tokens: { nft: Address; collectionName: string | null; tokenId: string }[];

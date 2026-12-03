@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { marketAbi, priceAt, toSchedule, type ApiAccount, type ApiFill, type ApiOrder, type ApiPositions, type ApiStatus, type Page } from "./imports";
 import { ACCOUNTS, freePort, startChain, type Chain } from "@market/protocol/devchain";
-import { seed, ME } from "@market/protocol/devchain/seed";
+import { seed, ME, SELLERS } from "@market/protocol/devchain/seed";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 const E = (eth: string) => BigInt(Math.round(Number(eth) * 1e9)) * 10n ** 9n; // eth -> wei, exact for our values
@@ -142,6 +142,26 @@ test("positions return the account's own listings (incl. bought-and-unclaimed) a
   expect(held).toBeDefined();
   expect(held!.status).toBe("not_for_sale");
   expect(held!.owner.toLowerCase()).toBe(ME.toLowerCase());
+  // The new "Yours" fields are always present; ME has no reserved/unknown orders and is owed no credits.
+  expect(Array.isArray(pos.reserved)).toBe(true);
+  expect(Array.isArray(pos.other)).toBe(true);
+  expect(pos.other).toHaveLength(0);
+  expect(pos.credits).toHaveLength(0);
+});
+
+test("positions surface reserved orders and credits owed to the account", async () => {
+  if (!s.accounts.reserved) return; // Artwork example not deployed
+  // SELLERS[1] issued and executed the reserved Artwork order and is credited its 0.05 ETH surplus.
+  const pos = await get<ApiPositions>(`/api/accounts/${SELLERS[1]}/positions`);
+  const reserved = pos.reserved.find((o) => o.address.toLowerCase() === s.accounts.reserved!.toLowerCase());
+  expect(reserved).toBeDefined();
+  expect(reserved!.kind).toBe("reserved");
+  expect(reserved!.status).toBe("executed");
+  // The surplus credit is owed to SELLERS[1] by the reserved order, joined to that order's kind.
+  const cr = pos.credits.find((x) => x.order.toLowerCase() === s.accounts.reserved!.toLowerCase());
+  expect(cr).toBeDefined();
+  expect(cr!.kind).toBe("reserved");
+  expect(cr!.amount).toBe(E("0.05").toString());
 });
 
 test("a bought-and-unclaimed listing is not_for_sale, owned by the buyer, NFT still escrowed", async () => {
