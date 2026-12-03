@@ -119,10 +119,12 @@
   gap: var(--s-8);
 }
 .priceField {
-  width: 110px;
+  width: 150px;
   text-align: right;
   background: transparent;
-  border: none;
+  border: 1px solid var(--line-control);
+  padding: var(--s-8) var(--s-12);
+  cursor: text;
   color: var(--ink);
   font-size: var(--t-figure);
   font-weight: 700;
@@ -131,6 +133,10 @@
 }
 .priceField:focus {
   outline: none;
+  border-color: var(--ink);
+}
+.priceField::placeholder {
+  color: var(--ink-3);
 }
 .unit {
   font: 500 var(--t-body)/1 var(--font-mono), ui-monospace, monospace;

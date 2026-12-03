@@ -15,7 +15,7 @@ test("create a listing, then it is live", async ({ page }, info) => {
   // Select the freshly minted token card and set a fixed price.
   await page.locator("button", { hasText: `#${id}` }).first().click();
   await page.getByLabel("Price in ETH").first().fill("1.5");
-  const list = page.getByRole("button", { name: `List #${id}`, exact: true });
+  const list = page.getByRole("button", { name: `List Driftlines #${id}`, exact: true });
   await list.scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await list.evaluate(el => {

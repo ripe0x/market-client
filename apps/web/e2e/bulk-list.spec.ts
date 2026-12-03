@@ -44,7 +44,6 @@ test("a batching wallet approves and lists 10 NFTs in one confirmation", async (
   await revoke(c.driftlines);
   await injectWallet(page, undefined, undefined, { atomic: true });
   await bulkList(page, ids);
-  await expect(page.getByText("2 wallet confirmations, or 1 if your wallet batches them", { exact: false })).toBeVisible();
   await expectAllLive(ids, c.driftlines);
   expect(await prompts(page)).toBe(1);
 });
@@ -71,8 +70,8 @@ test("once approved, a single listing is one transaction", async ({ page }) => {
   await connect(page);
   await page.locator("button", { hasText: `#${id}` }).first().click();
   await page.getByLabel("Price in ETH").first().fill("0.5");
-  await expect(page.getByText("1 wallet confirmation.", { exact: false })).toBeVisible();
-  const list = page.getByRole("button", { name: `List #${id}`, exact: true });
+  await expect(page.getByText(`Create the listing for Driftlines #${id}`)).toBeVisible();
+  const list = page.getByRole("button", { name: `List Driftlines #${id}`, exact: true });
   await expect(list).toBeEnabled({ timeout: 20_000 });
   await list.click();
   await expectAllLive([id], c.driftlines);

@@ -13,7 +13,7 @@ import {
   type ApiPositions,
   type CollectionKind,
 } from "@market/protocol";
-import { CreateListingForm, ConnectWallet, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures, type RoyaltyOption } from "@/components/screens";
+import { CreateListingForm, nftKey, nftName, ConnectWallet, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures, type RoyaltyOption } from "@/components/screens";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
@@ -23,7 +23,7 @@ import { buildSaleSpec, parseEth } from "@/lib/listingConfig";
 import { CHAIN_ID, holdingCollections } from "@/lib/env";
 import { DEPLOYMENT } from "@/lib/deployment";
 
-type Owned = { nft: Address; tokenId: string; collectionName: string | null; image: string | null };
+type Owned = { nft: Address; tokenId: string; name: string | null; collectionName: string | null; image: string | null };
 
 const DEFAULT: CreateListingValue = { startPrice: "", changeOverTime: false, endPrice: "", duration: "7D", expires: "Never", maxRoyaltyBps: 0 };
 const KEY = (wallet: string, nft: string, id: string) => `market:listing:${DEPLOYMENT.deploymentId}:${wallet.toLowerCase()}:${nft.toLowerCase()}:${id}`;
@@ -54,7 +54,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   // Grid: holdings (listable) + the user's open listings shown as "Listed" (disabled).
   const openListings = (positions?.listings ?? []).filter((l) => !l.withdrawable && l.status !== "sold" && l.status !== "cancelled");
   const walletNfts: WalletNft[] = useMemo(() => {
-    const held: WalletNft[] = holdings.map((h) => ({ nft: h.nft, tokenId: h.tokenId, collectionName: h.collectionName, mediaSrc: h.image, listed: false }));
+    const held: WalletNft[] = holdings.map((h) => ({ nft: h.nft, tokenId: h.tokenId, name: h.name, collectionName: h.collectionName, mediaSrc: h.image, listed: false }));
     const listed: WalletNft[] = openListings
       .filter((l) => l.nft && l.tokenId && !held.some((h) => sameAddress(h.nft, l.nft!) && h.tokenId === l.tokenId))
       .map((l) => ({ nft: l.nft!, tokenId: l.tokenId!, collectionName: l.collectionName ?? null, listed: true }));
@@ -64,13 +64,17 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     return all;
   }, [holdings, positions, manual]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [selectedId, setSelectedId] = useState<string | undefined>(id ?? (nft && id ? id : undefined));
+  const [selectedKey, setSelectedKey] = useState<string | undefined>(nft && id ? nftKey(nft, id) : undefined);
   // Bulk listing: token ids from the selected token's collection, each its own order.
   const [bulkIds, setBulkIds] = useState<string[] | null>(null);
-  const selected = walletNfts.find((n) => n.tokenId === selectedId && (!nft || sameAddress(n.nft, nft as Address))) ?? walletNfts.find((n) => !n.listed);
+  const selected = walletNfts.find((n) => nftKey(n.nft, n.tokenId) === selectedKey) ?? walletNfts.find((n) => !n.listed);
   const selNft = selected?.nft as Address | undefined;
   const selId = selected?.tokenId;
-  const tok = selId ? `#${selId}` : "#—";
+  const tok = selected ? nftName(selected) : "#—";
+  const nameOf = (tid: bigint) => {
+    const n = walletNfts.find((w) => selNft && sameAddress(w.nft, selNft) && w.tokenId === tid.toString());
+    return n ? nftName(n) : `#${tid}`;
+  };
 
   const [value, setValue] = useState<CreateListingValue>(DEFAULT);
   const [anchor, setAnchor] = useState<bigint>();
@@ -191,7 +195,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     anchor && selNft && address
       ? ids.map((tid) => ({ spec: buildSaleSpec(DEPLOYMENT, value, { nft: selNft, tokenId: BigInt(tid) }, anchor), tokenId: BigInt(tid) }))
       : [];
-  const flowSteps = items.length ? listingSteps(selNft!, "sale", items, approved, (x) => `#${x}`) : [];
+  const flowSteps = items.length ? listingSteps(selNft!, "sale", items, approved, nameOf) : [];
   const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "sale", token: bulkIds ? `${bulkIds.length} NFTs` : tok });
   const toggleBulk = (tid: string) =>
     setBulkIds((ids) => (ids!.includes(tid) ? (ids!.length > 1 ? ids!.filter((x) => x !== tid) : ids) : [...ids!, tid]));
@@ -211,11 +215,6 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const endOk = !value.changeOverTime || parseEth(value.endPrice) > 0n;
   const kindError = kind && kind !== "erc721" ? KIND_COPY[kind] : null;
   const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length && askedBps !== undefined;
-  const batches = new Set(flowSteps.map((st) => st.group ?? 0)).size;
-  const gasNote =
-    flowSteps.length <= 1
-      ? "1 wallet confirmation. It pays network gas."
-      : `${flowSteps.length} wallet confirmations, or ${batches} if your wallet batches them. Each pays network gas.`;
 
   return (
     <>
@@ -224,11 +223,10 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
         now={head}
         walletNfts={walletNfts}
         walletLoading={holdingsQuery.isLoading || collectionsQuery.isLoading}
-        selectedTokenId={selId}
-        onSelectToken={(tid) => (bulkIds ? toggleBulk(tid) : setSelectedId(tid))}
+        selectedKey={selected ? nftKey(selected.nft, selected.tokenId) : undefined}
+        onSelect={(key) => (bulkIds ? toggleBulk(key.split(":")[1]!) : setSelectedKey(key))}
         bulkIds={bulkIds ?? undefined}
         isUnavailable={bulkIds ? (n) => !selNft || !sameAddress(n.nft, selNft) : undefined}
-        gasNote={gasNote}
         walletAction={
           <button
             type="button"
@@ -245,28 +243,31 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
         royaltyOptions={royaltyOptions}
         collectionRoyaltyBps={askedBps}
         steps={uiSteps}
+        walletFooter={
+          <ManualEntry
+            nft={manualNft}
+            id={manualId}
+            onNft={setManualNft}
+            onId={setManualId}
+            onUse={() => {
+              if (isAddress(manualNft) && /^\d+$/.test(manualId)) {
+                setManual({ nft: getAddress(manualNft), tokenId: manualId });
+                setSelectedKey(nftKey(manualNft, manualId));
+              }
+            }}
+          />
+        }
         cta={
           <>
             {kindError && <ErrorNote emphasis>{kindError}</ErrorNote>}
             {holdingsQuery.isError && (
               <ErrorNote>{"Couldn't load the NFTs in your wallet. Reload to try again, or enter a contract address and NFT ID below."}</ErrorNote>
             )}
-            <ManualEntry
-              nft={manualNft}
-              id={manualId}
-              onNft={setManualNft}
-              onId={setManualId}
-              onUse={() => {
-                if (isAddress(manualNft) && /^\d+$/.test(manualId)) {
-                  setManual({ nft: getAddress(manualNft), tokenId: manualId });
-                  setSelectedId(manualId);
-                }
-              }}
-            />
             <FlowButton
               flow={flow}
               label={bulkIds ? `List ${bulkIds.length} NFT${bulkIds.length === 1 ? "" : "s"}` : `List ${tok}`}
               disabled={!canList}
+              stepsShowProgress
               onDone={() => {
                 if (bulkIds) {
                   setBulkIds(null);
@@ -288,7 +289,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
 function ManualEntry({ nft, id, onNft, onId, onUse }: { nft: string; id: string; onNft: (v: string) => void; onId: (v: string) => void; onUse: () => void }) {
   return (
     <details className={styles.manual}>
-      <summary>List an NFT from another collection</summary>
+      <summary>Don't see your NFT? Enter its contract and ID</summary>
       <div className={styles.manualRow}>
         <input className={styles.manualContract} placeholder="Contract address" value={nft} onChange={(e) => onNft(e.target.value)} />
         <input className={styles.manualId} placeholder="NFT ID" value={id} onChange={(e) => onId(e.target.value)} />

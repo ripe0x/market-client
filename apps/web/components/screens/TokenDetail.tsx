@@ -35,6 +35,8 @@ export type TokenDetailProps = {
   nft: Addr;
   tokenId: string;
   collectionName: string | null;
+  /** The NFT's own name from its metadata; the title falls back to its id. */
+  tokenName?: string | null;
   now: bigint;
   /** Active listing, or null when the token is not listed. */
   order?: ApiOrder | null;
@@ -62,7 +64,7 @@ export type TokenDetailProps = {
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
+  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
     props;
   const royaltyText = royaltyBps ? pct(royaltyBps) : "None";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -109,7 +111,7 @@ export function TokenDetail(props: TokenDetailProps) {
 
       <div className={styles.panel}>
         <div className={styles.collection}>{collectionName ?? "Collection"}</div>
-        <div className={styles.title}>#{tokenId}</div>
+        <div className={styles.title}>{tokenName || `#${tokenId}`}</div>
         {status}
 
         {listed && order && s ? (

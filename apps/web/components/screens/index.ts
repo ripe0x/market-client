@@ -8,6 +8,8 @@ export { AcceptOffer, type AcceptOfferProps, type EligibleNft, type AcceptBreakd
 export { TokenDetail, type TokenDetailProps, type TokenOffer, type HistoryEvent, type ActionsTokenCard } from "./TokenDetail";
 export {
   CreateListingForm,
+  nftKey,
+  nftName,
   type CreateListingValue,
   type CreateListingFormProps,
   type WalletNft,

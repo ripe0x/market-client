@@ -142,6 +142,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         nft={nft}
         tokenId={tokenId}
         collectionName={token.collectionName}
+        tokenName={meta?.name}
         now={now}
         order={listing}
         holder={holding && listing ? listing.owner : holder}
