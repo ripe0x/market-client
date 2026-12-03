@@ -1,66 +1,21 @@
 "use client";
 
-import { useState } from "react";
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
-import { eth, pct, when, until, sameAddress, priceAt, marketAbi, fixedSchedule, type ApiFill, type ApiOrder } from "@market/protocol";
-import { TokenDetail, ErrorNote, Loading, type TokenOffer, type HistoryEvent, type ActionsTokenCard } from "@/components/screens";
-import { Button, Input } from "@/components/ui";
+import { eth, pct, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
+import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
+import { Address as AddressText } from "@/components/ui";
+import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
+import { useBoundActions, useOrderModel } from "@/components/order/OrderActions";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
-import { FlowButton, useFlowUi } from "@/components/tx/Flow";
-import { buySteps, claimSteps, setAskSteps, cancelAskSteps } from "@/data/flows";
-import { parseEth } from "@/lib/listingConfig";
-import { buyMaxPrice, controllerOf, deadlineOf, remaining, scheduleOf } from "@/lib/orderDisplay";
+import { buyMaxPrice, deadlineOf, remaining, scheduleOf } from "@/lib/orderDisplay";
 import { verb } from "@/lib/words";
 
-const statusNote = (o: ApiOrder, now: bigint): string | null => {
-  const s = scheduleOf(o);
-  switch (o.status) {
-    case "not_started":
-      return `Starts ${when(s.startTime, now)}.`;
-    case "expired":
-      return `Listing expired ${when(deadlineOf(o), now)}.`;
-    case "blocked":
-      return "Sale stopped: royalty above the seller's limit.";
-    default:
-      return null;
-  }
-};
-
 const transferEvent = getAbiItem({ abi: erc721Abi, name: "Transfer" });
-
-/** The on-chain card of the Actions token for `order` (its id is the order address). The renderer
- * returns a data: URI, so it is decoded here; anything else shows nothing. Rendered as text and an
- * <img> only. */
-function useActionsTokenCard(order: Address | undefined): ActionsTokenCard | null {
-  const { data: uri } = useReadContract({
-    address: DEPLOYMENT.actions,
-    abi: erc721Abi,
-    functionName: "tokenURI",
-    args: order ? [BigInt(order)] : undefined,
-    query: { enabled: !!order && !!DEPLOYMENT.actions, refetchInterval: 12_000 },
-  });
-  if (typeof uri !== "string" || !uri.startsWith("data:application/json")) return null;
-  try {
-    const comma = uri.indexOf(",");
-    const body = uri.slice(comma + 1);
-    const json = uri.slice(0, comma).endsWith(";base64") ? new TextDecoder().decode(Uint8Array.from(atob(body), (c) => c.charCodeAt(0))) : decodeURIComponent(body);
-    const j = JSON.parse(json) as { name?: unknown; image?: unknown; attributes?: unknown };
-    const image = typeof j.image === "string" && j.image.startsWith("data:image/") ? j.image : null;
-    const attributes = Array.isArray(j.attributes)
-      ? j.attributes.flatMap((a: { trait_type?: unknown; value?: unknown }) =>
-          typeof a?.trait_type === "string" ? [{ trait_type: a.trait_type, value: String(a.value) }] : [],
-        )
-      : [];
-    return { name: typeof j.name === "string" ? j.name : null, image, attributes };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The token's ownership history, newest first, from its own Transfer logs on chain (the indexer
@@ -124,102 +79,51 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
   const moreFrom = useIndexer<{ items: ApiOrder[] }>(paths.listings({ collection: nft, limit: 7 })).data?.items ?? [];
 
   const listing = token?.listing ?? null;
-  const own = !!(listing && address && sameAddress(controllerOf(listing), address));
   // A live listing order still holds the NFT whether or not it is for sale (D516).
   const holding = !!listing && listing.closedAt === null;
-  const actionsCard = useActionsTokenCard(holding && listing ? listing.address : undefined);
-  const ctx = { kind: "sale" as const, token: `#${tokenId}`, owner: own };
-  const { flow } = useFlowUi(listing ? buySteps(listing) : [], ctx);
-  const { flow: tokenFlow } = useFlowUi(listing ? buySteps(listing, 0n, false) : [], ctx);
-  const { flow: claimFlow } = useFlowUi(listing ? claimSteps(listing) : [], ctx);
-  const [askInput, setAskInput] = useState("");
-  const askWei = parseEth(askInput);
-  // The seller's royalty limit for the new price: the collection's current rate, so a later
-  // increase stops the sale instead of taking more from the seller.
-  const { flow: askFlow } = useFlowUi(
-    listing && askWei > 0n && royaltyBps !== undefined ? setAskSteps(listing, fixedSchedule(askWei), 0n, royaltyBps ?? 0) : [],
-    ctx,
-  );
-  const { flow: stopFlow } = useFlowUi(listing ? cancelAskSteps(listing) : [], ctx);
-
   // Independent eligibility: a sale whose collection royalty exceeds the seller's committed limit
-  // reverts on every buy (RoyaltyAboveLimit). Determine this from the on-chain royalty (royaltyBps)
-  // against the asking price's own limit, so a buy is withheld even if the indexer still reports
-  // "live" (owner spec: check eligibility from chain data, not the possibly-lagging indexer).
+  // reverts on every buy (RoyaltyAboveLimit). Determined from the on-chain royalty against the
+  // asking price's own limit, so the sale reads as stopped even if the indexer still says "live".
   const limitBps = listing?.ask?.maxRoyaltyBps ?? listing?.maxRoyaltyBps ?? 0;
   const royaltyBlocked = !!listing && listing.kind === "sale" && royaltyBps != null && royaltyBps > limitBps;
 
   if (!token) return <Loading />;
 
-  const offerHref = `/c/${nft}/${tokenId}/offer`;
-  const offerBtn = (
-    <Button href={offerHref} variant="secondary" size="medium" block>
-      Make offer
-    </Button>
-  );
-
   const mine = !!holder && sameAddress(holder, address);
-  const buyable = listing && listing.status === "live" && !own && !royaltyBlocked;
-  const nested = !!listing?.isActionsCollection;
-  const note = royaltyBlocked
-    ? `Sale stopped: royalty ${pct(royaltyBps ?? 0)} is above the seller's ${pct(limitBps)} limit.`
-    : listing ? statusNote(listing, now) : null;
-
+  const best = [...(token.offers ?? [])].sort((x, y) => (priceAt(scheduleOf(y), now) > priceAt(scheduleOf(x), now) ? 1 : -1))[0];
+  let status: React.ReactNode;
   let cta: React.ReactNode;
-  let payNote = false;
-  if (buyable && listing) {
-    cta = (
+  if (holding && listing) {
+    const o: ApiOrder = royaltyBlocked && listing.status === "live" ? { ...listing, status: "blocked" } : listing;
+    status = (
       <>
-        <FlowButton flow={flow} label={verb.buy(`#${tokenId}`, buyMaxPrice(scheduleOf(listing), now))} />
-        {!nested && (
-          <FlowButton flow={tokenFlow} label={verb.buyActionsToken(buyMaxPrice(scheduleOf(listing), now))} />
+        <ActionsTokenTab noun="Listing" address={o.address} owner={o.owner} yours={!!address && sameAddress(o.owner, address)} />
+        <ListingStatus o={o} viewer={address} now={now} />
+        {royaltyBlocked && (
+          <Notice label="Royalty above the owner's limit">
+            {`${token.collectionName ?? "The collection"} now asks ${pct(royaltyBps ?? 0)}. The limit is ${pct(limitBps)}.`}
+          </Notice>
         )}
-        {offerBtn}
       </>
     );
-    payNote = true;
-  } else if (own && holding && listing) {
-    const forSale = listing.status === "live";
-    cta = (
-      <>
-        <ErrorNote emphasis>
-          {forSale
-            ? `You own this listing's Actions token. Listed at ${eth(priceAt(scheduleOf(listing), now))} ETH.`
-            : `You own this listing's Actions token. #${tokenId} is in the listing until you claim it.`}
-        </ErrorNote>
-        <FlowButton flow={claimFlow} label={verb.claim(`#${tokenId}`)} />
-        <Input
-          inputMode="decimal"
-          placeholder={forSale ? "New price in ETH" : "Price in ETH"}
-          value={askInput}
-          onChange={(e) => setAskInput(e.target.value)}
-          aria-label="Asking price in ETH"
-        />
-        <FlowButton
-          flow={askFlow}
-          label={verb.listActionsToken(askWei)}
-          disabled={askWei === 0n || royaltyBps === undefined}
-        />
-        {forSale && <FlowButton flow={stopFlow} label={verb.unlist} />}
-      </>
-    );
+    cta = <ListingBar o={o} viewer={address} now={now} />;
   } else if (mine) {
-    cta = (
-      <>
-        <ErrorNote emphasis>In your wallet.</ErrorNote>
-        <Button href={`/sell?nft=${nft}&id=${tokenId}`} size="desktop" block>
-          {verb.list(`#${tokenId}`)}
-        </Button>
-      </>
+    // Decision 2: an offer on an NFT you hold is waiting for you, so Accept leads.
+    status = (
+      <StatusLine
+        tag={best ? { weight: "waiting", text: "Offer for yours" } : { weight: "yours", text: "In your wallet" }}
+        fact={best ? `Best of ${token.offers.length} ${token.offers.length === 1 ? "offer" : "offers"}` : undefined}
+      />
+    );
+    const list = { label: verb.list(`#${tokenId}`), href: `/sell?nft=${nft}&id=${tokenId}` };
+    cta = best ? (
+      <ActionBar primary={{ label: verb.accept(priceAt(scheduleOf(best), now)), href: `/c/${nft}/offers/${best.address}/sell` }} secondary={list} />
+    ) : (
+      <ActionBar primary={list} />
     );
   } else {
-    cta = (
-      <>
-        {own && <ErrorNote emphasis>This is your listing.</ErrorNote>}
-        {note && <ErrorNote>{note}</ErrorNote>}
-        {offerBtn}
-      </>
-    );
+    status = <StatusLine tag={{ weight: "closed", text: "Not for sale" }} fact={holder ? <>In <AddressText value={holder} />{"'s wallet"}</> : undefined} />;
+    cta = <ActionBar secondary={{ label: "Make offer", href: `/c/${nft}/${tokenId}/offer` }} />;
   }
 
   const offers: TokenOffer[] = (token.offers ?? []).map((o) => {
@@ -248,10 +152,35 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         offers={offers}
         moreFrom={moreFrom.filter((o) => o.tokenId !== tokenId).slice(0, 6)}
         totalListed={moreFrom.length}
+        status={status}
         cta={cta}
-        payNote={payNote}
-        actionsToken={actionsCard}
+        payNote={false}
       />
+    </>
+  );
+}
+
+function ListingStatus({ o, viewer, now }: { o: ApiOrder; viewer: Address | undefined; now: bigint }) {
+  const { actions } = useOrderModel(o, viewer, now);
+  const fact =
+    o.status === "not_started"
+      ? `Starts ${when(scheduleOf(o).startTime, now)}`
+      : viewer && sameAddress(o.issuer, viewer)
+        ? undefined
+        : <>Listed by <AddressText value={o.issuer} /></>;
+  return <StatusLine tag={actions.tag} fact={fact} />;
+}
+
+function ListingBar({ o, viewer, now }: { o: ApiOrder; viewer: Address | undefined; now: bigint }) {
+  const { actions } = useOrderModel(o, viewer, now);
+  const { bar, sheet } = useBoundActions(o, actions, viewer, now);
+  // A listed Actions token always claims on purchase, so it has no separate Actions token sale.
+  if (o.isActionsCollection) bar.quiet = undefined;
+  const pays = actions.primary === "buy" ? `You pay at most ${eth(buyMaxPrice(scheduleOf(o), now), "up")} ETH, plus network gas.` : undefined;
+  return (
+    <>
+      <ActionBar {...bar} fact={pays} />
+      {sheet}
     </>
   );
 }

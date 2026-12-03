@@ -1,13 +1,6 @@
-import { Chrome } from "@/components/chrome";
-import { PositionsView } from "@/components/views/PositionsView";
+import { redirect } from "next/navigation";
 
-// Screen 08 · Positions.
+// Positions is now Yours (design pass decision 4).
 export default function Page() {
-  return (
-    <Chrome mobileNav={{ title: "Positions", backHref: "/" }}>
-      <div className="page">
-        <PositionsView />
-      </div>
-    </Chrome>
-  );
+  redirect("/yours");
 }

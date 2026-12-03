@@ -15,6 +15,7 @@ test.describe("buy", () => {
     await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
     await page.getByRole("button", { name: /^Buy #/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Buy #/ }).click();
 
     await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(ACC.me));
     expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(ACC.me));
@@ -30,6 +31,7 @@ test.describe("buy", () => {
     await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
     await page.getByRole("button", { name: /^Buy #/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Buy #/ }).click();
 
     await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(ACC.me));
     expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(ACC.me));

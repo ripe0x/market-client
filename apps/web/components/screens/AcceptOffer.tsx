@@ -4,6 +4,7 @@ import { useState } from "react";
 import { eth, pct, until, shortAddress, type ApiOrder } from "@market/protocol";
 import { TokenMedia, StepList, type Step, Button } from "@/components/ui";
 import { remaining as remainingOf, deadlineOf } from "@/lib/orderDisplay";
+import { OrderFrame } from "@/components/order";
 import styles from "./AcceptOffer.module.css";
 
 export type EligibleNft = { tokenId: string; mediaSrc?: string | null; note?: string };
@@ -63,6 +64,7 @@ export function AcceptOffer({
   ];
 
   return (
+    <OrderFrame noun="Offer" address={offer.address} owner={offer.owner}>
     <div className={styles.panel}>
       <div className={styles.lead}>Offer for {target}</div>
       <div className={styles.amount}>
@@ -119,6 +121,7 @@ export function AcceptOffer({
         )}
       </div>
     </div>
+    </OrderFrame>
   );
 }
 

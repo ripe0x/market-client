@@ -224,7 +224,7 @@ export function OrderRow({
   waiting?: boolean;
 }) {
   return (
-    <div className={styles.row}>
+    <div className={styles.row} data-order-row>
       <div className={styles.rowId}>
         {href ? <Link href={href}>{identity}</Link> : identity}
         {sub && <div className={styles.rowSub}>{sub}</div>}

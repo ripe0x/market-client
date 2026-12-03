@@ -27,6 +27,7 @@ export function OrderActions({
   holdsMatch,
   fact,
   statusFact,
+  children,
 }: {
   order: ApiOrder;
   viewer: Address | undefined;
@@ -36,12 +37,15 @@ export function OrderActions({
   fact?: React.ReactNode;
   /** The fact beside the relation tag. */
   statusFact?: React.ReactNode;
+  /** The figure, drawn between the status line and the action bar (reading order, §3.3). */
+  children?: React.ReactNode;
 }) {
   const { actions } = useOrderModel(o, viewer, now, holdsMatch);
   const { bar, sheet } = useBoundActions(o, actions, viewer, now);
   return (
     <>
       <StatusLine tag={actions.tag} fact={statusFact} />
+      {children}
       <ActionBar {...bar} fact={fact} />
       {sheet}
     </>

@@ -1,0 +1,19 @@
+.wrap {
+  max-width: 640px;
+  margin: var(--s-32) auto var(--s-64);
+}
+.kicker {
+  color: var(--ink-3);
+  font-size: var(--t-small);
+}
+.title {
+  margin: var(--s-8) 0 0;
+  font-size: var(--t-section);
+  font-weight: 800;
+  letter-spacing: var(--track-display);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.figure {
+  margin-top: var(--s-24);
+}

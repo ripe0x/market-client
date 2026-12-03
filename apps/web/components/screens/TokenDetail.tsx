@@ -57,10 +57,12 @@ export type TokenDetailProps = {
   payNote?: boolean;
   /** The Actions token of the order holding this NFT, as its on-chain tokenURI describes it. */
   actionsToken?: ActionsTokenCard | null;
+  /** What it is to you: the order's tab and status line, drawn under the title (§3.3). */
+  status?: React.ReactNode;
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken } =
+  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
     props;
   const royaltyText = royaltyBps ? pct(royaltyBps) : "None";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -108,6 +110,7 @@ export function TokenDetail(props: TokenDetailProps) {
       <div className={styles.panel}>
         <div className={styles.collection}>{collectionName ?? "Collection"}</div>
         <div className={styles.title}>#{tokenId}</div>
+        {status}
 
         {listed && order && s ? (
           <>
@@ -147,7 +150,7 @@ export function TokenDetail(props: TokenDetailProps) {
           </>
         ) : (
           <div className={styles.unlisted}>
-            <div className={styles.unlistedLabel}>{held ? "Not for sale" : "Not listed"}</div>
+            {!status && <div className={styles.unlistedLabel}>{held ? "Not for sale" : "Not listed"}</div>}
             <div className={styles.cta}>
               {cta ?? (
                 <Button href={offerHref} variant="secondary" size="medium" block>

@@ -6,6 +6,7 @@ import { eth, pct, when, type Schedule } from "@market/protocol";
 import { Toggle, Segmented, StepList, Button, PriceScheduleChart, TokenMedia, type Step } from "@/components/ui";
 import { Loading } from "./states";
 import { cx } from "@/lib/cx";
+import { OrderFrame } from "@/components/order";
 import styles from "./CreateListingForm.module.css";
 
 export type Duration = "1D" | "3D" | "7D" | "30D";
@@ -126,6 +127,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
         </div>
       </div>
 
+      <OrderFrame noun="Listing" draft>
       <div className={styles.panel}>
         <div className={styles.collection}>{sel?.collectionName ?? "Collection"}</div>
         <div className={styles.title}>{bulk ? `${bulk.length} NFT${bulk.length === 1 ? "" : "s"}` : tok}</div>
@@ -203,6 +205,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
         <div className={styles.gasNote}>{props.gasNote ?? `${steps.length} wallet confirmations, or one if your wallet batches them.`}</div>
         <div className={styles.cta}>{props.cta ?? <Button size="desktop" block>List {tok}</Button>}</div>
       </div>
+      </OrderFrame>
     </div>
   );
 }
