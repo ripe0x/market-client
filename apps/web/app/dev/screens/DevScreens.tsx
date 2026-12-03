@@ -29,6 +29,7 @@ import {
   type MakeOfferValue,
 } from "@/components/screens";
 import * as fx from "./fixtures";
+import { OrderStates } from "./OrderStates";
 import styles from "./dev.module.css";
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -57,6 +58,10 @@ export function DevScreens() {
           <MobileNav title="Sell to offer" leading="cancel" />
           <MobileNav title="Driftlines" backHref="#" />
         </div>
+      </Section>
+
+      <Section id="Design pass" title="Order shells · every 4C state, rows, terms, timeline">
+        <OrderStates />
       </Section>
 
       <Section id="01" title="Marketplace · Listings (table)">

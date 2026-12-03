@@ -8,7 +8,7 @@ import { Positions, ApprovalsRow, Loading, ConnectWallet } from "@/components/sc
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
-import { FlowModal } from "./FlowModal";
+import { FlowSheet } from "./FlowSheet";
 import { cancelSteps, topUpSteps, revokeAllSteps } from "@/data/flows";
 import type { Step as FlowStep } from "@/data/txflow";
 import { priceNow, remaining } from "@/lib/orderDisplay";
@@ -99,9 +99,9 @@ export function PositionsView() {
         }))}
       />
 
-      {action && <FlowModal title={action.title} ctaLabel={action.label} ctx={action.ctx} steps={action.steps} onClose={() => setAction(null)} />}
+      {action && <FlowSheet title={action.title} ctaLabel={action.label} ctx={action.ctx} steps={action.steps} onClose={() => setAction(null)} />}
       {topUp && (
-        <FlowModal
+        <FlowSheet
           title="Add ETH"
           ctaLabel="Add ETH"
           ctx={{ kind: "bid", owner: true }}

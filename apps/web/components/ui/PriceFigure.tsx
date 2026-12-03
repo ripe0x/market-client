@@ -15,8 +15,8 @@ export function PriceFigure({
   wei?: bigint;
   text?: string;
   round?: "up" | "down";
-  /** sm: grid cards, md: table cells, lg: the token page price. */
-  size?: "sm" | "md" | "lg";
+  /** sm: grid cards, md: table cells and rows, panel: an order panel, lg: the page price. */
+  size?: "sm" | "md" | "panel" | "lg";
   unit?: string | null;
   className?: string;
 }) {

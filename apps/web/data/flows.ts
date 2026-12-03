@@ -318,7 +318,7 @@ export function cancelSteps(o: ApiOrder): Step[] {
   const kind = o.kind;
   const close: Step = {
     key: "close",
-    label: kind === "bid" ? "Cancel the offer" : "End the listing",
+    label: kind === "bid" ? "Cancel the offer" : kind === "sale" ? "End the listing" : "Cancel the order",
     // Ends the order: `cancel` before the deadline (owner only), `finalizeExpiry` after it (anyone;
     // cancel reverts past the deadline, and release / withdrawSurplus revert while still Live).
     done: async ({ pub }) => {
@@ -334,6 +334,9 @@ export function cancelSteps(o: ApiOrder): Step[] {
       return kind === "sale" ? tx.claim(o.address, account) : tx.cancel(o.address);
     },
   };
+  // Reserved and unrecognised orders hold no NFT: ending them is the whole step; free ETH is then
+  // withdrawn with withdrawSurplusSteps.
+  if (kind !== "bid" && kind !== "sale") return [close];
   if (kind === "bid") {
     const withdraw: Step = {
       key: "withdraw",
@@ -389,6 +392,10 @@ export function finalizeExpirySteps(o: ApiOrder): Step[] {
   return [{
     key: "finalize",
     label: "Close the expired order",
+    done: async ({ pub }) => {
+      const info = await readOrder(pub, d, o.address).catch(() => null);
+      return !!info && info.state > OrderState.Live;
+    },
     call: async ({ pub }) => {
       requireActions();
       const info = await readOrder(pub, d, o.address);
@@ -447,7 +454,7 @@ export function withdrawSurplusSteps(o: ApiOrder, recipient: Address): Step[] {
 export function topUpSteps(o: ApiOrder, value: bigint): Step[] {
   return [{
     key: "topup",
-    label: "Add funds",
+    label: "Add ETH",
     call: async ({ pub }) => {
       requireActions();
       const info = await readOrder(pub, d, o.address, { kind: "bid" });

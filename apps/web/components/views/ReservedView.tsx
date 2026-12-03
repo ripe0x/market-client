@@ -19,7 +19,7 @@ import { Button, KeyValueRows, StepList } from "@/components/ui";
 import { ConnectWallet, Empty, Loading } from "@/components/screens";
 import { useHead } from "@/data/hooks";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
-import { FlowModal } from "./FlowModal";
+import { FlowSheet } from "./FlowSheet";
 import {
   ArtworkKind, allowedChoices, artworkIssuanceSteps, executeArtworkSteps, artworkColor, artworkRenderer,
   finalizeExpirySteps, releaseSteps, createdOrder,
@@ -228,7 +228,7 @@ export function ReservedDetailView({ order }: { order: Address }) {
           ) : null}
         </div>
       </div>
-      {action ? <FlowModal title={action.title} ctaLabel={action.label} ctx={{ kind: "reserved" }} steps={action.steps} onClose={() => setAction(null)} /> : null}
+      {action ? <FlowSheet title={action.title} ctaLabel={action.label} ctx={{ kind: "reserved" }} steps={action.steps} onClose={() => setAction(null)} /> : null}
     </>
   );
 }
