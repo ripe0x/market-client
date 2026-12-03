@@ -139,7 +139,7 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
         throw new Stop("The selected Market deployment could not be verified.");
       const atomic = todo.length > 1 && mode !== "staged" && await supportsAtomic(wallet, account, pub.chain!.id);
       if (todo.length > 1 && mode === "atomic" && !atomic)
-        throw new Stop("This wallet doesn't provide atomic execution. Choose separate transactions to continue.");
+        throw new Stop("This wallet can't batch transactions. Choose separate transactions to continue.");
       if (atomic) {
         // A failed atomic preparation never changes into separate transactions implicitly. Each
         // group is prepared after the previous one landed, so its checks see that state.

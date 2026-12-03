@@ -53,7 +53,7 @@ export function OfferView({ nft, tokenId }: { nft: Address; tokenId?: string }) 
     if (!flow.running && !flow.done && !flow.error && now - anchor > 30n) setAnchor(now);
   }, [now, anchor, flow.running, flow.done, flow.error]);
 
-  if (isActions && !single) return <Empty title="Choose one token" note="Offers on Actions tokens must name one token. Open the token to make an offer." />;
+  if (isActions && !single) return <Empty title="Choose one NFT" note="An offer on an Actions token names one Actions token. Open it to make an offer." />;
   if (!col) return <Loading />;
 
   // Ladder: existing offers with the user's prospective offer inserted, highest first.

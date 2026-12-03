@@ -12,6 +12,7 @@ import {
 } from "@/components/ui";
 import { scheduleOf, priceNow, moveWords, buyMaxPrice, isClosed, deadlineOf } from "@/lib/orderDisplay";
 import { EXPLORER } from "@/lib/deployment";
+import { verb } from "@/lib/words";
 import styles from "./TokenDetail.module.css";
 
 export type TokenOffer = { price: bigint; desc: string; expires: string };
@@ -56,12 +57,14 @@ export type TokenDetailProps = {
   payNote?: boolean;
   /** The Actions token of the order holding this NFT, as its on-chain tokenURI describes it. */
   actionsToken?: ActionsTokenCard | null;
+  /** What it is to you: the order's tab and status line, drawn under the title (§3.3). */
+  status?: React.ReactNode;
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken } =
+  const { nft, tokenId, collectionName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
     props;
-  const royaltyText = royaltyBps ? `${pct(royaltyBps)}, paid from the sale` : "No royalty";
+  const royaltyText = royaltyBps ? pct(royaltyBps) : "None";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
 
   const listed = order && !isClosed(order) && order.status !== "sold" && order.status !== "cancelled" && order.status !== "not_for_sale";
@@ -71,27 +74,27 @@ export function TokenDetail(props: TokenDetailProps) {
   const changing = s ? !isFixed(s) : false;
 
   const metaRows: KeyValueRow[] = [];
-  if (listed) metaRows.push({ key: "Seller", value: <Address value={order.owner} explorer={EXPLORER} /> });
-  else if (holder) metaRows.push({ key: held ? "Owner of the listing's Actions token" : "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
-  metaRows.push({ key: "Artist royalty", value: royaltyText });
+  if (listed) metaRows.push({ key: "Owner", value: <Address value={order.owner} explorer={EXPLORER} /> });
+  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
+  metaRows.push({ key: "Royalty", value: royaltyText });
   if (listed || held)
     metaRows.push({
       key: "Held in",
       value: (
         <>
-          This listing <Address value={order.address} explorer={EXPLORER} />
+          Listing <Address value={order.address} explorer={EXPLORER} />
         </>
       ),
     });
   if (listed)
     metaRows.push({ key: "Expires", value: until(deadlineOf(order), now) });
   metaRows.push({
-    key: "Contract and token",
+    key: "Contract and NFT",
     value: "",
     detail: (
       <>
         <div>Contract {nft}</div>
-        <div>Token #{tokenId}</div>
+        <div>NFT #{tokenId}</div>
       </>
     ),
   });
@@ -100,13 +103,14 @@ export function TokenDetail(props: TokenDetailProps) {
     <div className={styles.layout}>
       <div className={styles.media}>
         <div className={styles.mediaInner}>
-          <TokenMedia src={mediaSrc} alt={`${collectionName ?? "Token"} #${tokenId}`} />
+          <TokenMedia src={mediaSrc} alt={`${collectionName ?? "NFT"} #${tokenId}`} />
         </div>
       </div>
 
       <div className={styles.panel}>
         <div className={styles.collection}>{collectionName ?? "Collection"}</div>
         <div className={styles.title}>#{tokenId}</div>
+        {status}
 
         {listed && order && s ? (
           <>
@@ -122,7 +126,7 @@ export function TokenDetail(props: TokenDetailProps) {
                   <span className={styles.muted}>by {when(s.endTime, now)}</span>
                 </div>
                 <PriceScheduleChart schedule={s} now={now} width={424} height={48} />
-                <div className={styles.changeFoot}>Then stays at {eth(s.endPrice)} until sold or cancelled.</div>
+                <div className={styles.changeFoot}>Then stays at {eth(s.endPrice)} ETH.</div>
               </div>
             )}
 
@@ -130,9 +134,9 @@ export function TokenDetail(props: TokenDetailProps) {
               {cta ?? (
                 <>
                   <Button size="desktop" block>
-                    Buy for {eth(buyMaxPrice(s, now), "up")} ETH
+                    {verb.buy(`#${tokenId}`, buyMaxPrice(s, now))}
                   </Button>
-                  <Button href={offerHref} variant="secondary" size="desktop" block>
+                  <Button href={offerHref} variant="secondary" size="medium" block>
                     Make offer
                   </Button>
                 </>
@@ -140,17 +144,16 @@ export function TokenDetail(props: TokenDetailProps) {
             </div>
             {payNote && (
               <div className={styles.note}>
-                You pay at most {eth(buyMaxPrice(s, now), "up")} ETH. If the price falls before this confirms, the
-                difference is refunded. Plus network gas.
+                You pay at most {eth(buyMaxPrice(s, now), "up")} ETH, plus network gas.
               </div>
             )}
           </>
         ) : (
           <div className={styles.unlisted}>
-            <div className={styles.unlistedLabel}>{held ? "Not for sale" : "Not listed"}</div>
+            {!status && <div className={styles.unlistedLabel}>{held ? "Not for sale" : "Not listed"}</div>}
             <div className={styles.cta}>
               {cta ?? (
-                <Button href={offerHref} variant="secondary" size="desktop" block>
+                <Button href={offerHref} variant="secondary" size="medium" block>
                   Make offer
                 </Button>
               )}

@@ -14,6 +14,7 @@ test("a royalty-blocked listing shows its copy and no Buy", async ({ page }) => 
   await injectWallet(page);
   await page.goto(`/c/${c.driftlines}/${id}`);
 
-  await expect(page.getByText("Sale stopped: the collection's royalty is above the seller's limit.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Buy for/ })).toHaveCount(0);
+  await expect(page.getByText("Sale stopped", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Driftlines now asks .*\. The limit is 0%\.$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Buy #/ })).toHaveCount(0);
 });

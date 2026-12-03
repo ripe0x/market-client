@@ -23,3 +23,9 @@
 .check { display: flex; align-items: flex-start; gap: var(--s-12); margin: var(--s-20) 0; font-size: var(--t-body); line-height: 1.5; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .main { padding: var(--s-24) 0; } .panel { padding: var(--s-24) 0; border-left: 0; border-top: 1px solid var(--line); } }
 @media (max-width: 767px) { .header { padding-top: var(--s-32); } .table th, .table td { padding: var(--s-16) var(--s-4); font-size: var(--t-small); } .figure { font-size: var(--t-figure); } .actions > * { flex: 1 1 160px; } }
+.use { display: grid; gap: var(--s-16); margin-top: var(--s-24); }
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--s-8); }
+.option { display: grid; gap: var(--s-4); padding: var(--s-12); background: transparent; color: var(--ink); border: 1px solid var(--line-control); text-align: left; cursor: pointer; font-size: var(--t-small); }
+.option b { font-size: var(--t-figure-sm); }
+.option span { color: var(--ink-3); min-height: 1lh; }
+.option[aria-pressed="true"] { border-color: var(--ink); }

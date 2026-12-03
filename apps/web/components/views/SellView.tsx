@@ -29,7 +29,7 @@ const DEFAULT: CreateListingValue = { startPrice: "", changeOverTime: false, end
 const KEY = (wallet: string, nft: string, id: string) => `market:listing:${DEPLOYMENT.deploymentId}:${wallet.toLowerCase()}:${nft.toLowerCase()}:${id}`;
 
 const KIND_COPY: Partial<Record<CollectionKind, string>> = {
-  erc1155: "Market trades ERC721 tokens. This collection is ERC1155.",
+  erc1155: "Market trades ERC721 NFTs. This collection is ERC1155.",
   punks: "CryptoPunks aren't ERC721. Use a wrapped Punk.",
   unknown: "This doesn't look like an ERC721 collection, so it can't be listed here.",
 };
@@ -204,7 +204,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     if (head - anchor > 30n) setAnchor(head);
   }, [head, anchor, flow.running]);
 
-  if (!address) return <ConnectWallet to="list a token" />;
+  if (!address) return <ConnectWallet to="list an NFT" />;
   if (!positions && !holdings.length && collections.length === 0) return <Loading />;
 
   const startOk = parseEth(value.startPrice) > 0n;
@@ -249,7 +249,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
           <>
             {kindError && <ErrorNote emphasis>{kindError}</ErrorNote>}
             {holdingsQuery.isError && (
-              <ErrorNote>{"Couldn't load the NFTs in your wallet. Reload to try again, or enter a contract address and token ID below."}</ErrorNote>
+              <ErrorNote>{"Couldn't load the NFTs in your wallet. Reload to try again, or enter a contract address and NFT ID below."}</ErrorNote>
             )}
             <ManualEntry
               nft={manualNft}
@@ -270,7 +270,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
               onDone={() => {
                 if (bulkIds) {
                   setBulkIds(null);
-                  return router.push("/positions");
+                  return router.push("/yours");
                 }
                 try {
                   if (selNft && selId) localStorage.removeItem(KEY(address!, selNft, selId));
@@ -288,10 +288,10 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
 function ManualEntry({ nft, id, onNft, onId, onUse }: { nft: string; id: string; onNft: (v: string) => void; onId: (v: string) => void; onUse: () => void }) {
   return (
     <details className={styles.manual}>
-      <summary>List a token from another collection</summary>
+      <summary>List an NFT from another collection</summary>
       <div className={styles.manualRow}>
         <input className={styles.manualContract} placeholder="Contract address" value={nft} onChange={(e) => onNft(e.target.value)} />
-        <input className={styles.manualId} placeholder="Token ID" value={id} onChange={(e) => onId(e.target.value)} />
+        <input className={styles.manualId} placeholder="NFT ID" value={id} onChange={(e) => onId(e.target.value)} />
         <button type="button" className={styles.manualUse} onClick={onUse}>
           Use
         </button>

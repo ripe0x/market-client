@@ -6,6 +6,7 @@ import { eth, pct, when, type Schedule } from "@market/protocol";
 import { Toggle, Segmented, StepList, Button, PriceScheduleChart, TokenMedia, type Step } from "@/components/ui";
 import { Loading } from "./states";
 import { cx } from "@/lib/cx";
+import { OrderFrame } from "@/components/order";
 import styles from "./CreateListingForm.module.css";
 
 export type Duration = "1D" | "3D" | "7D" | "30D";
@@ -126,6 +127,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
         </div>
       </div>
 
+      <OrderFrame noun="Listing" draft>
       <div className={styles.panel}>
         <div className={styles.collection}>{sel?.collectionName ?? "Collection"}</div>
         <div className={styles.title}>{bulk ? `${bulk.length} NFT${bulk.length === 1 ? "" : "s"}` : tok}</div>
@@ -180,7 +182,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
               width={424}
               height={36}
               leftLabel={`${eth(schedule.startPrice)} · now`}
-              rightLabel={`${eth(schedule.endPrice)} · ${when(schedule.endTime, now)}, then holds until sold`}
+              rightLabel={`${eth(schedule.endPrice)} · ${when(schedule.endTime, now)}`}
             />
           </div>
         )}
@@ -196,19 +198,14 @@ export function CreateListingForm(props: CreateListingFormProps) {
         </div>
 
         <div className={styles.copy}>
-          {bulk ? (
-            <>Each NFT gets its own listing at these terms, which holds it until it sells. If the collection&apos;s royalty
-            rises above your limit, that sale stops instead of paying you less. Cancel any listing any time to get its NFT back.</>
-          ) : (
-            <>Listing creates an order that holds {tok} until it sells. If the collection&apos;s royalty rises above your
-            limit, the sale stops instead of paying you less. Cancel any time to get {tok} back.</>
-          )}
+          {bulk ? "One listing per NFT. You'll own each listing's Actions token." : "You'll own the listing's Actions token."}
         </div>
 
         <StepList steps={steps} className={styles.steps} />
-        <div className={styles.gasNote}>{props.gasNote ?? `${steps.length} wallet confirmations, or one if your wallet batches them. Each pays network gas.`}</div>
+        <div className={styles.gasNote}>{props.gasNote ?? `${steps.length} wallet confirmations, or one if your wallet batches them.`}</div>
         <div className={styles.cta}>{props.cta ?? <Button size="desktop" block>List {tok}</Button>}</div>
       </div>
+      </OrderFrame>
     </div>
   );
 }
@@ -271,7 +268,7 @@ function Breakdown({ atStart, atEnd }: { atStart: SplitFigures; atEnd?: SplitFig
     return (
       <div className={styles.single}>
         <div className={styles.srow}>
-          <span>Artist royalty {pct(atStart.royaltyBps)}</span>
+          <span>Royalty {pct(atStart.royaltyBps)}</span>
           <span>−{eth(atStart.royalty, "up")}</span>
         </div>
         <div className={styles.srow}>
@@ -289,7 +286,7 @@ function Breakdown({ atStart, atEnd }: { atStart: SplitFigures; atEnd?: SplitFig
       <span>Sale price</span>
       <span className={styles.num}>{eth(atStart.salePrice)}</span>
       <span className={styles.num}>{eth(atEnd.salePrice)}</span>
-      <span>Artist royalty {pct(atStart.royaltyBps)}</span>
+      <span>Royalty {pct(atStart.royaltyBps)}</span>
       <span className={styles.num}>−{eth(atStart.royalty, "up")}</span>
       <span className={styles.num}>−{eth(atEnd.royalty, "up")}</span>
       <span>Market fee</span>

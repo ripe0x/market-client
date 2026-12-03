@@ -52,7 +52,7 @@ export function CollectionsView({ period = "7d" }: { period?: Period }) {
       {isLoading ? (
         <Loading />
       ) : cols.length === 0 ? (
-        <Empty title="No collections yet" note="Collections appear here once a token is listed or offered on them." />
+        <Empty title="No collections yet" note="Collections appear here once something is listed or offered." />
       ) : (
         <CollectionsTable collections={cols} period={period} ownersOf={(c) => owners[c.address] ?? null} />
       )}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { eth, pct, until, shortAddress, type ApiOrder } from "@market/protocol";
 import { TokenMedia, StepList, type Step, Button } from "@/components/ui";
 import { remaining as remainingOf, deadlineOf } from "@/lib/orderDisplay";
+import { OrderFrame } from "@/components/order";
 import styles from "./AcceptOffer.module.css";
 
 export type EligibleNft = { tokenId: string; mediaSrc?: string | null; note?: string };
@@ -58,11 +59,12 @@ export function AcceptOffer({
   const tok = selected ? `#${selected}` : "the NFT";
 
   const steps: Step[] = stepsOverride ?? [
-    { label: `Approve ${tok} for offers`, state: approved ? "done" : step === 0 ? "active" : "todo" },
-    { label: `Sell ${tok}, ETH to your wallet`, state: step === 1 ? "active" : "todo" },
+    { label: `Allow offers to take ${tok}`, state: approved ? "done" : step === 0 ? "active" : "todo" },
+    { label: `Accept ${eth(breakdown.offer)} ETH`, state: step === 1 ? "active" : "todo" },
   ];
 
   return (
+    <OrderFrame noun="Offer" address={offer.address} owner={offer.owner}>
     <div className={styles.panel}>
       <div className={styles.lead}>Offer for {target}</div>
       <div className={styles.amount}>
@@ -72,7 +74,7 @@ export function AcceptOffer({
         From <span className={styles.mono}>{shortAddress(offer.owner)}</span> · {remaining} remaining · {expText}
       </div>
 
-      <div className={styles.chooseLabel}>Choose an NFT</div>
+      <div className={styles.chooseLabel}>Choose one of yours</div>
       <div className={styles.picker}>
         {eligible.map((e) => (
           <button
@@ -95,7 +97,7 @@ export function AcceptOffer({
 
       <div className={styles.breakdown}>
         <Row label="Offer" value={eth(breakdown.offer)} />
-        <Row label={`Artist royalty ${pct(breakdown.royaltyBps)}`} value={`−${eth(breakdown.royalty, "up")}`} />
+        <Row label={`Royalty ${pct(breakdown.royaltyBps)}`} value={`−${eth(breakdown.royalty, "up")}`} />
         <Row label="Market fee" value={`−${eth(breakdown.fee, "up")}`} />
         <div className={styles.receive}>
           <span>You receive</span>
@@ -108,18 +110,18 @@ export function AcceptOffer({
       <StepList steps={steps} className={styles.steps} />
 
       <div className={styles.note}>
-        Approval lets offers move {tok} only when you sell it yourself. Remove it any time. If the price or royalty
-        changes before this confirms, the sale stops instead of paying you less than {eth(breakdown.receive)}.
+        Stops if you would receive less than {eth(breakdown.receive)} ETH.
       </div>
 
       <div className={styles.cta}>
         {cta ?? (
           <Button size="desktop" block>
-            {approved ? `Sell ${tok}` : `Approve ${tok}`}
+            {approved ? `Accept ${eth(breakdown.offer)} ETH` : `Allow ${tok}`}
           </Button>
         )}
       </div>
     </div>
+    </OrderFrame>
   );
 }
 

@@ -1,4 +1,4 @@
-/* Design tokens — STYLE_GUIDE §2/§3/§4. Monochrome Square: no accent colour, radius 0. */
+/* Design tokens — STYLE_GUIDE §2/§3/§4. Monochrome Square, radius 0, one signal colour. */
 :root {
   /* Colour (STYLE_GUIDE §2) */
   --bg: #000000;
@@ -14,12 +14,15 @@
   --fill-media: #111111;
   --hover: #0d0d0d;
   --fill-group: #0a0a0a;
+  /* Marks only what is waiting for you: something to claim, withdraw, accept or use. Never on
+     buttons, never decorative, never for errors. Text on it is --on-signal. */
+  --signal: oklch(0.88 0.17 98);
+  --on-signal: #000000;
 
-  /* --font-ui / --font-mono are set on <html> by next/font (app/fonts.ts). */
+  /* --font-ui / --font-mono / --font-display are set on <html> by next/font (app/fonts.ts). */
 
   /* Type scale (STYLE_GUIDE §3). Every font-size in a module is one of these; scripts/check-styles.mjs
      enforces it. Body copy is Archivo; labels and meta are JetBrains Mono. */
-  --t-hero: 88px;
   --t-display: 64px;
   --t-section: 40px;
   --t-figure: 28px;
@@ -48,7 +51,7 @@
   /* Layout */
   --gutter: 40px;
   --radius: 0;
-  --topbar-h: 76px;
+  --topbar-h: 64px;
   --toolbar-h: 64px;
   --panel-w: 520px;
 }

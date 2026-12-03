@@ -53,7 +53,7 @@ export function CollectionListingsView({ nft, sort = "price_asc", view = "table"
         }
       />
       {items.length === 0 ? (
-        <Empty title="No listings" note="No tokens from this collection are listed right now." />
+        <Empty title="No listings" note="Nothing from this collection is listed." />
       ) : view === "grid" ? (
         <ListingsGrid orders={items} now={now} />
       ) : (

@@ -15,7 +15,6 @@ import {
   mineBlocks,
   waitFor,
   connect,
-  selectTab,
   eth,
 } from "./helpers";
 
@@ -29,13 +28,13 @@ test("taking back a listing returns the NFT", async ({ page }) => {
   await waitFor(() => positionsOf(ACC.me), (p) => p.listings.some((l) => lower(l.address) === lower(order)));
 
   await injectWallet(page);
-  await page.goto("/positions");
+  await page.goto(`/o/${order}`);
   await connect(page);
 
-  const row = page.locator('[role="row"]').filter({ hasText: `#${id}` }).first();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await row.getByRole("button", { name: /Take back/ }).click();
-  const confirm = page.getByRole("dialog").getByRole("button", { name: /Take back/ });
+  await page.getByLabel("More actions").click();
+  await page.getByRole("button", { name: /^Claim #/ }).click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: /^Claim #/ });
   await confirm.scrollIntoViewIfNeeded();
   expect(await confirm.evaluate(el => {
     const r = el.getBoundingClientRect();
@@ -54,12 +53,12 @@ test("cancel and withdraw an offer refunds the ETH", async ({ page }) => {
   await waitFor(() => positionsOf(ACC.me), (p) => p.offers.some((o) => lower(o.address) === lower(order)));
 
   await injectWallet(page);
-  await page.goto("/positions");
+  await page.goto(`/o/${order}`);
   await connect(page);
-  await selectTab(page, "Offers");
 
-  await page.getByRole("button", { name: /Cancel and refund 0\.333/ }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /Cancel and refund 0\.333/ }).click();
+  await page.getByLabel("More actions").click();
+  await page.getByRole("button", { name: "Cancel offer" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel offer" }).click();
 
   await waitFor(() => balance(order), (b) => b === 0n);
   expect(await balance(order)).toBe(0n);
@@ -73,12 +72,11 @@ test("add funds to an underfunded offer", async ({ page }) => {
   await waitFor(() => positionsOf(ACC.me), (p) => p.offers.some((o) => lower(o.address) === lower(order) && o.status === "underfunded"));
 
   await injectWallet(page);
-  await page.goto("/positions");
+  await page.goto("/yours");
   await connect(page);
-  await selectTab(page, "Offers");
 
-  const row = page.locator('[role="row"]').filter({ hasText: "0.37" }).first();
-  await row.getByRole("button", { name: "Add funds" }).click();
+  const row = page.locator("[data-order-row]").filter({ hasText: "0.37" }).first();
+  await row.getByRole("button", { name: "Add ETH" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Add/ }).click();
 
   await waitFor(() => balance(order), (b) => b > eth("1.5"));
@@ -91,10 +89,10 @@ test("remove an approve-all approval to the exchange", async ({ page }) => {
   expect(await isApprovedForAll(c.driftlines, ACC.me, EXCHANGE)).toBe(true);
 
   await injectWallet(page);
-  await page.goto("/positions");
+  await page.goto("/yours");
   await connect(page);
 
-  const item = page.locator("span").filter({ hasText: /Approval for all Driftlines/ }).first();
+  const item = page.locator("span").filter({ hasText: /All Driftlines NFTs/ }).first();
   await item.getByRole("button", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Remove approval/ }).click();
 

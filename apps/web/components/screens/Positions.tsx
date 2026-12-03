@@ -7,6 +7,7 @@ import { Row, HeaderRow, HeaderCell, TokenCell, PriceFigure, ProgressBar, Button
 import { priceNow, pricingText, pricingProgress, isChanging, isClosed, deadlineOf, remaining, shortId } from "@/lib/orderDisplay";
 import { EXPLORER } from "@/lib/deployment";
 import { cx } from "@/lib/cx";
+import { verb } from "@/lib/words";
 import common from "./common.module.css";
 import styles from "./Positions.module.css";
 
@@ -37,7 +38,7 @@ const LISTING_STATUS: Record<OrderStatus, string> = {
   sold: "Sold",
   sold_out: "Sold out",
   claimed: "Claimed",
-  executed: "Executed",
+  executed: "Used",
   cancelled: "Cancelled",
   invalid: "Invalid",
 };
@@ -45,26 +46,25 @@ const LISTING_STATUS: Record<OrderStatus, string> = {
 function listingActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
   const tok = `#${o.tokenId}`;
   if (isClosed(o) && !o.withdrawable) return [];
-  if (o.withdrawable) return [{ label: `Withdraw ${tok}`, primary: true, onClick: () => cb.onWithdraw?.(o) }];
+  if (o.withdrawable) return [{ label: verb.claim(tok), primary: true, onClick: () => cb.onWithdraw?.(o) }];
   if (o.status === "sold" || o.status === "claimed") return [];
   // You own the listing order's Actions token: claiming takes the NFT out, free (D516).
-  if (o.status === "not_for_sale") return [{ label: `Claim ${tok}`, primary: true, onClick: () => cb.onCancel?.(o) }];
-  // live, blocked, not_started: claim the NFT back; expired: finalize then recover (D15).
-  return [{ label: o.status === "expired" ? "Recover" : `Take back ${tok}`, onClick: () => cb.onCancel?.(o) }];
+  if (o.status === "not_for_sale") return [{ label: verb.claim(tok), primary: true, onClick: () => cb.onCancel?.(o) }];
+  // live, blocked, not_started: cancel then claim; expired: finalize then claim (D15). One verb.
+  return [{ label: verb.claim(tok), onClick: () => cb.onCancel?.(o) }];
 }
 
 function offerActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
-  const bal = eth(BigInt(o.balance));
-  if (o.withdrawable) return [{ label: `Withdraw ${bal} ETH`, primary: true, onClick: () => cb.onWithdraw?.(o) }];
+  if (o.withdrawable) return [{ label: verb.withdraw(BigInt(o.balance)), primary: true, onClick: () => cb.onWithdraw?.(o) }];
   if (o.status === "underfunded")
     return [
-      { label: "Add funds", primary: true, onClick: () => cb.onAddFunds?.(o) },
-      { label: "Cancel", onClick: () => cb.onCancel?.(o) },
+      { label: "Add ETH", primary: true, onClick: () => cb.onAddFunds?.(o) },
+      { label: verb.cancelOffer, onClick: () => cb.onCancel?.(o) },
     ];
   if (o.status === "expired")
-    return [{ label: `Withdraw ${bal} ETH`, primary: true, onClick: () => cb.onWithdraw?.(o) }];
+    return [{ label: verb.withdraw(BigInt(o.balance)), primary: true, onClick: () => cb.onWithdraw?.(o) }];
   if (o.status === "sold_out" || o.status === "cancelled" || o.status === "invalid") return [];
-  return [{ label: `Cancel and refund ${bal}`, onClick: () => cb.onCancel?.(o) }];
+  return [{ label: verb.cancelOffer, onClick: () => cb.onCancel?.(o) }];
 }
 
 const LISTING_COLS = "minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,1.4fr) minmax(0,1fr) 200px";
@@ -88,9 +88,9 @@ export function Positions(props: PositionsProps) {
 
       {/* Listings */}
       <section className={cx(styles.section, tab !== "listings" && styles.hideMobile)}>
-        <SectionHead title={`Listings ${listings.length}`} note="Close listings and recover transferable tokens" />
+        <SectionHead title={`Listings ${listings.length}`} note="Your NFTs in listings" />
         <HeaderRow columns={LISTING_COLS} className={styles.tableHead}>
-          <HeaderCell>Token</HeaderCell>
+          <HeaderCell>NFT</HeaderCell>
           <HeaderCell>Price</HeaderCell>
           <HeaderCell>Pricing</HeaderCell>
           <HeaderCell align="right">Status</HeaderCell>
@@ -116,7 +116,7 @@ export function Positions(props: PositionsProps) {
 
       {/* Offers */}
       <section className={cx(styles.section, styles.gap, tab !== "offers" && styles.hideMobile)}>
-        <SectionHead title={`Offers ${offers.length}`} note="Cancel, then withdraw unspent ETH: two confirmations" />
+        <SectionHead title={`Offers ${offers.length}`} note="ETH you have offered" />
         <HeaderRow columns={OFFER_COLS} className={styles.tableHead}>
           <HeaderCell>Offer</HeaderCell>
           <HeaderCell>For</HeaderCell>
@@ -155,7 +155,7 @@ export function Positions(props: PositionsProps) {
         <HeaderRow columns={ACT_COLS} className={styles.tableHead}>
           <HeaderCell>Date</HeaderCell>
           <HeaderCell>Event</HeaderCell>
-          <HeaderCell>Token</HeaderCell>
+          <HeaderCell>NFT</HeaderCell>
           <HeaderCell align="right">Amount</HeaderCell>
           <HeaderCell align="right">With</HeaderCell>
           <HeaderCell align="right">Tx</HeaderCell>
@@ -252,10 +252,10 @@ export function AddFundsSheet({
 }) {
   const [amount, setAmount] = useState(suggested !== undefined ? eth(suggested, "up") : "");
   return (
-    <Sheet open={open} title="Add funds" onClose={onClose}>
+    <Sheet open={open} title="Add ETH" onClose={onClose}>
       {order && (
         <div className={styles.addInfo}>
-          Topping up <Address value={order.address} explorer={EXPLORER} />. Holds {eth(BigInt(order.balance))} ETH now.
+          Offer <Address value={order.address} explorer={EXPLORER} /> holds {eth(BigInt(order.balance))} ETH.
         </div>
       )}
       <label className={styles.addLabel}>

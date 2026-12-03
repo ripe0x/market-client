@@ -21,7 +21,7 @@ export function ListingsTable({ orders, now, mediaOf, moreLabel, moreHref, onMor
   return (
     <Table>
       <HeaderRow columns={COLS}>
-        <HeaderCell>Token</HeaderCell>
+        <HeaderCell>NFT</HeaderCell>
         <HeaderCell>Price</HeaderCell>
         <HeaderCell>Pricing</HeaderCell>
         <HeaderCell align="right">Last sale</HeaderCell>

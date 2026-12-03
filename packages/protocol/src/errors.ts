@@ -104,7 +104,7 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "BelowMinProceeds":
       return "The price or royalty changed before this confirmed. Nothing was sold.";
     case "WrongToken":
-      return "This offer is for a different token.";
+      return "This offer is for a different NFT.";
     case "NotHeld":
       return ctx.kind === "bid" ? `You no longer hold ${ctx.token ?? "this NFT"}.` : "The order no longer holds this NFT.";
     case "NotEscrowed":
@@ -116,7 +116,7 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "FeeAboveMax":
       return `The trading fee (${pct(big(0))}) is above this ${thing}'s cap (${pct(big(1))}).`;
     case "UnexpectedValue":
-      return ctx.kind === "sale" ? "Claiming takes no ETH." : "A bid execution takes no ETH.";
+      return ctx.kind === "sale" ? "Claiming takes no ETH." : "Accepting an offer takes no ETH.";
     case "NotForSale":
       return ctx.owner ? `This ${thing} has no price set by you. Set a price to sell.` : `This ${thing} is not for sale right now.`;
     case "OwnerBuys":
@@ -128,7 +128,7 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "NotOwner":
       return "Only the owner of this order's Actions token can do that.";
     case "ActionNotLive":
-      return "The underlying action is no longer live, so its token can't move.";
+      return "The Actions token's order has ended, so it can't move.";
     case "ActionTimeLeft":
       return "The underlying action has less time left than required.";
     case "InvalidLifetime":

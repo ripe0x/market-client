@@ -3,7 +3,7 @@
 A portable visual system extracted from Market V1. It carries the look only: no site structure, content, or product logic. Paste this file into a new session and ask for the new site to be designed "following this style guide".
 
 ## 1. Character
-- Black ground, white ink, greys for hierarchy. **No accent colour.** Emphasis comes from size, weight and white-vs-grey, never hue.
+- Black ground, white ink, greys for hierarchy. Emphasis comes from size, weight and white-vs-grey. **One signal colour** marks only what is waiting for you (§2); it is never decoration.
 - **Square everything.** Border radius 0 on every element: buttons, inputs, images, toggles, cards.
 - **Hairlines, not boxes.** Structure comes from 1px dividers and alignment. Avoid filled cards, shadows, gradients, blur, glows.
 - **Extreme type contrast.** Very large, heavy, tightly tracked display type sits next to small mono labels. Little in between.
@@ -26,10 +26,13 @@ A portable visual system extracted from Market V1. It carries the look only: no 
 | fill-media | #111111 | Image placeholders / empty media |
 | hover | #0D0D0D | Row hover background |
 | fill-group | #0A0A0A | Group header rows inside tables |
+| signal | oklch(0.88 0.17 98) | Only "waiting for you": something to claim, withdraw, accept or use |
+| on-signal | #000000 | Text on the signal fill |
 
 Rules
 - Text on black: use #FFF, #B5B5B5 or #7A7A7A only. #555 and #3D3D3D are for non-essential labels and large display type.
 - Inverted elements (primary button, selected segment, highlighted row) are #FFF background with #000 text.
+- The signal is never on buttons, never decorative and never for errors. Text on it is #000.
 - If a status colour is ever unavoidable (error), use it on text only, sparingly. Prefer wording ("Expired 27 Oct" in #FFF vs muted grey for normal).
 
 ## 3. Typography
@@ -41,8 +44,7 @@ Every size is one token in `apps/web/app/tokens.css`; `pnpm --filter @market/web
 
 | Token | Size | Role | Font | Weight | Tracking | Line-height |
 |---|---|---|---|---|---|---|
-| `--t-hero` | 88px | Page title (token, collection) | Archivo | 800 | `--track-display` −0.05em | 0.9 |
-| `--t-display` | 64px | Giant tabs, big price figure | Archivo | 800 / 700 | `--track-display` | 0.9–1 |
+| `--t-display` | 64px | Page title (NFT, collection), giant tabs, big price figure | Archivo | 800 / 700 | `--track-display` −0.05em | 0.9–1 |
 | `--t-section` | 40px | Section title, mobile page title | Archivo | 800 | `--track-display` | 0.95 |
 | `--t-figure` | 28px | Figure, empty-state title, big-figure unit | Archivo | 700 | `--track-figure` −0.03em | 1.1 |
 | `--t-figure-sm` | 22px | Table figures, wordmark | Archivo | 700 | `--track-figure` | 1.1 |
@@ -68,7 +70,7 @@ Pairing patterns
 ## 5. Components
 
 **Buttons** (all radius 0)
-- Primary: bg #FFF, text #000, Archivo 700. Heights 40 (inline), 58 (mobile CTA), 64 (desktop CTA). Padding 0 20px. Label states the outcome ("Deposit and list #15").
+- Primary: bg #FFF, text #000, Archivo 700. Heights 40 (inline), 48 (secondary beside a CTA), 58 (mobile CTA), 64 (desktop CTA). Padding 0 20px. Label states the outcome ("Deposit and list #15").
 - Secondary: transparent, 1px #333 border, #FFF text. Hover → bg #FFF, text #000, border #FFF.
 - Text action: 14–15px #FFF or #7A7A7A, no border; underline 2px #FFF when it marks the current page.
 - Pill-free: never round, never add icons inside buttons except a trailing ▾ or ↗.
@@ -128,12 +130,13 @@ Pairing patterns
 ## 7. Writing style
 - Plain, factual, present tense. Say what will happen, in the user's terms: "Cancel any time to get it back."
 - Buttons name the exact outcome and amount where relevant.
-- Notes are one or two short sentences, muted grey, placed directly under the thing they explain.
+- Product copy states facts: one short sentence, muted grey, under the thing it concerns. Explanations of how something works go to the FAQ (`/faq`).
+- One word per idea: see `apps/web/lib/words.ts`. `lint:styles` fails on bare "token", "right", "ticket", "voucher", "residual" and "execute" in UI strings.
 - No exclamation marks, no marketing adjectives, no emoji.
 - Truncate long identifiers in the middle: `0x7a…e41`.
 
 ## 8. Don'ts
-- No colour accents, gradients, shadows, rounded corners, glassmorphism.
+- No colour accents beyond the signal, no gradients, shadows, rounded corners, glassmorphism.
 - No icon libraries or illustrated icons; use the text glyphs above.
 - No filled cards or boxed sections; use dividers and whitespace.
 - No mid-weight display type: headings are 800, figures 700.

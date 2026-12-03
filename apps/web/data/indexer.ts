@@ -42,6 +42,7 @@ export const paths = {
   offers: (nft: Address, p: { sort?: OfferSort; token?: string; at?: bigint; state?: "past" } = {}) => `/api/collections/${nft}/offers${qs(p)}`,
   token: (nft: Address, id: string) => `/api/tokens/${nft}/${id}`,
   order: (a: Address) => `/api/orders/${a}`,
+  account: (a: Address) => `/api/accounts/${a}`,
   positions: (a: Address) => `/api/accounts/${a}/positions`,
   activity: (a: Address, cursor?: string | null) => `/api/accounts/${a}/activity${qs({ cursor })}`,
   search: (q: string) => `/api/search${qs({ q })}`,

@@ -4,6 +4,7 @@ import { Logo } from "@/components/ui";
 import { SearchField } from "./SearchField";
 import { WalletButton } from "./WalletButton";
 import { MobileNav } from "./MobileNav";
+import { YoursLink } from "./YoursLink";
 import { Empty } from "@/components/screens/states";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { LEGACY_MARKET_URL } from "@/lib/env";
@@ -11,7 +12,7 @@ import styles from "./Chrome.module.css";
 
 export type MobileNavProps = React.ComponentProps<typeof MobileNav>;
 
-// App chrome. Desktop: the 76px top bar (STYLE_GUIDE §4). Mobile: either the root header
+// App chrome. Desktop: the 64px top bar (STYLE_GUIDE §4). Mobile: either the root header
 // (logo + account + full-width search) or a sub-screen MobileNav when `mobileNav` is given.
 export function Chrome({
   sellActive,
@@ -34,7 +35,8 @@ export function Chrome({
           <Link href="/sell" className={cx(styles.sell, sellActive && styles.sellActive)}>
             Sell
           </Link>
-          <Link href="/positions" className={styles.sell}>Positions</Link>
+          <YoursLink className={styles.sell} />
+          <Link href="/faq" className={styles.sell}>FAQ</Link>
           {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <a href={LEGACY_MARKET_URL} className={styles.sell}>Legacy positions</a> : null}
           <WalletButton />
         </div>
@@ -49,9 +51,10 @@ export function Chrome({
         <div className={styles.mobileOnly}>
           <div className={styles.mobileHead}>
             <Logo />
+            <YoursLink className={styles.mobileYours} />
             <WalletButton />
           </div>
-          <div className={styles.mobileSearch}><Link href="/positions">Positions</Link>
+          <div className={styles.mobileSearch}><Link href="/faq">FAQ</Link>
             {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <> · <a href={LEGACY_MARKET_URL}>Legacy positions</a></> : null}
             <SearchField mobile />
           </div>

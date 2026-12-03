@@ -20,7 +20,8 @@ test.describe("listing order's Actions token", () => {
     await injectWallet(page);
     await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
-    await page.getByRole("button", { name: "Buy the listing's Actions token only" }).click();
+    await page.getByRole("button", { name: /^Buy the Actions token for/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Buy the Actions token for/ }).click();
 
     await waitFor(() => actionsOwnerOf(order), (o) => lower(o) === lower(ACC.me));
     expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(order)); // the NFT stays in the order
@@ -32,8 +33,9 @@ test.describe("listing order's Actions token", () => {
     await waitFor(() => getToken(c.driftlines, id), (t) => t.listing?.status === "not_for_sale");
     await page.reload();
     await connect(page);
-    await expect(page.getByText("You own this listing's Actions token", { exact: false })).toBeVisible();
+    await expect(page.getByText("Yours to claim")).toBeVisible();
     await page.getByRole("button", { name: `Claim #${id}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: `Claim #${id}` }).click();
 
     await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(ACC.me));
     expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(ACC.me));
@@ -49,8 +51,9 @@ test.describe("listing order's Actions token", () => {
     await injectWallet(page);
     await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
-    await page.getByLabel("Asking price in ETH").fill("2");
-    await page.getByRole("button", { name: /Sell the listing's Actions token for 2/ }).click();
+    await page.getByRole("button", { name: "List the Actions token" }).click();
+    await page.getByRole("dialog").getByLabel("Amount in ETH").fill("2");
+    await page.getByRole("dialog").getByRole("button", { name: "Set the price" }).click();
     await waitFor(() => getToken(c.driftlines, id), (t) => t.listing?.status === "live");
 
     const me0 = await balance(ACC.me);

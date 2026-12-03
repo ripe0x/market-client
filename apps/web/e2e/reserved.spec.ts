@@ -1,4 +1,4 @@
-// Reserved actions via the local Artwork example, driven through /reserved. Issue a reserved
+// Reserved actions via the local Artwork example: issued on /reserved, used on /o/[address]. Issue a reserved
 // palette change (approve the Artwork token, then create, which reserves and activates in one call), execute a
 // chosen option for the exact price, and assert the on-chain palette changed. Then the same for the
 // renderer on the same token (independent scope). No mocks: real Artwork, real orders.
@@ -13,24 +13,24 @@ const ART_ID = 100n;
 async function issueAndExecute(page: import("@playwright/test").Page, kindLabel: "Palette" | "Renderer", choice: number) {
   await page.goto("/reserved");
   await connect(page);
-  await page.getByLabel("Artwork token id").fill(ART_ID.toString());
+  await page.getByLabel("Artwork NFT number").fill(ART_ID.toString());
   await page.getByLabel("Change kind").selectOption({ label: kindLabel });
   await page.getByLabel("Price in ETH").fill("0.1");
-  await page.getByLabel("Forwarded to the artist").fill("0.05");
-  await page.getByLabel("Deadline in hours").fill("24");
+  await page.getByLabel("Sent to Artwork").fill("0.05");
+  await page.getByLabel("Expires in hours").fill("24");
 
   const issue = page.getByRole("button", { name: "Create reserved action" });
   await expect(issue).toBeEnabled({ timeout: 20_000 }); // steps built from the form
   await issue.click();
 
   // Approve then create (two prompts, or one atomic batch), then navigate to the new reserved order.
-  await page.waitForURL(/\/reserved\/0x[0-9a-fA-F]{40}/, { timeout: 90_000 });
-  const order = new URL(page.url()).pathname.split("/reserved/")[1] as `0x${string}`;
+  await page.waitForURL(/\/o\/0x[0-9a-fA-F]{40}/, { timeout: 90_000 });
+  const order = new URL(page.url()).pathname.split("/o/")[1] as `0x${string}`;
   await waitFor(() => readOrder(pub, D, order).then((i) => i.state), (s) => s === OrderState.Live);
 
-  await page.getByLabel("Choice", { exact: true }).selectOption(String(choice));
-  await page.getByRole("button", { name: "Execute", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Execute for [\d.]+ ETH$/ }).click();
+  await page.getByRole("button", { name: `${kindLabel} ${choice}`, exact: true }).click();
+  await page.getByRole("button", { name: /^Change to (palette|renderer) \d+ for [\d.]+ ETH$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Change to (palette|renderer) \d+ for [\d.]+ ETH$/ }).click();
   await waitFor(() => readOrder(pub, D, order).then((i) => i.state), (s) => s === OrderState.Completed);
   return order;
 }

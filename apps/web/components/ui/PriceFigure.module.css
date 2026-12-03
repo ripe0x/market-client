@@ -21,6 +21,10 @@
   font-size: var(--t-figure-sm);
   letter-spacing: var(--track-figure);
 }
+.panel .num {
+  font-size: var(--t-figure);
+  letter-spacing: var(--track-figure);
+}
 .lg .num {
   font-size: var(--t-display);
   letter-spacing: var(--track-display);
@@ -29,6 +33,7 @@
 .md .unit {
   font-size: var(--t-small);
 }
+.panel .unit,
 .lg .unit {
   font-size: var(--t-figure);
 }

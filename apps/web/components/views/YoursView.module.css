@@ -1,0 +1,40 @@
+.top {
+  padding: var(--s-40) var(--gutter) var(--s-24);
+}
+.title {
+  /* Headlines from 28px up: Big Shoulders 800, uppercase (design pass §3.1). */
+  font-family: var(--font-display), var(--font-ui), sans-serif;
+  text-transform: uppercase;
+  margin: 0;
+  font-size: var(--t-display);
+  font-weight: 800;
+  letter-spacing: var(--track-display);
+  line-height: 1;
+}
+.summary {
+  margin: var(--s-12) 0 0;
+  color: var(--ink-3);
+  font-size: var(--t-body);
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-48);
+  margin-top: var(--s-32);
+}
+.stats .label {
+  margin-bottom: var(--s-8);
+}
+.group > :first-child {
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+.empty {
+  padding: var(--s-16) var(--gutter);
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.tabs {
+  margin: 0 var(--gutter) var(--s-24);
+  max-width: 720px;
+}

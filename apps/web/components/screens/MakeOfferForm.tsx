@@ -5,6 +5,7 @@ import { parseEther } from "viem";
 import { eth } from "@market/protocol";
 import { Segmented, Stepper, Button, TokenMedia } from "@/components/ui";
 import { cx } from "@/lib/cx";
+import { OrderFrame } from "@/components/order";
 import styles from "./MakeOfferForm.module.css";
 
 export type OfferExpires = "1D" | "3D" | "7D" | "30D" | "Never";
@@ -57,6 +58,7 @@ export function MakeOfferForm(props: MakeOfferFormProps) {
   const expiresOptions = (["1D", "3D", "7D", "30D", "Never"] as OfferExpires[]).map((e) => ({ value: e, label: e }));
 
   const form = (
+    <OrderFrame noun="Offer" draft>
     <div className={styles.panel}>
       <div className={styles.lead}>Make an offer</div>
       <div className={styles.title}>{targetName}</div>
@@ -109,6 +111,7 @@ export function MakeOfferForm(props: MakeOfferFormProps) {
 
       <div className={styles.cta}>{props.cta ?? <Button size="desktop" block>Deposit {eth(total, "up")} ETH and offer</Button>}</div>
     </div>
+    </OrderFrame>
   );
 
   if (single) {

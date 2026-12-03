@@ -26,7 +26,10 @@
   color: var(--ink-2);
 }
 .title {
-  font-size: var(--t-hero);
+  /* Headlines from 28px up: Big Shoulders 800, uppercase (design pass §3.1). */
+  font-family: var(--font-display), var(--font-ui), sans-serif;
+  text-transform: uppercase;
+  font-size: var(--t-display);
   font-weight: 800;
   letter-spacing: var(--track-display);
   line-height: 0.9;
@@ -183,7 +186,7 @@
     padding: var(--s-24) var(--gutter);
   }
   .title {
-    font-size: var(--t-display);
+    font-size: var(--t-section);
   }
   .priceLabel {
     margin-top: var(--s-32);

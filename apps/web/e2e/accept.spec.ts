@@ -27,7 +27,9 @@ test("accept an offer: approve + sell; seller receives the proceeds, token deliv
   const proceeds = eth(proceedsStr);
 
   const before = await balance(ACC.me);
-  await page.getByRole("button", { name: /^Approve #/ }).click();
+  const allBefore = await isApprovedForAll(c.driftlines, ACC.me, EXCHANGE);
+  // Allow first on a fresh wallet; an earlier listing may already have approved ExchangeAction for all.
+  await page.getByRole("button", { name: /^(Allow #\d+|Accept [\d.]+ ETH)$/ }).click();
 
   // The offer delivers the token to its recipient (account 4) and pays the seller.
   await waitFor(() => ownerOf(c.driftlines, id), (o) => lower(o) === lower(OFFER_OWNER));
@@ -39,7 +41,7 @@ test("accept an offer: approve + sell; seller receives the proceeds, token deliv
   expect(delta <= proceeds).toBeTruthy();
   expect(delta > proceeds - eth("0.02")).toBeTruthy();
 
-  // The per-token approval clears itself on the sale; no approval-for-all leaked to ExchangeAction.
-  expect(await isApprovedForAll(c.driftlines, ACC.me, EXCHANGE)).toBe(false);
+  // The per-token approval clears itself on the sale; accepting never grants approval-for-all.
+  expect(await isApprovedForAll(c.driftlines, ACC.me, EXCHANGE)).toBe(allBefore);
   void getToken;
 });

@@ -10,6 +10,7 @@ import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
+import { verb } from "@/lib/words";
 import { acceptSteps, acceptQuote, isApprovedForBids } from "@/data/flows";
 
 type Owned = { nft: Address; tokenId: string; image: string | null }[];
@@ -62,7 +63,7 @@ export function AcceptView({ nft, order: orderAddr }: { nft: Address; order: Add
     <>
       <LagBanner />
       {eligible.length === 0 ? (
-        <Empty title="No eligible token" note="You don&apos;t hold an eligible token for this offer. Cancel a listing first to sell its NFT." />
+        <Empty title="No matching NFT" note="You hold no NFT this offer accepts. An NFT in a listing must be claimed first." />
       ) : (
         <AcceptOffer
           offer={order}
@@ -73,7 +74,7 @@ export function AcceptView({ nft, order: orderAddr }: { nft: Address; order: Add
           onSelect={setSelected}
           approved={approved}
           stepsOverride={uiSteps}
-          cta={<FlowButton flow={flow} label={approved ? `Sell ${tok}` : `Approve ${tok}`} onDone={() => router.push("/positions")} />}
+          cta={<FlowButton flow={flow} label={approved ? verb.accept(breakdown.offer) : `Allow ${tok}`} onDone={() => router.push("/yours")} />}
         />
       )}
     </>
