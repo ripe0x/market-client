@@ -2,6 +2,9 @@
   padding: var(--s-40) var(--gutter) var(--s-24);
 }
 .title {
+  /* Headlines from 28px up: Big Shoulders 800, uppercase (design pass §3.1). */
+  font-family: var(--font-display), var(--font-ui), sans-serif;
+  text-transform: uppercase;
   margin: 0;
   font-size: var(--t-display);
   font-weight: 800;
@@ -30,4 +33,8 @@
   padding: var(--s-16) var(--gutter);
   border-top: 1px solid var(--line);
   color: var(--ink-3);
+}
+.tabs {
+  margin: 0 var(--gutter) var(--s-24);
+  max-width: 720px;
 }

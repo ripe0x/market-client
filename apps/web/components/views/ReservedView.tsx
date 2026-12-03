@@ -3,8 +3,8 @@
 // The local Artwork reserved-action example: issue a reserved palette/renderer change (approve the
 // ReservedAction for the Artwork token, then create — one call that deploys, activates and has
 // Artwork reserve the operation for the order's own address), inspect a reserved order, execute it
-// with an allowed choice for the exact price, and clean up after termination. Reserved orders are
-// not in the indexer's positions, so discovery is by address (the issue flow hands you the new one).
+// with an allowed choice for the exact price. A reserved order lives at /o/[address], which uses it
+// through ReservedUse; ending, withdrawing and releasing come from the order model.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,23 +12,22 @@ import { useAccount, usePublicClient } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { getAddress, isAddress, decodeAbiParameters, type Address, type Hex } from "viem";
 import {
-  eth, until, sameAddress, shortAddress, isExpiredAt, decodeReservedConfig, readOrder, erc721Abi,
-  OrderState,
+  eth, sameAddress, shortAddress, decodeReservedConfig, type ApiOrder,
 } from "@market/protocol";
 import { Button, KeyValueRows, StepList } from "@/components/ui";
+import { OrderFrame } from "@/components/order";
 import { ConnectWallet, Empty, Loading } from "@/components/screens";
 import { useHead } from "@/data/hooks";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { FlowSheet } from "./FlowSheet";
 import {
   ArtworkKind, allowedChoices, artworkIssuanceSteps, executeArtworkSteps, artworkColor, artworkRenderer,
-  finalizeExpirySteps, releaseSteps, createdOrder,
+  createdOrder,
 } from "@/data/flows";
 import type { Step } from "@/data/txflow";
 import type { ExecutionMode } from "@/data/txflow";
 import { DEPLOYMENT as d, IS_ACTIONS, ARTWORK } from "@/lib/deployment";
 import { parseEth } from "@/lib/listingConfig";
-import { deadlineOf } from "@/lib/orderDisplay";
 import styles from "./Rights.module.css";
 
 const KIND_LABEL = ["Palette", "Renderer"];
@@ -89,7 +88,7 @@ export function ReservedView() {
       </header>
       <div className={styles.toolbar}>
         <input aria-label="Reserved order address" placeholder="Reserved order address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
-        {isAddress(lookup) ? <Button variant="text" href={`/reserved/${getAddress(lookup)}`}>Open the reserved action</Button> : null}
+        {isAddress(lookup) ? <Button variant="text" href={`/o/${getAddress(lookup)}`}>Open the reserved action</Button> : null}
       </div>
       {!address ? <ConnectWallet to="issue a reserved action" /> : (
         <div className={styles.layout}>
@@ -111,6 +110,7 @@ export function ReservedView() {
             <label className={styles.label}>Expires in hours<input aria-label="Expires in hours" inputMode="numeric" value={deadlineH} onChange={(e) => setDeadlineH(e.target.value)} /></label>
             <label className={styles.check}><input type="checkbox" checked={ownerOnly} onChange={(e) => setOwnerOnly(e.target.checked)} />Only its owner can use it</label>
           </div>
+          <OrderFrame noun="Reserved action" draft>
           <div className={styles.panel}>
             <h2>Reservation</h2>
             <KeyValueRows rows={[
@@ -126,109 +126,63 @@ export function ReservedView() {
               <label><input type="radio" name="reservedMode" checked={mode === "atomic"} onChange={() => setMode("atomic")} disabled={flow.running} />Atomic wallet batch</label>
             </div>
             <StepList steps={uiSteps} />
-            <FlowButton flow={flow} label="Create reserved action" disabled={!valid || !steps.length} onDone={() => { const order = address ? createdOrder(flow.receipts, address) : null; if (order) router.push(`/reserved/${order}`); }} />
+            <FlowButton flow={flow} label="Create reserved action" disabled={!valid || !steps.length} onDone={() => { const order = address ? createdOrder(flow.receipts, address) : null; if (order) router.push(`/o/${order}`); }} />
           </div>
+          </OrderFrame>
         </div>
       )}
     </>
   );
 }
 
-type Action = { title: string; label: string; steps: Step[] };
 
-export function ReservedDetailView({ order }: { order: Address }) {
-  const { address } = useAccount();
+/**
+ * The use panel of a live reserved action on /o (design pass 4H): choose one of the options the
+ * target allows, then one primary names the change and its price. Artwork only exposes option
+ * indexes, so they show as numbers (decision 5).
+ */
+export function ReservedUse({ order: o }: { order: ApiOrder }) {
   const pub = usePublicClient();
-  const now = useHead();
   const [choice, setChoice] = useState<number | null>(null);
-  const [action, setAction] = useState<Action | null>(null);
-
-  const q = useQuery({
-    queryKey: ["reserved", d.deploymentId, order],
-    enabled: !!pub && IS_ACTIONS,
-    retry: false,
-    refetchInterval: 4_000,
-    queryFn: async () => {
-      const info = await readOrder(pub!, d, order);
-      if (info.kind !== "reserved") throw new Error("This account is not a reserved action.");
-      const cfg = decodeReservedConfig(info.config);
-      const op = decodeOperation(cfg.operation as Hex);
-      const target = cfg.target;
-      const isArtwork = !!ARTWORK && sameAddress(target, ARTWORK);
-      const [curColor, curRenderer, owner] = await Promise.all([
-        isArtwork ? artworkColor(pub!, target, op.tokenId).catch(() => null) : Promise.resolve(null),
-        isArtwork ? artworkRenderer(pub!, target, op.tokenId).catch(() => null) : Promise.resolve(null),
-        pub!.readContract({ address: d.actions!, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(order)] }).catch(() => null),
-      ]);
-      return { info, cfg, op, isArtwork, curColor, curRenderer, owner };
-    },
-  });
-
-  if (!IS_ACTIONS) return <Empty title="Not available" note="This release has no reserved actions." />;
-  if (q.error) return <Empty title="Couldn&apos;t load" note={q.error.message} />;
-  if (!q.data) return <Loading />;
-  const { info, cfg, op, isArtwork, curColor, curRenderer } = q.data;
-  const o = { address: order, kind: "reserved", config: info.config, deadline: info.deadline.toString() } as unknown as import("@market/protocol").ApiOrder;
-  const expired = isExpiredAt(info.deadline, now);
-  const active = info.isLive && !expired;
-  const terminal = info.state >= OrderState.Completed;
-  const isResidual = sameAddress(address, info.residual);
-  const payee = cfg.ownerOnly ? info.issuer : (info.owner ?? info.residual);
-  const options = allowedChoices(op.allowed);
-  const run = (title: string, label: string, steps: Step[]) => setAction({ title, label, steps });
-
+  const [open, setOpen] = useState(false);
+  const cfg = decodeReservedConfig(o.config);
+  const op = decodeOperation(cfg.operation as Hex);
+  const isArtwork = !!ARTWORK && sameAddress(cfg.target, ARTWORK);
+  const current = useQuery({
+    queryKey: ["reserved-current", d.deploymentId, o.address],
+    enabled: !!pub && isArtwork,
+    refetchInterval: 12_000,
+    queryFn: () => (op.kind === ArtworkKind.Palette ? artworkColor : artworkRenderer)(pub!, cfg.target, op.tokenId).catch(() => null),
+  }).data;
+  if (!isArtwork) return null;
+  const kind = KIND_LABEL[op.kind] ?? "Option";
+  const label = choice === null ? null : `Change to ${kind.toLowerCase()} ${choice} for ${eth(cfg.price, "up")} ETH`;
   return (
-    <>
-      <header className={styles.header}>
-        <Link href="/reserved">← Reserved actions</Link>
-        <h1>{isArtwork ? `${KIND_LABEL[op.kind]} change · Artwork #${op.tokenId.toString()}` : "Reserved action"}</h1>
-        <p>Expires: {info.deadline === 0n ? "Never" : until(deadlineOf(o), now)}</p>
-        <p className={styles.mono}>{order}</p>
-      </header>
-      <div className={styles.layout}>
-        <div className={styles.main}>
-          <section className={styles.section}>
-            <h2>Terms</h2>
-            <KeyValueRows rows={[
-              { key: "State", value: expired && info.state < OrderState.Completed ? "Expired" : ["Not created", "Live", "Used", "Cancelled", "Expired"][info.state] ?? String(info.state) },
-              { key: "Target", value: <span className={styles.mono}>{cfg.target}</span> },
-              { key: "Each use pays", value: `${eth(cfg.price, "up")} ETH` },
-              { key: "Sent to the target", value: `${eth(cfg.targetValue, "up")} ETH` },
-              { key: "Who can use it", value: cfg.ownerOnly ? "Its owner" : "Anyone" },
-              { key: "Credited to", value: <span className={styles.mono}>{payee}</span> },
-              ...(isArtwork ? [
-                { key: "Change", value: `${KIND_LABEL[op.kind]} → one of ${options.join(", ")}` },
-                { key: "Current palette", value: curColor != null ? String(curColor) : "—" },
-                { key: "Current renderer", value: curRenderer != null ? String(curRenderer) : "—" },
-              ] : []),
-            ]} />
-          </section>
-        </div>
-        <div className={styles.panel}>
-          {active ? (
-            <section className={styles.section}>
-              <h2>Use</h2>
-              <label className={styles.label}>Choice<select aria-label="Choice" value={choice ?? ""} onChange={(e) => setChoice(e.target.value === "" ? null : Number(e.target.value))}><option value="">Choose an option</option>{options.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-              <p className={styles.note}>Costs {eth(cfg.price, "up")} ETH.{cfg.ownerOnly ? " Only its owner can use it." : ""}</p>
-              <Button disabled={choice === null} onClick={() => choice !== null && run("Use", `Change ${KIND_LABEL[op.kind]?.toLowerCase() ?? "it"} for ${eth(cfg.price, "up")} ETH`, executeArtworkSteps(o, choice, cfg.price))}>{`Change ${KIND_LABEL[op.kind]?.toLowerCase() ?? "it"} for ${eth(cfg.price, "up")} ETH`}</Button>
-            </section>
-          ) : null}
-          {expired && info.state < OrderState.Completed ? (
-            <section className={styles.section}>
-              <h2>Expiry</h2>
-              <p className={styles.note}>Expired. Anyone can close it.</p>
-              <Button onClick={() => run("Close", "Close the expired order", finalizeExpirySteps(o))}>Close the expired order</Button>
-            </section>
-          ) : null}
-          {terminal && isResidual && info.freeBalance > 0n ? (
-            <section className={styles.section}>
-              <h2>Release</h2>
-              <Button variant="secondary" onClick={() => run("Release", "Release the reservation", releaseSteps(o, info.residual!))}>Release the reservation</Button>
-            </section>
-          ) : null}
-        </div>
+    <div className={styles.use}>
+      <div className="label">Choose a {kind.toLowerCase()}</div>
+      <div className={styles.options}>
+        {allowedChoices(op.allowed).map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={styles.option}
+            aria-pressed={choice === c}
+            aria-label={`${kind} ${c}`}
+            onClick={() => setChoice(c)}
+          >
+            <b>{c}</b>
+            <span>{choice === c ? "Selected" : current != null && Number(current) === c ? "Now" : ""}</span>
+          </button>
+        ))}
       </div>
-      {action ? <FlowSheet title={action.title} ctaLabel={action.label} ctx={{ kind: "reserved" }} steps={action.steps} onClose={() => setAction(null)} /> : null}
-    </>
+      {label && (
+        <Button size="desktop" block onClick={() => setOpen(true)}>
+          {label}
+        </Button>
+      )}
+      {open && label && choice !== null && (
+        <FlowSheet title={label} ctaLabel={label} ctx={{ kind: "reserved" }} steps={executeArtworkSteps(o, choice, cfg.price)} onClose={() => setOpen(false)} />
+      )}
+    </div>
   );
 }

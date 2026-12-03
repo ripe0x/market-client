@@ -130,7 +130,7 @@ export type ApiSearch = {
 
 /** Credit balances and history for a backing account, served even after its token burns. */
 export type ApiCredit = { beneficiary: Address; amount: Wei };
-export type ApiAccountEvent = { id: string; kind: string; timestamp: number; block: string; tx: Hex; actor?: Address; recipient?: Address; beneficiary?: Address; amount?: string };
+export type ApiAccountEvent = { id: string; kind: string; timestamp: number; block: string; tx: Hex; actor?: Address; from?: Address; to?: Address; recipient?: Address; beneficiary?: Address; amount?: string };
 export type ApiAccount = ApiOrder & { credits: ApiCredit[]; history: ApiAccountEvent[] };
 
 export const toSchedule = (s: ApiSchedule): Schedule => ({

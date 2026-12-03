@@ -29,7 +29,7 @@ export type Tag = { weight: Weight; text: string };
 /** Outcomes, rendered as labels by lib/words.ts. */
 export type Verb =
   | "buy" | "buyActionsToken" | "makeOffer" | "claim" | "withdraw" | "list" | "listActionsToken"
-  | "changePrice" | "unlist" | "accept" | "addEth" | "cancelOffer" | "use" | "cancel";
+  | "changePrice" | "unlist" | "accept" | "addEth" | "cancelOffer" | "use" | "cancel" | "release";
 
 /** Candidates by rung: `waiting` is rung 1, `main` rung 2, `quiet` never leads. */
 export type Candidates = { tag: Tag; waiting?: Verb; main?: Verb; quiet?: Verb[] };

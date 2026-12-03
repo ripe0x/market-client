@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { archivo, jetBrainsMono } from "./fonts";
+import { archivo, bigShoulders, jetBrainsMono } from "./fonts";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -13,7 +13,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The nonce set in middleware; passed to Providers so wagmi/RainbowKit style/script tags carry it.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" className={`${archivo.variable} ${jetBrainsMono.variable}`}>
+    <html lang="en" className={`${archivo.variable} ${jetBrainsMono.variable} ${bigShoulders.variable}`}>
       <body>
         <Providers nonce={nonce}>{children}</Providers>
       </body>

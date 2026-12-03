@@ -52,5 +52,6 @@ export function verbLabel(v: Verb, o: ApiOrder, now: bigint): string {
     case "cancelOffer": return verb.cancelOffer;
     case "use": return o.priceNow ? `Use for ${eth(BigInt(o.priceNow), "up")} ETH` : "Use";
     case "cancel": return "Cancel";
+    case "release": return "Release the reservation";
   }
 }

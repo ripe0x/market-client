@@ -5,7 +5,7 @@ import type { Address } from "viem";
 import type { ApiOrder, ErrorContext } from "@market/protocol";
 import { FlowSheet, type FlowSpec } from "@/components/views/FlowSheet";
 import type { Step as FlowStep } from "@/data/txflow";
-import { buySteps, cancelAskSteps, cancelSteps, finalizeExpirySteps, setAskSteps, topUpSteps, withdrawSurplusSteps } from "@/data/flows";
+import { buySteps, cancelAskSteps, cancelSteps, finalizeExpirySteps, releaseSteps, setAskSteps, topUpSteps, withdrawSurplusSteps } from "@/data/flows";
 import { actionsFor, relationOf, specFor, stateOf, type Actions, type Verb } from "@/lib/orderModel";
 import { priceNow, remaining } from "@/lib/orderDisplay";
 import { verbLabel } from "@/lib/words";
@@ -28,6 +28,7 @@ export function OrderActions({
   fact,
   statusFact,
   children,
+  omit = [],
 }: {
   order: ApiOrder;
   viewer: Address | undefined;
@@ -39,8 +40,11 @@ export function OrderActions({
   statusFact?: React.ReactNode;
   /** The figure, drawn between the status line and the action bar (reading order, §3.3). */
   children?: React.ReactNode;
+  /** Verbs the page draws itself, such as a reserved action's use panel. */
+  omit?: Verb[];
 }) {
-  const { actions } = useOrderModel(o, viewer, now, holdsMatch);
+  const { actions: all } = useOrderModel(o, viewer, now, holdsMatch);
+  const actions = omit.length ? dropVerbs(all, omit) : all;
   const { bar, sheet } = useBoundActions(o, actions, viewer, now);
   return (
     <>
@@ -51,6 +55,14 @@ export function OrderActions({
     </>
   );
 }
+
+/** Rank again without `omit`, keeping the ladder's order. */
+const dropVerbs = (a: Actions, omit: Verb[]): Actions => {
+  const rest = [a.primary, a.secondary, ...a.more].filter((v): v is Verb => !!v && !omit.includes(v));
+  const primary = a.primary && !omit.includes(a.primary) ? a.primary : undefined;
+  const others = rest.filter((v) => v !== primary);
+  return { tag: a.tag, primary, secondary: others[0], more: others.slice(1) };
+};
 
 /** Bind ranked verbs to actions. "Buy the Actions token" leaves the bar for the quiet row (decision 3). */
 export function useBoundActions(o: ApiOrder, a: Actions, viewer: Address | undefined, now: bigint) {
@@ -100,7 +112,7 @@ function flowFor(v: Verb, o: ApiOrder, viewer: Address | undefined, now: bigint,
     case "buyActionsToken": return steps(buySteps(o, 0n, false), ctxOf(o, false));
     case "makeOffer": return `/c/${o.nft}/${o.tokenId}/offer`;
     case "accept": return `/c/${o.nft}/offers/${o.address}/sell`;
-    case "use": return `/reserved/${o.address}`;
+    case "use": return `/o/${o.address}#use`;
     case "claim":
     case "cancelOffer":
     case "cancel": return steps(cancelSteps(o));
@@ -110,6 +122,7 @@ function flowFor(v: Verb, o: ApiOrder, viewer: Address | undefined, now: bigint,
     case "changePrice": return setAsk(label);
     case "listActionsToken": return setAsk(label);
     case "list": return `/sell`;
+    case "release": return steps([...finalizeExpirySteps(o), ...releaseSteps(o, viewer!)]);
     case "addEth": {
       const need = priceNow(o, now) * BigInt(remaining(o)) - BigInt(o.balance);
       return { title: label, ctaLabel: label, ctx: owner, amount: { suggested: need > 0n ? need : 0n, build: (x) => topUpSteps(o, x) } };

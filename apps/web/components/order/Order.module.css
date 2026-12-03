@@ -244,3 +244,12 @@
   margin-top: var(--s-40);
   padding-bottom: var(--s-12);
 }
+@media (max-width: 767px) {
+  /* The figure and its fact line up on the right edge, under the action's right edge. */
+  .rowFig,
+  .rowFig .figure {
+    display: grid;
+    justify-items: end;
+    text-align: right;
+  }
+}

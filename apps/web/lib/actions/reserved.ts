@@ -1,4 +1,4 @@
-import { endedTag, tag, type ActionSpec } from "../orderModel";
+import { endedTag, tag, type ActionSpec, type Verb } from "../orderModel";
 
 /** ReservedAction: one change a target reserved for this order. */
 export const reserved: ActionSpec = {
@@ -18,7 +18,12 @@ export const reserved: ActionSpec = {
             : { tag: tag("yours", "Yours"), main: "use", quiet: ["cancel"] };
         return ownerExecutes ? { tag: tag("closed", "Not for sale") } : { tag: tag("open", "Available"), main: "use" };
       case "ended_with_asset":
-        return owner ? { tag: tag("waiting", "Yours to withdraw"), waiting: "withdraw" } : { tag: tag("closed", "Ended") };
+        return owner
+          ? { tag: tag("waiting", "Yours to withdraw"), waiting: "withdraw", quiet: ["release"] }
+          : { tag: tag("closed", "Ended") };
+      case "ended":
+        // Canceled or expired unused: the target still holds the reservation until it is released.
+        return { tag: endedTag(state), ...(owner ? { quiet: ["release"] as Verb[] } : {}) };
       default:
         return { tag: endedTag(state) };
     }

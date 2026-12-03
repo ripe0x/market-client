@@ -19,7 +19,7 @@
   --signal: oklch(0.88 0.17 98);
   --on-signal: #000000;
 
-  /* --font-ui / --font-mono are set on <html> by next/font (app/fonts.ts). */
+  /* --font-ui / --font-mono / --font-display are set on <html> by next/font (app/fonts.ts). */
 
   /* Type scale (STYLE_GUIDE §3). Every font-size in a module is one of these; scripts/check-styles.mjs
      enforces it. Body copy is Archivo; labels and meta are JetBrains Mono. */

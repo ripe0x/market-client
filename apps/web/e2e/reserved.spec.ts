@@ -1,4 +1,4 @@
-// Reserved actions via the local Artwork example, driven through /reserved. Issue a reserved
+// Reserved actions via the local Artwork example: issued on /reserved, used on /o/[address]. Issue a reserved
 // palette change (approve the Artwork token, then create, which reserves and activates in one call), execute a
 // chosen option for the exact price, and assert the on-chain palette changed. Then the same for the
 // renderer on the same token (independent scope). No mocks: real Artwork, real orders.
@@ -24,13 +24,13 @@ async function issueAndExecute(page: import("@playwright/test").Page, kindLabel:
   await issue.click();
 
   // Approve then create (two prompts, or one atomic batch), then navigate to the new reserved order.
-  await page.waitForURL(/\/reserved\/0x[0-9a-fA-F]{40}/, { timeout: 90_000 });
-  const order = new URL(page.url()).pathname.split("/reserved/")[1] as `0x${string}`;
+  await page.waitForURL(/\/o\/0x[0-9a-fA-F]{40}/, { timeout: 90_000 });
+  const order = new URL(page.url()).pathname.split("/o/")[1] as `0x${string}`;
   await waitFor(() => readOrder(pub, D, order).then((i) => i.state), (s) => s === OrderState.Live);
 
-  await page.getByLabel("Choice", { exact: true }).selectOption(String(choice));
-  await page.getByRole("button", { name: /^Change (palette|renderer) for [\d.]+ ETH$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Change (palette|renderer) for [\d.]+ ETH$/ }).click();
+  await page.getByRole("button", { name: `${kindLabel} ${choice}`, exact: true }).click();
+  await page.getByRole("button", { name: /^Change to (palette|renderer) \d+ for [\d.]+ ETH$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Change to (palette|renderer) \d+ for [\d.]+ ETH$/ }).click();
   await waitFor(() => readOrder(pub, D, order).then((i) => i.state), (s) => s === OrderState.Completed);
   return order;
 }

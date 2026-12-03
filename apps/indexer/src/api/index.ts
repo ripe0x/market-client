@@ -166,6 +166,8 @@ function toAccountEvent(e: typeof accountEvent.$inferSelect): ApiAccountEvent {
   return {
     id: e.id, kind: e.kind, timestamp: Number(e.timestamp), block: e.block.toString(), tx: e.tx,
     ...(e.actor ? { actor: getAddress(e.actor) } : {}),
+    ...(e.from ? { from: getAddress(e.from) } : {}),
+    ...(e.to ? { to: getAddress(e.to) } : {}),
     ...(e.recipient ? { recipient: getAddress(e.recipient) } : {}),
     ...(e.beneficiary ? { beneficiary: getAddress(e.beneficiary) } : {}),
     ...(e.amount != null ? { amount: e.amount.toString() } : {}),

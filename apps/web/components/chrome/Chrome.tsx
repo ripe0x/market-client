@@ -51,9 +51,10 @@ export function Chrome({
         <div className={styles.mobileOnly}>
           <div className={styles.mobileHead}>
             <Logo />
+            <YoursLink className={styles.mobileYours} />
             <WalletButton />
           </div>
-          <div className={styles.mobileSearch}><YoursLink /> · <Link href="/faq">FAQ</Link>
+          <div className={styles.mobileSearch}><Link href="/faq">FAQ</Link>
             {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <> · <a href={LEGACY_MARKET_URL}>Legacy positions</a></> : null}
             <SearchField mobile />
           </div>

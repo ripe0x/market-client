@@ -87,6 +87,9 @@
   color: var(--ink-2);
 }
 .title {
+  /* Headlines from 28px up: Big Shoulders 800, uppercase (design pass §3.1). */
+  font-family: var(--font-display), var(--font-ui), sans-serif;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
   font-size: var(--t-section);
   font-weight: 800;

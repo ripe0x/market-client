@@ -262,7 +262,7 @@ export function acceptSteps(o: ApiOrder, tokenId: bigint, tokenLabel: string): S
   return [
     {
       key: "approve",
-      label: `Approve ${tokenLabel} for offers`,
+      label: `Allow offers to take ${tokenLabel}`,
       done: ({ pub, account }) => isApprovedForBids(pub, nft, account, tokenId),
       call: async ({ pub, account }) => {
         requireActions();
@@ -272,7 +272,7 @@ export function acceptSteps(o: ApiOrder, tokenId: bigint, tokenLabel: string): S
     },
     {
       key: "sell",
-      label: `Sell ${tokenLabel}, ETH to your wallet`,
+      label: `Accept the offer for ${tokenLabel}`,
       call: async ({ pub, account, batch }) => {
         requireActions();
         const info = await readOrder(pub, d, o.address, { kind: "bid" });

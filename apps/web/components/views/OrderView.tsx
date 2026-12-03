@@ -9,6 +9,7 @@ import { Loading, NotFound } from "@/components/screens";
 import { Figure, Head, OrderFrame, Terms, Timeline, type TimelineEvent } from "@/components/order";
 import { OrderActions, useOrderModel } from "@/components/order/OrderActions";
 import { LagBanner } from "@/components/app/Trading";
+import { ReservedUse } from "./ReservedView";
 import { useHead, useIndexer } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { deadlineOf, isChanging, pricingProgress, pricingText, priceNow, remaining, shortId } from "@/lib/orderDisplay";
@@ -27,14 +28,20 @@ export function OrderView({ address }: { address: Addr }) {
 }
 
 function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefined; now: bigint }) {
-  const { spec, relation } = useOrderModel(o, viewer, now);
+  const { spec, relation, state, actions } = useOrderModel(o, viewer, now);
+  // A live order shows its price; an ended one shows what it still holds, if anything.
+  const live = state === "open" || state === "held" || state === "not_started" || state === "stopped";
+  const usable = o.kind === "reserved" && actions.primary === "use";
   const you = (a: Addr) => (viewer && sameAddress(a, viewer) ? "You" : <Address value={a} explorer={EXPLORER} />);
   const what = o.tokenId
     ? o.anyToken
       ? `Any ${o.collectionName ?? "NFT"}`
       : `${o.collectionName ?? "NFT"} #${shortId(o.tokenId)}`
     : spec.noun;
-  const figure = spec.figure && (o.kind === "sale" || o.kind === "bid") ? priceNow(o, now) : o.priceNow ? BigInt(o.priceNow) : undefined;
+  const figure = !live
+    ? BigInt(o.balance) > 0n ? BigInt(o.balance) : undefined
+    : state === "held" ? undefined // bought and not for sale: no asking price applies
+    : (o.kind === "sale" || o.kind === "bid") ? priceNow(o, now) : o.priceNow ? BigInt(o.priceNow) : undefined;
   return (
     <>
       <LagBanner />
@@ -53,7 +60,8 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
             viewer={viewer}
             now={now}
             statusFact={issuedFact(o, viewer)}
-            fact={o.kind === "reserved" ? "The reserved action ends after one use." : undefined}
+            fact={usable ? "The reserved action ends after one use." : undefined}
+            omit={usable ? ["use"] : []}
           >
           {figure !== undefined && (
             <div className={styles.figure}>
@@ -61,9 +69,14 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
                 wei={figure}
                 round={o.kind === "sale" ? "up" : "down"}
                 size="panel"
-                move={o.kind === "reserved" ? "Per use" : (o.kind === "sale" || o.kind === "bid") && isChanging(o) ? pricingText(o, now) : null}
-                progress={(o.kind === "sale" || o.kind === "bid") && isChanging(o) ? pricingProgress(o, now) : undefined}
+                move={!live ? "Inside" : o.kind === "reserved" ? "Per use" : (o.kind === "sale" || o.kind === "bid") && isChanging(o) ? pricingText(o, now) : null}
+                progress={live && (o.kind === "sale" || o.kind === "bid") && isChanging(o) ? pricingProgress(o, now) : undefined}
               />
+            </div>
+          )}
+          {usable && (
+            <div id="use">
+              <ReservedUse order={o} />
             </div>
           )}
           </OrderActions>
@@ -138,8 +151,9 @@ const LABEL: Record<string, Partial<Record<ApiOrder["kind"], string>> & { any: s
 function toEvent(o: ApiOrder, e: ApiAccountEvent, viewer?: Addr): TimelineEvent {
   const l = LABEL[e.kind];
   const kind = l ? (l[o.kind] ?? l.any) : e.kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-  const to = e.recipient ?? e.beneficiary;
-  const party = to ? (viewer && sameAddress(to, viewer) ? "to you" : <>to <Address value={to} /></>) : null;
+  const who = (a: Addr) => (viewer && sameAddress(a, viewer) ? "you" : <Address value={a} />);
+  const to = e.to ?? e.recipient ?? e.beneficiary;
+  const party = e.from && e.to ? <>{who(e.from)} → {who(e.to)}</> : to ? <>to {who(to)}</> : null;
   return {
     kind,
     time: e.timestamp,

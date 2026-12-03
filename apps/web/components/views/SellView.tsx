@@ -270,7 +270,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
               onDone={() => {
                 if (bulkIds) {
                   setBulkIds(null);
-                  return router.push("/positions");
+                  return router.push("/yours");
                 }
                 try {
                   if (selNft && selId) localStorage.removeItem(KEY(address!, selNft, selId));
