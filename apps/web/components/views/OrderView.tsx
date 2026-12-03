@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import type { Address as Addr } from "viem";
-import { eth, pct, sameAddress, until, type ApiAccount, type ApiAccountEvent, type ApiOrder } from "@market/protocol";
+import { eth, pct, sameAddress, shortAddress, until, type ApiAccount, type ApiAccountEvent, type ApiOrder } from "@market/protocol";
 import { Address } from "@/components/ui";
 import { Loading, NotFound } from "@/components/screens";
 import { ActionsTokenArt, Figure, Head, OrderFrame, Terms, Timeline, type TimelineEvent } from "@/components/order";
@@ -47,15 +47,23 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
       <LagBanner />
       <div className={styles.wrap}>
         <OrderFrame noun={spec.noun} address={o.address} owner={o.owner} yours={relation === "owner"}>
-          {o.nft && o.tokenId && !o.anyToken ? (
-            <Link href={`/c/${o.nft}/${o.tokenId}`} className={styles.kicker}>
-              {o.collectionName ?? "Collection"} ↗
-            </Link>
-          ) : (
-            <div className={styles.kicker}>{spec.noun}</div>
-          )}
-          <h1 className={styles.title}>{what}</h1>
+          {/* The page is the order's Actions token: its own name and art, never the held NFT's, with
+              what it holds as a separate link (an Actions token is new to most people). */}
+          <div className={styles.kicker}>Actions token</div>
+          <h1 className={styles.title}>{`${spec.noun} ${shortAddress(o.address, 6, 4)}`}</h1>
           <ActionsTokenArt order={o.address} className={styles.art} link={false} />
+          {o.nft && o.tokenId && (o.kind === "sale" || o.kind === "bid") && (
+            <p className={styles.holds}>
+              {o.kind === "bid" ? "For" : live ? "Holds" : "Held"}{" "}
+              {o.anyToken ? what : <Link href={`/c/${o.nft}/${o.tokenId}`}>{what} ↗</Link>}
+            </p>
+          )}
+          <p className={styles.about}>
+            {live
+              ? `Whoever owns this Actions token owns the ${spec.noun.toLowerCase()}.`
+              : `The ${spec.noun.toLowerCase()} has ended. This Actions token is kept as its record.`}{" "}
+            <Link href="/faq">What is an Actions token?</Link>
+          </p>
           <OrderActions
             order={o}
             viewer={viewer}

@@ -27,3 +27,16 @@
   max-width: 320px;
   margin-top: var(--s-16);
 }
+
+.holds {
+  margin: var(--s-16) 0 0;
+  font-size: var(--t-body);
+}
+.about {
+  margin: var(--s-8) 0 0;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.about a {
+  text-decoration: underline;
+}
