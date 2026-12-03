@@ -2,7 +2,7 @@
 // Not imported by any shipped route.
 import { parseEther } from "viem";
 import { split, type ApiOrder, type ApiCollection, type ApiFill, type ApiSchedule } from "@market/protocol";
-import type { RoyaltyOption, SplitFigures } from "@/components/screens";
+import type { SplitFigures } from "@/components/screens";
 
 export const NOW = 1794873574n;
 
@@ -219,15 +219,6 @@ const splitFigs = (price: number): SplitFigures => {
 };
 export const CREATE_BREAKDOWN = { atStart: splitFigs(1.5), atEnd: splitFigs(1.0) };
 
-export const ROYALTY_OPTIONS: RoyaltyOption[] = [
-  { label: "Collection asks 5%", bps: 500 },
-  { label: "0%", bps: 0 },
-  { label: "2.5%", bps: 250 },
-  { label: "5%", bps: 500 },
-  { label: "7.5%", bps: 750 },
-  { label: "10%", bps: 1000 },
-  { label: "No limit", bps: 10000 },
-];
 
 // --- Make offer (screen 07) ---
 export const OFFER_LADDER = [

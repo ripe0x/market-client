@@ -143,39 +143,6 @@
   color: var(--ink-3);
 }
 
-.royaltyMenu {
-  position: relative;
-  font-size: var(--t-body);
-}
-.royaltyButton {
-  color: var(--ink);
-}
-.royaltyList {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  margin-top: var(--s-8);
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-}
-.royaltyOpt {
-  text-align: left;
-  padding: var(--s-12) var(--s-16);
-  font-size: var(--t-small);
-  color: var(--ink-2);
-}
-.royaltyOpt:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.royaltyOptActive {
-  color: var(--ink);
-}
-
 .chart {
   margin-top: var(--s-24);
 }

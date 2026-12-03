@@ -13,7 +13,7 @@ import {
   type ApiPositions,
   type CollectionKind,
 } from "@market/protocol";
-import { CreateListingForm, nftKey, nftName, ConnectWallet, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures, type RoyaltyOption } from "@/components/screens";
+import { CreateListingForm, nftKey, nftName, ConnectWallet, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures } from "@/components/screens";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
@@ -78,20 +78,16 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
 
   const [value, setValue] = useState<CreateListingValue>(DEFAULT);
   const [anchor, setAnchor] = useState<bigint>();
-  const royaltyTouched = useRef(false);
 
   // On token change: restore any saved draft (resume) or start fresh, anchoring the schedule to now.
   useEffect(() => {
     if (!address || !selNft || !selId) return;
-    royaltyTouched.current = false;
     let restored: { value?: CreateListingValue; anchor?: string } = {};
     try {
       const raw = localStorage.getItem(KEY(address!, selNft, selId));
       if (raw) restored = JSON.parse(raw);
     } catch {}
     setValue(restored.value ?? DEFAULT);
-    // A restored draft keeps the royalty limit it was saved with.
-    if (restored.value) royaltyTouched.current = true;
     setAnchor(restored.anchor ? BigInt(restored.anchor) : head);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, selNft, selId]);
@@ -104,39 +100,9 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     } catch {}
   }, [address, selNft, selId, value, anchor]);
 
-  // Collection royalty: default the limit (DECISIONS D3) and label the menu.
+  // The collection's royalty, for the breakdown label.
   const askedBps = useRoyaltyBps(selNft, selId);
-  useEffect(() => {
-    if (askedBps === undefined || royaltyTouched.current) return;
-    setValue((v) => ({ ...v, maxRoyaltyBps: askedBps ?? 0 }));
-    // Also on token change: the draft reset above sets the limit to 0, and two tokens of one
-    // collection usually ask the same royalty, so askedBps alone would not re-run this.
-  }, [askedBps, selNft, selId]);
-
-  // Refine the default to the ceil at both prices once we have live royalty reads.
-  useEffect(() => {
-    if (!pub || !selNft || !selId || royaltyTouched.current) return;
-    const start = parseEth(value.startPrice);
-    const end = value.changeOverTime ? parseEth(value.endPrice) : start;
-    if (start === 0n) return;
-    let live = true;
-    (async () => {
-      const [a, b] = await previewSplits(pub, selNft, BigInt(selId), [start, end]).catch(() => null) ?? [null];
-      if (live && a) {
-        const bps = Math.max(Number(royaltyBpsCeil(a.royaltyAsked, start)), b ? Number(royaltyBpsCeil(b.royaltyAsked, end)) : 0);
-        if (!royaltyTouched.current) setValue((v) => ({ ...v, maxRoyaltyBps: bps }));
-      }
-    })();
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pub, selNft, selId]);
-
-  const onChange = (next: CreateListingValue) => {
-    if (next.maxRoyaltyBps !== value.maxRoyaltyBps) royaltyTouched.current = true;
-    setValue(next);
-  };
+  const onChange = setValue;
 
   // Compatibility check for a manually entered (or any selected) collection.
   const [kind, setKind] = useState<CollectionKind | null>(null);
@@ -149,7 +115,12 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     };
   }, [pub, selNft]);
 
-  // Breakdown via previewSplits (fee from newOrderFeeBps, never hardcoded).
+  // Breakdown via previewSplits (fee from newOrderFeeBps, never hardcoded). The same reads set the
+  // royalty limit (DECISIONS D3): the collection's royalty at the listed prices, rounded up, so a
+  // sale is refused only if the collection raises its royalty after listing. `limitFor` names the
+  // prices the limit was computed for; listing waits until it matches the form.
+  const priceKey = `${selNft}:${selId}:${value.startPrice}:${value.changeOverTime ? value.endPrice : ""}`;
+  const [limitFor, setLimitFor] = useState<string>();
   const [breakdown, setBreakdown] = useState<{ atStart: SplitFigures; atEnd?: SplitFigures }>({ atStart: { salePrice: 0n, royalty: 0n, royaltyBps: 0, fee: 0n, receive: 0n } });
   useEffect(() => {
     if (!pub || !selNft || !selId) return;
@@ -161,6 +132,9 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
       const prices = value.changeOverTime ? [start, end] : [start];
       const rows = await previewSplits(pub, selNft, BigInt(selId), prices).catch(() => null);
       if (!live || !rows) return;
+      const limit = Math.max(...rows.map((r, i) => Number(royaltyBpsCeil(r.royaltyAsked, prices[i]!))));
+      setValue((v) => (v.maxRoyaltyBps === limit ? v : { ...v, maxRoyaltyBps: limit }));
+      setLimitFor(priceKey);
       const fig = (r: (typeof rows)[number]): SplitFigures => ({ salePrice: r.price, royalty: r.royalty, royaltyBps: askedBps ?? 0, fee: r.fee, receive: r.proceeds });
       setBreakdown(value.changeOverTime && rows[1] ? { atStart: fig(rows[0]!), atEnd: fig(rows[1]) } : { atStart: fig(rows[0]!) });
     })();
@@ -170,15 +144,6 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pub, selNft, selId, value.startPrice, value.endPrice, value.changeOverTime, askedBps]);
 
-  const royaltyOptions: RoyaltyOption[] = [
-    { label: askedBps ? `Collection asks ${askedBps / 100}%` : "Collection asks none", bps: askedBps ?? 0 },
-    { label: "0%", bps: 0 },
-    { label: "2.5%", bps: 250 },
-    { label: "5%", bps: 500 },
-    { label: "7.5%", bps: 750 },
-    { label: "10%", bps: 1000 },
-    { label: "No limit", bps: 10000 },
-  ];
 
   // Flow: approve the collection once (skipped when already approved), then list in one call.
   const [approved, setApproved] = useState(false);
@@ -197,6 +162,10 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
       : [];
   const flowSteps = items.length ? listingSteps(selNft!, "sale", items, approved, nameOf) : [];
   const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "sale", token: bulkIds ? `${bulkIds.length} NFTs` : tok });
+  // The NFT being listed, frozen while the flow runs: once it leaves the wallet the selection falls
+  // back to another NFT, and completion must still open the one that was listed.
+  const listing = useRef({ nft: selNft, id: selId });
+  if (!flow.running && !flow.done) listing.current = { nft: selNft, id: selId };
   const toggleBulk = (tid: string) =>
     setBulkIds((ids) => (ids!.includes(tid) ? (ids!.length > 1 ? ids!.filter((x) => x !== tid) : ids) : [...ids!, tid]));
 
@@ -214,7 +183,7 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const startOk = parseEth(value.startPrice) > 0n;
   const endOk = !value.changeOverTime || parseEth(value.endPrice) > 0n;
   const kindError = kind && kind !== "erc721" ? KIND_COPY[kind] : null;
-  const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length && askedBps !== undefined;
+  const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length && askedBps !== undefined && limitFor === priceKey;
 
   return (
     <>
@@ -240,8 +209,6 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
         value={value}
         onChange={onChange}
         breakdown={breakdown}
-        royaltyOptions={royaltyOptions}
-        collectionRoyaltyBps={askedBps}
         steps={uiSteps}
         walletFooter={
           <ManualEntry
@@ -273,10 +240,11 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
                   setBulkIds(null);
                   return router.push("/yours");
                 }
+                const { nft: n, id: t } = listing.current;
                 try {
-                  if (selNft && selId) localStorage.removeItem(KEY(address!, selNft, selId));
+                  if (n && t) localStorage.removeItem(KEY(address!, n, t));
                 } catch {}
-                if (selNft && selId) router.push(`/c/${selNft}/${selId}`);
+                if (n && t) router.push(`/c/${n}/${t}`);
               }}
             />
           </>

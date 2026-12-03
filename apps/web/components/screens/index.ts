@@ -14,7 +14,6 @@ export {
   type CreateListingFormProps,
   type WalletNft,
   type SplitFigures,
-  type RoyaltyOption,
   type Duration,
   type Expires,
 } from "./CreateListingForm";

@@ -34,8 +34,6 @@ export type WalletNft = {
   listed?: boolean;
 };
 
-export type RoyaltyOption = { label: string; bps: number };
-
 export type CreateListingFormProps = {
   now: bigint;
   walletNfts: WalletNft[];
@@ -48,8 +46,6 @@ export type CreateListingFormProps = {
   onChange?: (v: CreateListingValue) => void;
   /** Computed by the parent from feeBps/royaltyOf at each price (PLAN.md §5.3). */
   breakdown: { atStart: SplitFigures; atEnd?: SplitFigures };
-  royaltyOptions: RoyaltyOption[];
-  collectionRoyaltyBps?: number | null;
   /** Live StepList states from the tx flow; falls back to the default two todo steps. */
   steps?: Step[];
   cta?: React.ReactNode;
@@ -75,7 +71,7 @@ export const nftKey = (nft: string, tokenId: string) => `${nft.toLowerCase()}:${
 export const nftName = (n: Pick<WalletNft, "name" | "collectionName" | "tokenId">) => n.name || `${n.collectionName ?? "NFT"} #${n.tokenId}`;
 
 export function CreateListingForm(props: CreateListingFormProps) {
-  const { now, walletNfts, selectedKey, onSelect, value, onChange, breakdown, royaltyOptions } = props;
+  const { now, walletNfts, selectedKey, onSelect, value, onChange, breakdown } = props;
   const first = walletNfts.find((n) => !n.listed);
   const [internalSel, setInternalSel] = useState(selectedKey ?? (first && nftKey(first.nft, first.tokenId)));
   const selected = selectedKey ?? internalSel;
@@ -179,10 +175,6 @@ export function CreateListingForm(props: CreateListingFormProps) {
               aria-label="Expires"
             />
           </div>
-          <div className={styles.cellBaseline}>
-            <span className={styles.cellLabel}>Royalty limit</span>
-            <RoyaltyMenu options={royaltyOptions} value={value.maxRoyaltyBps} onChange={(v) => set("maxRoyaltyBps", v)} />
-          </div>
         </div>
 
         {value.changeOverTime && (
@@ -231,44 +223,6 @@ function PriceInput({ value, onChange }: { value: string; onChange: (v: string) 
         className={styles.priceField}
       />
       <span className={styles.unit}>ETH</span>
-    </span>
-  );
-}
-
-function RoyaltyMenu({
-  options,
-  value,
-  onChange,
-}: {
-  options: RoyaltyOption[];
-  value: number;
-  onChange: (bps: number) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find((o) => o.bps === value);
-  return (
-    <span className={styles.royaltyMenu}>
-      <button type="button" className={styles.royaltyButton} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        {value >= 10000 ? "No limit" : pct(value)}{" "}
-        <span className={styles.muted}>· {current?.label ?? "custom"} ▾</span>
-      </button>
-      {open && (
-        <span className={styles.royaltyList}>
-          {options.map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              className={cx(styles.royaltyOpt, o.bps === value && styles.royaltyOptActive)}
-              onClick={() => {
-                onChange(o.bps);
-                setOpen(false);
-              }}
-            >
-              {o.label}
-            </button>
-          ))}
-        </span>
-      )}
     </span>
   );
 }

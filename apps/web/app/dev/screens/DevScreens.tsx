@@ -238,8 +238,6 @@ function CreateListingDemo() {
       value={value}
       onChange={setValue}
       breakdown={value.changeOverTime ? fx.CREATE_BREAKDOWN : { atStart: fx.CREATE_BREAKDOWN.atStart }}
-      royaltyOptions={fx.ROYALTY_OPTIONS}
-      collectionRoyaltyBps={500}
     />
   );
 }
