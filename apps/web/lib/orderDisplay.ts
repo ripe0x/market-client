@@ -69,10 +69,10 @@ export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint):
   return `${moveWords(s, now).verb} to ${eth(s.endPrice)} ETH ${at}`;
 }
 
-/** Compact form for narrow cells: "↓ 0.80 by Sat 14:00"; null when the price no longer moves. */
+/** Under a price that moves: "↓ to 0.80" or "↑ to 2.00"; null when the price no longer moves. */
 export function pricingShort(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
-  const t = pricingText(o, now);
-  return t && t.replace(/^\w+ to /, `${moveWords(scheduleOf(o), now).arrow} `).replace(" ETH", "");
+  const s = scheduleOf(o);
+  return pricingText(o, now) && `${moveWords(s, now).arrow} to ${eth(s.endPrice)}`;
 }
 
 /** Share of the change completed, for the 72×2 progress bar. */

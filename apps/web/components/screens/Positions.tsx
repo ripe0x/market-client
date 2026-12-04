@@ -3,13 +3,13 @@ import Link from "next/link";
 
 import { useState } from "react";
 import { eth, when, shortAddress, sameAddress, type ApiOrder, type ApiFill, type OrderStatus } from "@market/protocol";
-import { Row, HeaderRow, HeaderCell, TokenCell, PriceFigure, Button, Sheet, Address } from "@/components/ui";
-import { priceNow, isClosed, deadlineOf, remaining, shortId } from "@/lib/orderDisplay";
+import { Row, HeaderRow, HeaderCell, TokenCell, Button, Sheet, Address } from "@/components/ui";
+import { isClosed, deadlineOf, remaining, shortId } from "@/lib/orderDisplay";
 import { EXPLORER } from "@/lib/deployment";
 import { cx } from "@/lib/cx";
 import { verb } from "@/lib/words";
 import common from "./common.module.css";
-import { PricingCell } from "./PricingCell";
+import { PriceCell } from "./PriceCell";
 import styles from "./Positions.module.css";
 
 type Action = { href?: string; label: string; primary?: boolean; onClick?: () => void };
@@ -67,7 +67,7 @@ function offerActions(o: ApiOrder, cb: PositionsCallbacks): Action[] {
   return [{ label: verb.cancelOffer, onClick: () => cb.onCancel?.(o) }];
 }
 
-const LISTING_COLS = "minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,1.4fr) minmax(0,1fr) 200px";
+const LISTING_COLS = "minmax(0,1.6fr) minmax(0,1.6fr) minmax(0,1fr) 200px";
 const OFFER_COLS = "minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 200px";
 const ACT_COLS = "minmax(0,0.8fr) minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1fr) 120px";
 
@@ -92,7 +92,6 @@ export function Positions(props: PositionsProps) {
         <HeaderRow columns={LISTING_COLS} className={styles.tableHead}>
           <HeaderCell>NFT</HeaderCell>
           <HeaderCell>Price</HeaderCell>
-          <HeaderCell>Pricing</HeaderCell>
           <HeaderCell align="right">Status</HeaderCell>
           <HeaderCell />
         </HeaderRow>
@@ -102,8 +101,7 @@ export function Positions(props: PositionsProps) {
           return (
             <Row key={o.address} columns={LISTING_COLS} height={76} className={styles.positionRow}>
               <TokenCell nft={o.nft} tokenId={o.tokenId} title={o.collectionName ?? "Collection"} meta={`#${shortId(o.tokenId ?? "")}`} size={48} />
-              <PriceFigure wei={priceNow(o, now)} />
-              <PricingCell order={o} now={now} />
+              <PriceCell order={o} now={now} />
               <span className={cx(common.right, attn ? common.ink : common.muted)}>{LISTING_STATUS[o.status]}</span>
               <Actions actions={acts} />
             </Row>
@@ -132,7 +130,7 @@ export function Positions(props: PositionsProps) {
           return (
             <Row key={o.address} columns={OFFER_COLS} height={72} className={styles.positionRow}>
               <span>
-                <PriceFigure wei={priceNow(o, now)} />
+                <PriceCell order={o} now={now} />
               </span>
               <span className={common.ink}>{o.anyToken ? `Any ${o.collectionName ?? "collection"}` : `#${o.tokenId}`}</span>
               <span className={common.right}>

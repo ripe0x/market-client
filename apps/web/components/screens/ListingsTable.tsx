@@ -1,11 +1,11 @@
 import { ago, type ApiOrder } from "@market/protocol";
-import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell, PriceFigure } from "@/components/ui";
-import { priceNow, shortId } from "@/lib/orderDisplay";
+import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell } from "@/components/ui";
+import { shortId } from "@/lib/orderDisplay";
 import { cx } from "@/lib/cx";
 import common from "./common.module.css";
-import { PricingCell } from "./PricingCell";
+import { PriceCell } from "./PriceCell";
 
-const COLS = "minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 88px";
+const COLS = "minmax(0,2fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 88px";
 
 export type ListingsTableProps = {
   orders: ApiOrder[];
@@ -15,14 +15,13 @@ export type ListingsTableProps = {
   onMore?: () => void;
 };
 
-// Screen 01 (README): Token | Price | Pricing | Last sale | Listed | Buy.
+// Screen 01 (README): Token | Price | Last sale | Listed | Buy.
 export function ListingsTable({ orders, now, moreLabel, moreHref, onMore }: ListingsTableProps) {
   return (
     <Table>
       <HeaderRow columns={COLS}>
         <HeaderCell>NFT</HeaderCell>
         <HeaderCell>Price</HeaderCell>
-        <HeaderCell>Pricing</HeaderCell>
         <HeaderCell align="right">Last sale</HeaderCell>
         <HeaderCell align="right" sorted="desc">
           Listed
@@ -39,8 +38,7 @@ export function ListingsTable({ orders, now, moreLabel, moreHref, onMore }: List
               meta={`#${shortId(o.tokenId ?? "")}`}
               href={href}
             />
-            <PriceFigure wei={priceNow(o, now)} round="up" />
-            <PricingCell order={o} now={now} />
+            <PriceCell order={o} now={now} />
             <span className={common.right}>—</span>
             <span className={cx(common.right, common.muted)}>{ago(o.createdAt, now)}</span>
             <a href={href} className={common.pill}>

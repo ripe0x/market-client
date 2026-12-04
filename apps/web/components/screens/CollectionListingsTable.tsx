@@ -1,13 +1,13 @@
 import { shortAddress, type ApiOrder } from "@market/protocol";
-import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell, PriceFigure } from "@/components/ui";
-import { priceNow, shortId } from "@/lib/orderDisplay";
+import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell } from "@/components/ui";
+import { shortId } from "@/lib/orderDisplay";
 import { cx } from "@/lib/cx";
 import common from "./common.module.css";
-import { PricingCell } from "./PricingCell";
+import { PriceCell } from "./PriceCell";
 
-const COLS = "minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 88px";
+const COLS = "minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 88px";
 
-// Screen 03 listings (README): Token (#id) | Price ↑ | Pricing | Last sale | Seller | Buy.
+// Screen 03 listings (README): Token (#id) | Price ↑ | Last sale | Seller | Buy.
 export function CollectionListingsTable({
   orders,
   now,
@@ -24,7 +24,6 @@ export function CollectionListingsTable({
       <HeaderRow columns={COLS}>
         <HeaderCell>NFT</HeaderCell>
         <HeaderCell sorted="asc">Price</HeaderCell>
-        <HeaderCell>Pricing</HeaderCell>
         <HeaderCell align="right">Last sale</HeaderCell>
         <HeaderCell align="right">Owner</HeaderCell>
         <HeaderCell />
@@ -34,8 +33,7 @@ export function CollectionListingsTable({
         return (
           <Row key={o.address} columns={COLS}>
             <TokenCell nft={o.nft} tokenId={o.tokenId} title={`#${shortId(o.tokenId ?? "")}`} href={href} />
-            <PriceFigure wei={priceNow(o, now)} round="up" />
-            <PricingCell order={o} now={now} />
+            <PriceCell order={o} now={now} />
             <span className={common.right}>—</span>
             <span className={cx(common.right, common.monoMeta)}>{shortAddress(o.owner)}</span>
             <a href={href} className={common.pill}>

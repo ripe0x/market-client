@@ -12,8 +12,8 @@ test("states direction, end price and time; nothing once the price no longer mov
   expect(pricingText(rising, 1500n)).toMatch(/^Rises to 2\.00 ETH by /);
   expect(pricingText(falling, 500n)).toMatch(/^Falls to 0\.80 ETH from /);
   expect(pricingText(falling, 2000n)).toBeNull();
-  expect(pricingShort(falling, 1500n)).toMatch(/^↓ 0\.80 by /);
-  expect(pricingShort(rising, 1500n)).toMatch(/^↑ 2\.00 by /);
+  expect(pricingShort(falling, 1500n)).toMatch(/^↓ to 0\.80$/);
+  expect(pricingShort(rising, 1500n)).toMatch(/^↑ to 2\.00$/);
   expect(pricingText(order(E("1"), E("1"), 0, 0), 1500n)).toBeNull();
 });
 
