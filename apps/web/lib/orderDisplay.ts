@@ -69,10 +69,26 @@ export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint):
   return `${moveWords(s, now).verb} to ${eth(s.endPrice)} ETH ${at}`;
 }
 
-/** Under a price that moves: "↓ to 0.80" or "↑ to 2.00"; null when the price no longer moves. */
-export function pricingShort(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
+/** A moving price on a low-to-high axis: the two prices, where the start and the current price sit
+ * (0 = low, 1 = high), which way it moves and its phase; null for a fixed price. */
+export function priceTrack(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint) {
   const s = scheduleOf(o);
-  return pricingText(o, now) && `${moveWords(s, now).arrow} to ${eth(s.endPrice)}`;
+  if (isFixed(s)) return null;
+  const down = isFalling(s);
+  const [low, high] = down ? [s.endPrice, s.startPrice] : [s.startPrice, s.endPrice];
+  const at = (p: bigint) => (high === low ? 0 : Number(((p - low) * 10_000n) / (high - low)) / 10_000);
+  const phase: "before" | "moving" | "ended" = now < s.startTime ? "before" : now >= s.endTime ? "ended" : "moving";
+  return { low, high, down, phase, start: at(s.startPrice), now: at(priceAt(s, now)) };
+}
+
+/** "Expires 16:40" (or "Expires Thu 16:40") when the listing ends within a day; else null. */
+export function expiresSoon(o: Pick<ApiOrder, "deadline">, now: bigint): string | null {
+  const d = deadlineOf(o);
+  if (d === 0n || d <= now || d - now > 86_400n) return null;
+  const t = new Date(Number(d) * 1000);
+  const same = new Date(Number(now) * 1000).toDateString() === t.toDateString();
+  const hm = t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Expires ${same ? hm : `${t.toLocaleDateString("en-GB", { weekday: "short" })} ${hm}`}`;
 }
 
 /** Share of the change completed, for the 72×2 progress bar. */

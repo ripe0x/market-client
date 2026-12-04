@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ApiOrder } from "@market/protocol";
-import { TokenMedia, PriceFigure } from "@/components/ui";
-import { priceNow, pricingShort } from "@/lib/orderDisplay";
+import { TokenMedia } from "@/components/ui";
 import styles from "./ListingsGrid.module.css";
+import { PriceCell } from "./PriceCell";
 
 // Screen 01 grid view (README): square media cards with 1px gutters.
 export function ListingsGrid({
@@ -23,9 +23,8 @@ export function ListingsGrid({
               {o.collectionName ?? "Collection"} <span className={styles.id}>#{o.tokenId}</span>
             </div>
             <div className={styles.price}>
-              <PriceFigure wei={priceNow(o, now)} round="up" size="sm" />
+              <PriceCell order={o} now={now} size="sm" />
             </div>
-            <div className={styles.pricing}>{pricingShort(o, now) ?? ""}</div>
           </Link>
         );
       })}
