@@ -242,7 +242,7 @@ export function OrderRow({
   );
 }
 
-export type TimelineEvent = { kind: string; detail?: React.ReactNode; time: number; tx?: string };
+export type TimelineEvent = { kind: string; detail?: React.ReactNode; time: number; tx?: string; href?: string };
 
 /** Past-tense event, parties, amount, time ↗. Same on NFT, order and ledger pages. */
 export function Timeline({ events, now }: { events: TimelineEvent[]; now: bigint }) {
@@ -250,7 +250,7 @@ export function Timeline({ events, now }: { events: TimelineEvent[]; now: bigint
     <div className={styles.timeline}>
       {events.map((e, i) => (
         <div key={`${e.tx ?? ""}-${e.kind}-${i}`} className={styles.event}>
-          <b>{e.kind}</b>
+          <b>{e.href ? <Link href={e.href}>{e.kind}</Link> : e.kind}</b>
           <span className={styles.fact}>{e.detail}</span>
           {EXPLORER && e.tx ? (
             <a className={styles.fact} href={`${EXPLORER}/tx/${e.tx}`} target="_blank" rel="noreferrer">

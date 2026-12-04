@@ -221,6 +221,7 @@ export function YoursView() {
               detail: `${eth(BigInt(f.price))} ETH`,
               time: f.timestamp,
               tx: f.tx,
+              href: `/c/${f.nft}/${f.tokenId}`,
             }))}
           />
           </div>
