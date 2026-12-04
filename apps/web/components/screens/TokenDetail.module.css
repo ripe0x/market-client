@@ -202,13 +202,3 @@
   }
 }
 
-.historyKind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-8);
-}
-.historyArt {
-  display: block;
-  width: 30px;
-  height: 42px;
-}

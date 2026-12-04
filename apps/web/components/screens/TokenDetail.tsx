@@ -59,8 +59,6 @@ export type TokenDetailProps = {
   cta?: React.ReactNode;
   /** Show the "You pay at most…" note; hide it when the listing isn't buyable. */
   payNote?: boolean;
-  /** Draws an order's Actions token in its history row. */
-  orderArt?: (order: Addr) => React.ReactNode;
   /** The Actions token of the order holding this NFT, as its on-chain tokenURI describes it. */
   actionsToken?: ActionsTokenCard | null;
   /** What it is to you: the order's tab and status line, drawn under the title (§3.3). */
@@ -68,7 +66,7 @@ export type TokenDetailProps = {
 };
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status, orderArt } =
+  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
     props;
   const royaltyText = royaltyBps ? pct(royaltyBps) : "None";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -196,10 +194,7 @@ export function TokenDetail(props: TokenDetailProps) {
               {historyError && <div className={styles.offerRow}>History unavailable.</div>}
               {history?.map((h) => (
                 <div key={`${h.tx}-${h.kind}-${h.to}`} className={styles.offerRow}>
-                  <span className={styles.historyKind}>
-                    <b>{h.kind}</b>
-                    {h.order && orderArt?.(h.order)}
-                  </span>
+                  <b>{h.order ? <Link href={`/o/${h.order}`}>{h.kind}</Link> : h.kind}</b>
                   <span className={styles.muted}>
                     {h.price !== undefined && <>{eth(h.price)} ETH · </>}
                     {h.kind !== "Minted" && <><Address value={h.from} /> → </>}

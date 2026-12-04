@@ -6,8 +6,7 @@ import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
 import { eth, pct, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Address as AddressText } from "@/components/ui";
-import { ActionBar, ActionsTokenArt, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
-import detailStyles from "@/components/screens/TokenDetail.module.css";
+import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
 import { useBoundActions, useOrderModel } from "@/components/order/OrderActions";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
@@ -157,7 +156,6 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         status={status}
         cta={cta}
         payNote={false}
-        orderArt={(order) => <ActionsTokenArt order={order} className={detailStyles.historyArt} />}
       />
     </>
   );
