@@ -1,6 +1,5 @@
 import { eth, type ApiOrder } from "@market/protocol";
 import { PriceFigure } from "@/components/ui";
-import { cx } from "@/lib/cx";
 import { expiresSoon, priceNow, pricingText, priceTrack } from "@/lib/orderDisplay";
 import styles from "./PriceCell.module.css";
 
@@ -17,25 +16,21 @@ export function PriceCell({ order, now, size = "md" }: { order: ApiOrder; now: b
   );
 }
 
-/** Low price on the left, high on the right. The travelled part is white; the marker points the way
- * the price moves; an ended change is a white line with a stop at the price it holds. */
+/** Arrow, start price, track, end price. The track is white up to a tick at how far along the
+ * change is; the end price, where it is heading, is white. */
 export function PriceTrack({ order, now, label }: { order: ApiOrder; now: bigint; label?: string | null }) {
   const t = priceTrack(order, now);
   if (!t) return null;
-  const pct = (x: number) => `${x * 100}%`;
-  const [a, b] = t.start < t.now ? [t.start, t.now] : [t.now, t.start];
+  const at = `${t.at * 100}%`;
   return (
-    <span className={styles.track} role="img" aria-label={label ?? `${eth(t.low)} to ${eth(t.high)} ETH`}>
-      <span className={cx(styles.end, t.down && styles.goal)}>{eth(t.low)}</span>
+    <span className={styles.track} role="img" aria-label={label ?? `${eth(t.from)} to ${eth(t.to)} ETH`}>
+      <span className={styles.arrow} aria-hidden>{t.down ? "↓" : "↑"}</span>
+      <span className={styles.from}>{eth(t.from)}</span>
       <span className={styles.axis}>
-        <span className={styles.travelled} style={{ left: pct(a), width: pct(b - a) }} />
-        {t.phase === "ended" ? (
-          <span className={styles.stop} style={{ left: pct(t.now) }} />
-        ) : (
-          <span className={cx(styles.marker, t.down ? styles.left : styles.right)} style={{ left: pct(t.now) }} />
-        )}
+        <span className={styles.travelled} style={{ width: at }} />
+        <span className={styles.tick} style={{ left: at }} />
       </span>
-      <span className={cx(styles.end, !t.down && styles.goal)}>{eth(t.high)}</span>
+      <span className={styles.to}>{eth(t.to)}</span>
     </span>
   );
 }

@@ -69,16 +69,12 @@ export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint):
   return `${moveWords(s, now).verb} to ${eth(s.endPrice)} ETH ${at}`;
 }
 
-/** A moving price on a low-to-high axis: the two prices, where the start and the current price sit
- * (0 = low, 1 = high), which way it moves and its phase; null for a fixed price. */
+/** A moving price from its start to its end price: which way it moves and how far along it is
+ * (0 before it starts, 1 once it ends); null for a fixed price. */
 export function priceTrack(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint) {
   const s = scheduleOf(o);
   if (isFixed(s)) return null;
-  const down = isFalling(s);
-  const [low, high] = down ? [s.endPrice, s.startPrice] : [s.startPrice, s.endPrice];
-  const at = (p: bigint) => (high === low ? 0 : Number(((p - low) * 10_000n) / (high - low)) / 10_000);
-  const phase: "before" | "moving" | "ended" = now < s.startTime ? "before" : now >= s.endTime ? "ended" : "moving";
-  return { low, high, down, phase, start: at(s.startPrice), now: at(priceAt(s, now)) };
+  return { from: s.startPrice, to: s.endPrice, down: isFalling(s), at: progress(s, now) };
 }
 
 /** "Expires 16:40" (or "Expires Thu 16:40") when the listing ends within a day; else null. */
