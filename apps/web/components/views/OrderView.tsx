@@ -38,6 +38,12 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
       ? `Any ${o.collectionName ?? "NFT"}`
       : `${o.collectionName ?? "NFT"} #${shortId(o.tokenId)}`
     : spec.noun;
+  // Back to what the order is about: its NFT, its collection, or the ledger.
+  const back = o.nft && o.tokenId && !o.anyToken
+    ? { href: `/c/${o.nft}/${o.tokenId}`, label: what }
+    : o.nft
+      ? { href: `/c/${o.nft}`, label: o.collectionName ?? "Collection" }
+      : { href: "/yours", label: "Yours" };
   const figure = !live
     ? BigInt(o.balance) > 0n ? BigInt(o.balance) : undefined
     : state === "held" ? undefined // bought and not for sale: no asking price applies
@@ -46,6 +52,7 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
     <>
       <LagBanner />
       <div className={styles.wrap}>
+        <Link className={styles.back} href={back.href}>← {back.label}</Link>
         <OrderFrame noun={spec.noun} address={o.address} owner={o.owner} yours={relation === "owner"}>
           {/* The page is the order's Actions token: its own name and art, never the held NFT's, with
               what it holds as a separate link (an Actions token is new to most people). */}
@@ -55,7 +62,7 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
           {o.nft && o.tokenId && (o.kind === "sale" || o.kind === "bid") && (
             <p className={styles.holds}>
               {o.kind === "bid" ? "For" : live ? "Holds" : "Held"}{" "}
-              {o.anyToken ? what : <Link href={`/c/${o.nft}/${o.tokenId}`}>{what} ↗</Link>}
+              {o.anyToken ? what : <Link href={`/c/${o.nft}/${o.tokenId}`}>{what}</Link>}
             </p>
           )}
           <p className={styles.about}>

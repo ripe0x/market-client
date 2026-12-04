@@ -2,6 +2,15 @@
   max-width: 640px;
   margin: var(--s-32) auto var(--s-64);
 }
+.back {
+  display: inline-block;
+  margin-bottom: var(--s-16);
+  color: var(--ink-3);
+  font-size: var(--t-small);
+}
+.back:hover {
+  color: var(--ink);
+}
 .kicker {
   color: var(--ink-3);
   font-size: var(--t-small);
