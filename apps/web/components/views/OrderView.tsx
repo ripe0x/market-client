@@ -32,7 +32,7 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
   // A live order shows its price; an ended one shows what it still holds, if anything.
   const live = state === "open" || state === "held" || state === "not_started" || state === "stopped";
   const usable = o.kind === "reserved" && actions.primary === "use";
-  const you = (a: Addr) => (viewer && sameAddress(a, viewer) ? "You" : <Address value={a} explorer={EXPLORER} />);
+  const you = (a: Addr) => (viewer && sameAddress(a, viewer) ? "You" : <Address value={a} account />);
   const what = o.tokenId
     ? o.anyToken
       ? `Any ${o.collectionName ?? "NFT"}`
@@ -143,7 +143,7 @@ function issuedFact(o: ApiOrder, viewer?: Addr) {
   const by = o.kind === "sale" ? "Listed by" : o.kind === "bid" ? "Offered by" : "Issued by";
   return (
     <>
-      {by} <Address value={o.issuer} />
+      {by} <Address value={o.issuer} account />
     </>
   );
 }
@@ -167,7 +167,7 @@ const LABEL: Record<string, Partial<Record<ApiOrder["kind"], string>> & { any: s
 function toEvent(o: ApiOrder, e: ApiAccountEvent, viewer?: Addr): TimelineEvent {
   const l = LABEL[e.kind];
   const kind = l ? (l[o.kind] ?? l.any) : e.kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-  const who = (a: Addr) => (viewer && sameAddress(a, viewer) ? "you" : <Address value={a} />);
+  const who = (a: Addr) => (viewer && sameAddress(a, viewer) ? "you" : <Address value={a} account />);
   const to = e.to ?? e.recipient ?? e.beneficiary;
   const party = e.from && e.to ? <>{who(e.from)} → {who(e.to)}</> : to ? <>to {who(to)}</> : null;
   return {

@@ -78,8 +78,8 @@ export function TokenDetail(props: TokenDetailProps) {
   const changing = s ? !isFixed(s) : false;
 
   const metaRows: KeyValueRow[] = [];
-  if (listed) metaRows.push({ key: "Owner", value: <Address value={order.owner} explorer={EXPLORER} /> });
-  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} explorer={EXPLORER} /> });
+  if (listed) metaRows.push({ key: "Owner", value: <Address value={order.owner} account /> });
+  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} account /> });
   metaRows.push({ key: "Royalty", value: royaltyText });
   if (listed || held)
     metaRows.push({
@@ -138,7 +138,7 @@ export function TokenDetail(props: TokenDetailProps) {
               {cta ?? (
                 <>
                   <Button size="desktop" block>
-                    {verb.buy(`#${tokenId}`, buyMaxPrice(s, now))}
+                    {verb.buy(buyMaxPrice(s, now))}
                   </Button>
                   <Button href={offerHref} variant="secondary" size="medium" block>
                     Make offer
@@ -169,7 +169,7 @@ export function TokenDetail(props: TokenDetailProps) {
           <>
             <div className={styles.offersHead}>
               <span className="label">Offers</span>
-              <span className={styles.muted}>{offers.length} active</span>
+              <span className={`label ${styles.muted}`}>{offers.length} active</span>
             </div>
             <div className={styles.offers}>
               {offers.map((o, i) => (
@@ -197,8 +197,12 @@ export function TokenDetail(props: TokenDetailProps) {
                   <b>{h.order ? <Link href={`/o/${h.order}`}>{h.kind}</Link> : h.kind}</b>
                   <span className={styles.muted}>
                     {h.price !== undefined && <>{eth(h.price)} ETH · </>}
-                    {h.kind !== "Minted" && <><Address value={h.from} /> → </>}
-                    <Address value={h.to} />
+                    {h.kind !== "Minted" && <><Address value={h.from} account /> → </>}
+                    {h.order && h.to.toLowerCase() === h.order.toLowerCase() ? (
+                      <Link href={`/o/${h.order}`}><Address value={h.to} /></Link>
+                    ) : (
+                      <Address value={h.to} account />
+                    )}
                   </span>
                   {EXPLORER ? (
                     <a className={styles.muted} href={`${EXPLORER}/tx/${h.tx}`} target="_blank" rel="noreferrer">

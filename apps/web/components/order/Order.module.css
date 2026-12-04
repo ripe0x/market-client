@@ -166,6 +166,23 @@
   color: var(--ink);
   font-weight: 500;
 }
+.tab a,
+.tab .tabValue {
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.tab a:hover,
+.tab .tabValue:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tabFlush {
+  padding-left: 0;
+  padding-right: 0;
+}
 
 .row {
   display: grid;

@@ -3,7 +3,7 @@
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
-import { eth, pct, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
+import { pct, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Address as AddressText } from "@/components/ui";
 import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
@@ -12,7 +12,7 @@ import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
-import { buyMaxPrice, deadlineOf, remaining, scheduleOf } from "@/lib/orderDisplay";
+import { deadlineOf, remaining, scheduleOf } from "@/lib/orderDisplay";
 import { verb } from "@/lib/words";
 
 const transferEvent = getAbiItem({ abi: erc721Abi, name: "Transfer" });
@@ -97,7 +97,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
     const o: ApiOrder = royaltyBlocked && listing.status === "live" ? { ...listing, status: "blocked" } : listing;
     status = (
       <>
-        <ActionsTokenTab noun="Listing" address={o.address} owner={o.owner} yours={!!address && sameAddress(o.owner, address)} />
+        <ActionsTokenTab noun="Listing" address={o.address} owner={o.owner} ownerLabel="Listed by" yours={!!address && sameAddress(o.owner, address)} flush />
         <ListingStatus o={o} viewer={address} now={now} />
         {royaltyBlocked && (
           <Notice label="Royalty above the owner's limit">
@@ -122,7 +122,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
       <ActionBar primary={list} />
     );
   } else {
-    status = <StatusLine tag={{ weight: "closed", text: "Not for sale" }} fact={holder ? <>In <AddressText value={holder} />{"'s wallet"}</> : undefined} />;
+    status = <StatusLine tag={{ weight: "closed", text: "Not for sale" }} fact={holder ? <>In <AddressText value={holder} account />{"'s wallet"}</> : undefined} />;
     cta = <ActionBar secondary={{ label: "Make offer", href: `/c/${nft}/${tokenId}/offer` }} />;
   }
 
@@ -163,24 +163,18 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
 
 function ListingStatus({ o, viewer, now }: { o: ApiOrder; viewer: Address | undefined; now: bigint }) {
   const { actions } = useOrderModel(o, viewer, now);
-  const fact =
-    o.status === "not_started"
-      ? `Starts ${when(scheduleOf(o).startTime, now)}`
-      : viewer && sameAddress(o.issuer, viewer)
-        ? undefined
-        : <>Listed by <AddressText value={o.issuer} /></>;
+  const fact = o.status === "not_started" ? `Starts ${when(scheduleOf(o).startTime, now)}` : undefined;
+  // A plain "For sale" says nothing the price and Buy button don't; the lister is in the tab.
+  if (actions.tag.weight === "open" && !fact) return null;
   return <StatusLine tag={actions.tag} fact={fact} />;
 }
 
 function ListingBar({ o, viewer, now }: { o: ApiOrder; viewer: Address | undefined; now: bigint }) {
   const { actions } = useOrderModel(o, viewer, now);
   const { bar, sheet } = useBoundActions(o, actions, viewer, now);
-  // A listed Actions token always claims on purchase, so it has no separate Actions token sale.
-  if (o.isActionsCollection) bar.quiet = undefined;
-  const pays = actions.primary === "buy" ? `You pay at most ${eth(buyMaxPrice(scheduleOf(o), now), "up")} ETH, plus network gas.` : undefined;
   return (
     <>
-      <ActionBar {...bar} fact={bar.fact ?? pays} />
+      <ActionBar {...bar} />
       {sheet}
     </>
   );

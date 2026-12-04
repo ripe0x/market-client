@@ -86,7 +86,8 @@ export function useBoundActions(o: ApiOrder, a: Actions, viewer: Address | undef
       primary: lead ? bind(lead) : undefined,
       secondary: rest[0] ? bind(rest[0]) : undefined,
       more: rest.slice(1).map(bind),
-      quiet: [a.primary, a.secondary, ...a.more].includes("buyActionsToken") ? bind("buyActionsToken") : undefined,
+      // Hidden for now (owner, 2026-12-04): buying only a listing's Actions token has no button.
+      quiet: undefined,
       fact: short ? `Not enough ETH. Your wallet has ${eth(balance!)} ETH.` : undefined,
     },
     sheet: open && <FlowSheet {...open} onClose={() => setOpen(null)} />,

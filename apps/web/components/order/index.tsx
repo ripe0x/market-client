@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { shortAddress, when } from "@market/protocol";
-import { Button, KeyValueRows, PriceFigure, ProgressBar } from "@/components/ui";
+import { Address, Button, KeyValueRows, PriceFigure, ProgressBar } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { EXPLORER } from "@/lib/deployment";
 import type { Tag as TagT } from "@/lib/orderModel";
@@ -139,31 +139,38 @@ export function More({ items }: { items: BarAction[] }) {
   );
 }
 
-/** The tab: kind, order address, owner. Alone, it stands for an Actions token anywhere. */
+/** The tab: kind and order address, owner. Alone, it stands for an Actions token anywhere. Label
+ * and value pairs share one type: muted label, ink value, each value a link. */
 export function ActionsTokenTab({
   noun,
   address,
   owner,
   yours,
+  ownerLabel = "Owner",
+  flush,
 }: {
   noun: string;
   address: string;
   /** Owner address, or null when unknown. */
   owner?: string | null;
-  /** The viewer owns it: "Owner you" in the signal. */
+  /** The viewer owns it: "you" in the signal. */
   yours?: boolean;
+  ownerLabel?: string;
+  /** No side padding, so it aligns with the text above it outside a frame. */
+  flush?: boolean;
 }) {
   return (
-    <Link href={`/o/${address}`} className={cx(styles.tab, yours && styles.tabYours)}>
+    <div className={cx(styles.tab, yours && styles.tabYours, flush && styles.tabFlush)}>
       <span>
-        {noun} · {shortAddress(address)}
+        {noun} <Link href={`/o/${address}`}>{shortAddress(address)}</Link>
       </span>
       {owner !== undefined && (
         <span className={styles.tabOwner}>
-          Owner <b>{yours ? "you" : owner ? shortAddress(owner) : "—"}</b>
+          {ownerLabel}{" "}
+          {yours ? <b>you</b> : owner ? <Address value={owner} account className={styles.tabValue} /> : <b>—</b>}
         </span>
       )}
-    </Link>
+    </div>
   );
 }
 
