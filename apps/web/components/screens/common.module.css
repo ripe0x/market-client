@@ -10,14 +10,6 @@
   color: var(--ink);
 }
 
-/* Pricing cell: label line + progress bar (README 01). */
-.pricing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-8);
-  min-width: 0;
-}
-
 /* In-row action affordance (the row/token already links; these are visual or small links). */
 .pill {
   justify-self: end;

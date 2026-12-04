@@ -59,26 +59,20 @@ export function moveWords(s: Schedule, now: bigint) {
   };
 }
 
-/** Pricing cell lines: move "Falling from 2.40 to 0.80 ETH" (past tense once ended) and time
- * "Starts Sat 14:00" / "Ends Mon 08:00" / "Ended Mon 08:00"; null when fixed. */
-export function pricingLines(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): { move: string; time: string } | null {
-  const s = scheduleOf(o);
-  if (isFixed(s)) return null;
-  const at = now < s.startTime ? `Starts ${when(s.startTime, now)}` : `${now >= s.endTime ? "Ended" : "Ends"} ${when(s.endTime, now)}`;
-  return { move: `${moveWords(s, now).ing} from ${eth(s.startPrice)} to ${eth(s.endPrice)} ETH`, time: at };
-}
-
-/** One line: "Falling from 2.40 to 0.80 ETH · Ends Sat 14:00"; null when fixed. */
+/** How a changing price moves, beside the current price: "Falls to 0.80 ETH by Sat 14:00", or
+ * "Rises to 2.00 ETH from Mon 08:00" before it starts. Null when the price no longer moves (fixed,
+ * or its change has ended). */
 export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
-  const l = pricingLines(o, now);
-  return l && `${l.move} · ${l.time}`;
+  const s = scheduleOf(o);
+  if (isFixed(s) || now >= s.endTime) return null;
+  const at = now < s.startTime ? `from ${when(s.startTime, now)}` : `by ${when(s.endTime, now)}`;
+  return `${moveWords(s, now).verb} to ${eth(s.endPrice)} ETH ${at}`;
 }
 
-/** Compact form for narrow cells: "↓ to 0.80 · Ends Sat 14:00"; null when fixed. */
+/** Compact form for narrow cells: "↓ 0.80 by Sat 14:00"; null when the price no longer moves. */
 export function pricingShort(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
-  const s = scheduleOf(o);
-  const l = pricingLines(o, now);
-  return l && `${moveWords(s, now).arrow} to ${eth(s.endPrice)} · ${l.time}`;
+  const t = pricingText(o, now);
+  return t && t.replace(/^\w+ to /, `${moveWords(scheduleOf(o), now).arrow} `).replace(" ETH", "");
 }
 
 /** Share of the change completed, for the 72×2 progress bar. */
