@@ -1,8 +1,9 @@
 import { ago, type ApiOrder } from "@market/protocol";
-import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell, PriceFigure, ProgressBar } from "@/components/ui";
-import { priceNow, pricingText, pricingProgress, isChanging, shortId } from "@/lib/orderDisplay";
+import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell, PriceFigure } from "@/components/ui";
+import { priceNow, shortId } from "@/lib/orderDisplay";
 import { cx } from "@/lib/cx";
 import common from "./common.module.css";
+import { PricingCell } from "./PricingCell";
 
 const COLS = "minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 88px";
 
@@ -30,7 +31,6 @@ export function ListingsTable({ orders, now, moreLabel, moreHref, onMore }: List
       </HeaderRow>
       {orders.map((o) => {
         const href = `/c/${o.nft}/${o.tokenId}`;
-        const pt = pricingText(o, now);
         return (
           <Row key={o.address} columns={COLS}>
             <TokenCell
@@ -40,10 +40,7 @@ export function ListingsTable({ orders, now, moreLabel, moreHref, onMore }: List
               href={href}
             />
             <PriceFigure wei={priceNow(o, now)} round="up" />
-            <div className={common.pricing}>
-              <span>{pt ?? ""}</span>
-              {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}
-            </div>
+            <PricingCell order={o} now={now} />
             <span className={common.right}>—</span>
             <span className={cx(common.right, common.muted)}>{ago(o.createdAt, now)}</span>
             <a href={href} className={common.pill}>

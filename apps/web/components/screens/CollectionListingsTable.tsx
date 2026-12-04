@@ -1,8 +1,9 @@
 import { shortAddress, type ApiOrder } from "@market/protocol";
-import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell, PriceFigure, ProgressBar } from "@/components/ui";
-import { priceNow, pricingText, pricingProgress, isChanging, shortId } from "@/lib/orderDisplay";
+import { Table, HeaderRow, HeaderCell, Row, TableFooter, TokenCell, PriceFigure } from "@/components/ui";
+import { priceNow, shortId } from "@/lib/orderDisplay";
 import { cx } from "@/lib/cx";
 import common from "./common.module.css";
+import { PricingCell } from "./PricingCell";
 
 const COLS = "minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 88px";
 
@@ -34,10 +35,7 @@ export function CollectionListingsTable({
           <Row key={o.address} columns={COLS}>
             <TokenCell nft={o.nft} tokenId={o.tokenId} title={`#${shortId(o.tokenId ?? "")}`} href={href} />
             <PriceFigure wei={priceNow(o, now)} round="up" />
-            <div className={common.pricing}>
-              <span>{pricingText(o, now) ?? ""}</span>
-              {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}
-            </div>
+            <PricingCell order={o} now={now} />
             <span className={common.right}>—</span>
             <span className={cx(common.right, common.monoMeta)}>{shortAddress(o.owner)}</span>
             <a href={href} className={common.pill}>

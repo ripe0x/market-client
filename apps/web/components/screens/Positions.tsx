@@ -3,12 +3,13 @@ import Link from "next/link";
 
 import { useState } from "react";
 import { eth, when, shortAddress, sameAddress, type ApiOrder, type ApiFill, type OrderStatus } from "@market/protocol";
-import { Row, HeaderRow, HeaderCell, TokenCell, PriceFigure, ProgressBar, Button, Sheet, Address } from "@/components/ui";
-import { priceNow, pricingText, pricingProgress, isChanging, isClosed, deadlineOf, remaining, shortId } from "@/lib/orderDisplay";
+import { Row, HeaderRow, HeaderCell, TokenCell, PriceFigure, Button, Sheet, Address } from "@/components/ui";
+import { priceNow, isClosed, deadlineOf, remaining, shortId } from "@/lib/orderDisplay";
 import { EXPLORER } from "@/lib/deployment";
 import { cx } from "@/lib/cx";
 import { verb } from "@/lib/words";
 import common from "./common.module.css";
+import { PricingCell } from "./PricingCell";
 import styles from "./Positions.module.css";
 
 type Action = { href?: string; label: string; primary?: boolean; onClick?: () => void };
@@ -102,10 +103,7 @@ export function Positions(props: PositionsProps) {
             <Row key={o.address} columns={LISTING_COLS} height={76} className={styles.positionRow}>
               <TokenCell nft={o.nft} tokenId={o.tokenId} title={o.collectionName ?? "Collection"} meta={`#${shortId(o.tokenId ?? "")}`} size={48} />
               <PriceFigure wei={priceNow(o, now)} />
-              <div className={common.pricing}>
-                <span>{pricingText(o, now) ?? ""}</span>
-                {isChanging(o) && <ProgressBar value={pricingProgress(o, now)} />}
-              </div>
+              <PricingCell order={o} now={now} />
               <span className={cx(common.right, attn ? common.ink : common.muted)}>{LISTING_STATUS[o.status]}</span>
               <Actions actions={acts} />
             </Row>

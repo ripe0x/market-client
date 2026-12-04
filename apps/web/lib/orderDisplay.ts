@@ -59,18 +59,26 @@ export function moveWords(s: Schedule, now: bigint) {
   };
 }
 
-/** Pricing cell: "Falling to 0.80 · Sat 14:00" or "Rising to 2.00 · Mon 08:00"; null when fixed. */
-export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
+/** Pricing cell lines: move "Falling from 2.40 to 0.80 ETH" (past tense once ended) and time
+ * "Starts Sat 14:00" / "Ends Mon 08:00" / "Ended Mon 08:00"; null when fixed. */
+export function pricingLines(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): { move: string; time: string } | null {
   const s = scheduleOf(o);
   if (isFixed(s)) return null;
-  return `${moveWords(s, now).ing} to ${eth(s.endPrice)} · ${when(s.endTime, now)}`;
+  const at = now < s.startTime ? `Starts ${when(s.startTime, now)}` : `${now >= s.endTime ? "Ended" : "Ends"} ${when(s.endTime, now)}`;
+  return { move: `${moveWords(s, now).ing} from ${eth(s.startPrice)} to ${eth(s.endPrice)} ETH`, time: at };
 }
 
-/** Compact form for narrow cells: "↓ 0.80 · Sat 14:00", "↑ 2.00 · Mon 08:00"; null when fixed. */
+/** One line: "Falling from 2.40 to 0.80 ETH · Ends Sat 14:00"; null when fixed. */
+export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
+  const l = pricingLines(o, now);
+  return l && `${l.move} · ${l.time}`;
+}
+
+/** Compact form for narrow cells: "↓ to 0.80 · Ends Sat 14:00"; null when fixed. */
 export function pricingShort(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
   const s = scheduleOf(o);
-  if (isFixed(s)) return null;
-  return `${moveWords(s, now).arrow} ${eth(s.endPrice)} · ${when(s.endTime, now)}`;
+  const l = pricingLines(o, now);
+  return l && `${moveWords(s, now).arrow} to ${eth(s.endPrice)} · ${l.time}`;
 }
 
 /** Share of the change completed, for the 72×2 progress bar. */
