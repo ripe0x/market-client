@@ -3,7 +3,7 @@
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
-import { pct, when, until, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
+import { pct, when, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Address as AddressText } from "@/components/ui";
 import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
@@ -126,14 +126,16 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
     cta = <ActionBar secondary={{ label: "Make offer", href: `/c/${nft}/${tokenId}/offer` }} />;
   }
 
-  const offers: TokenOffer[] = (token.offers ?? []).map((o) => {
-    const rem = remaining(o);
-    return {
+  const offers: TokenOffer[] = (token.offers ?? [])
+    .map((o) => ({
+      address: o.address,
       price: priceAt(scheduleOf(o), now),
-      desc: o.anyToken ? `Any ${o.collectionName ?? "collection"}${rem > 1 ? ` · ${rem} left` : ""}` : `For #${o.tokenId}`,
-      expires: until(deadlineOf(o), now),
-    };
-  });
+      maker: o.owner,
+      anyToken: !!o.anyToken,
+      buys: remaining(o),
+      deadline: deadlineOf(o),
+    }))
+    .sort((a, b) => (b.price > a.price ? 1 : b.price < a.price ? -1 : 0));
 
   return (
     <>

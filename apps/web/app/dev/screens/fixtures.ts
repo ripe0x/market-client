@@ -196,10 +196,10 @@ export const ACCEPT_BREAKDOWN = (() => {
 
 // --- Token detail (screen 05) ---
 export const DETAIL_ORDER = LISTINGS[0]!;
-export const TOKEN_OFFERS = [
-  { price: parseEther("1.05"), desc: "For #212 only", expires: "2 days" },
-  { price: parseEther("0.55"), desc: "Any Driftlines · 7 left", expires: "3 days" },
-  { price: parseEther("0.53"), desc: "Any Driftlines", expires: "5 days" },
+export const TOKEN_OFFERS: { address: `0x${string}`; price: bigint; maker: `0x${string}`; anyToken: boolean; buys: number; deadline: bigint }[] = [
+  { address: "0x1000000000000000000000000000000000000001", price: parseEther("1.05"), maker: "0x7a3f00000000000000000000000000000000e41a", anyToken: false, buys: 1, deadline: NOW + 172_800n },
+  { address: "0x1000000000000000000000000000000000000002", price: parseEther("0.55"), maker: "0x9c1200000000000000000000000000000000b0b0", anyToken: true, buys: 7, deadline: NOW + 259_200n },
+  { address: "0x1000000000000000000000000000000000000003", price: parseEther("0.53"), maker: "0x4f5800000000000000000000000000000000569c", anyToken: true, buys: 1, deadline: 0n },
 ];
 
 // --- Create listing (screen 06) ---

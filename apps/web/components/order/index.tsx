@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { shortAddress, when } from "@market/protocol";
+import { ago, shortAddress } from "@market/protocol";
 import { Address, Button, KeyValueRows, PriceFigure, ProgressBar } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { EXPLORER } from "@/lib/deployment";
@@ -251,7 +251,7 @@ export function OrderRow({
 
 export type TimelineEvent = { kind: string; detail?: React.ReactNode; time: number; tx?: string; href?: string };
 
-/** Past-tense event, parties, amount, time ↗. Same on NFT, order and ledger pages. */
+/** Past-tense event, parties, amount, time since (linked to the transaction). Same on NFT, order and ledger pages. */
 export function Timeline({ events, now }: { events: TimelineEvent[]; now: bigint }) {
   return (
     <div className={styles.timeline}>
@@ -260,11 +260,11 @@ export function Timeline({ events, now }: { events: TimelineEvent[]; now: bigint
           <b>{e.href ? <Link href={e.href}>{e.kind}</Link> : e.kind}</b>
           <span className={styles.fact}>{e.detail}</span>
           {EXPLORER && e.tx ? (
-            <a className={styles.fact} href={`${EXPLORER}/tx/${e.tx}`} target="_blank" rel="noreferrer">
-              {when(e.time, now)} ↗
+            <a className={styles.fact} href={`${EXPLORER}/tx/${e.tx}`} target="_blank" rel="noreferrer" title={new Date(e.time * 1000).toLocaleString()}>
+              {ago(e.time, now)}
             </a>
           ) : (
-            <span className={styles.fact}>{when(e.time, now)}</span>
+            <span className={styles.fact} title={new Date(e.time * 1000).toLocaleString()}>{ago(e.time, now)}</span>
           )}
         </div>
       ))}

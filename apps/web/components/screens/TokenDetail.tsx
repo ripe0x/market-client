@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { isAddress, type Address as Addr } from "viem";
-import { eth, pct, until, when, isFixed, type ApiOrder } from "@market/protocol";
+import { ago, eth, pct, shortAddress, until, when, isFixed, type ApiOrder } from "@market/protocol";
 import {
   TokenMedia,
   PriceFigure,
@@ -12,10 +12,13 @@ import {
 } from "@/components/ui";
 import { scheduleOf, priceNow, moveWords, buyMaxPrice, isClosed, deadlineOf } from "@/lib/orderDisplay";
 import { EXPLORER } from "@/lib/deployment";
+import { cx } from "@/lib/cx";
 import { verb } from "@/lib/words";
 import styles from "./TokenDetail.module.css";
 
-export type TokenOffer = { price: bigint; desc: string; expires: string };
+/** A live offer this NFT can fill: its order, price per NFT, maker, whether any NFT of the
+ * collection qualifies, how many more NFTs it buys, and its end time (0 for none). */
+export type TokenOffer = { address: Addr; price: bigint; maker: Addr; anyToken: boolean; buys: number; deadline: bigint };
 export type HistoryEvent = {
   kind: "Minted" | "Listed" | "Sold" | "Actions token sold" | "Claimed" | "Returned" | "Transferred";
   from: Addr;
@@ -65,6 +68,10 @@ export type TokenDetailProps = {
   status?: React.ReactNode;
 };
 
+/** "No end", "Ends in 6 days" or "Ended …" for an order's deadline. */
+const ends = (deadline: bigint, now: bigint) =>
+  deadline === 0n ? "No end" : deadline <= now ? `Ended ${when(deadline, now)}` : `Ends in ${until(deadline, now)}`;
+
 export function TokenDetail(props: TokenDetailProps) {
   const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
     props;
@@ -77,31 +84,20 @@ export function TokenDetail(props: TokenDetailProps) {
   const s = order ? scheduleOf(order) : null;
   const changing = s ? !isFixed(s) : false;
 
-  const metaRows: KeyValueRow[] = [];
-  if (listed) metaRows.push({ key: "Owner", value: <Address value={order.owner} account /> });
-  else if (holder) metaRows.push({ key: "Owner", value: <Address value={holder} account /> });
-  metaRows.push({ key: "Royalty", value: royaltyText });
-  if (listed || held)
-    metaRows.push({
-      key: "Held in",
-      value: (
-        <>
-          Listing <Address value={order.address} explorer={EXPLORER} />
-        </>
-      ),
-    });
-  if (listed)
-    metaRows.push({ key: "Expires", value: until(deadlineOf(order), now) });
-  metaRows.push({
-    key: "Contract and NFT",
-    value: "",
-    detail: (
-      <>
-        <div>Contract {nft}</div>
-        <div>NFT #{tokenId}</div>
-      </>
-    ),
-  });
+  // Facts about this NFT itself; who listed it and the price are above.
+  const details: KeyValueRow[] = [
+    { key: "Collection", value: <Link href={`/c/${nft}`}>{collectionName ?? shortAddress(nft)}</Link> },
+    { key: "Token ID", value: tokenId },
+    {
+      key: "Contract",
+      value: EXPLORER ? <a href={`${EXPLORER}/address/${nft}`} target="_blank" rel="noopener noreferrer">{shortAddress(nft, 6, 4)}</a> : shortAddress(nft, 6, 4),
+    },
+    { key: "Standard", value: "ERC-721" },
+    { key: "Creator royalty", value: royaltyText },
+  ];
+  if (listed || held) details.push({ key: "Held by", value: <Link href={`/o/${order.address}`}>Listing {shortAddress(order.address)}</Link> });
+  else if (holder) details.push({ key: "Owner", value: <Address value={holder} account /> });
+  if (listed) details.push({ key: "Listing", value: ends(deadlineOf(order), now) });
 
   return (
     <div className={styles.layout}>
@@ -112,7 +108,7 @@ export function TokenDetail(props: TokenDetailProps) {
       </div>
 
       <div className={styles.panel}>
-        <div className={styles.collection}>{collectionName ?? "Collection"}</div>
+        <Link href={`/c/${nft}`} className={styles.collection}>{collectionName ?? "Collection"}</Link>
         <div className={styles.title}>{tokenName || `#${tokenId}`}</div>
         {status}
 
@@ -172,14 +168,16 @@ export function TokenDetail(props: TokenDetailProps) {
               <span className={`label ${styles.muted}`}>{offers.length} active</span>
             </div>
             <div className={styles.offers}>
-              {offers.map((o, i) => (
-                <div key={i} className={styles.offerRow}>
+              {offers.map((o) => (
+                <Link key={o.address} href={`/o/${o.address}`} className={cx(styles.offerRow, styles.offerLink)}>
                   <span>
                     <b>{eth(o.price)}</b> <span className={styles.unit}>ETH</span>
                   </span>
-                  <span className={styles.muted}>{o.desc}</span>
-                  <span className={styles.muted}>{o.expires}</span>
-                </div>
+                  <span className={styles.muted}>
+                    {o.anyToken ? `Any ${collectionName ?? "collection"}${o.buys > 1 ? ` · ${o.buys} left` : ""}` : `For #${tokenId}`}
+                  </span>
+                  <span className={styles.muted}>{until(o.deadline, now)}</span>
+                </Link>
               ))}
             </div>
           </>
@@ -205,11 +203,11 @@ export function TokenDetail(props: TokenDetailProps) {
                     )}
                   </span>
                   {EXPLORER ? (
-                    <a className={styles.muted} href={`${EXPLORER}/tx/${h.tx}`} target="_blank" rel="noreferrer">
-                      {when(h.time, now)} ↗
+                    <a className={styles.muted} href={`${EXPLORER}/tx/${h.tx}`} target="_blank" rel="noreferrer" title={new Date(h.time * 1000).toLocaleString()}>
+                      {ago(h.time, now)}
                     </a>
                   ) : (
-                    <span className={styles.muted}>{when(h.time, now)}</span>
+                    <span className={styles.muted} title={new Date(h.time * 1000).toLocaleString()}>{ago(h.time, now)}</span>
                   )}
                 </div>
               ))}
@@ -236,7 +234,10 @@ export function TokenDetail(props: TokenDetailProps) {
           </>
         )}
 
-        <KeyValueRows rows={metaRows} className={styles.meta} />
+        <div className={styles.offersHead}>
+          <span className="label">Details</span>
+        </div>
+        <KeyValueRows rows={details} className={styles.meta} />
       </div>
 
       {moreFrom && moreFrom.length > 0 && (
