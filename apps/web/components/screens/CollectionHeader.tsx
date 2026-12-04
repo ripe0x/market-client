@@ -12,7 +12,6 @@ export type CollectionHeaderProps = {
   royaltyBps?: number | null;
   items?: number | string | null;
   owners?: number | string | null;
-  mediaSrc?: string | null;
   /** Compact variant for the Offers page: name + Floor/Top offer/In your wallet. */
   compact?: boolean;
   inWallet?: number;
@@ -24,7 +23,6 @@ export function CollectionHeader({
   royaltyBps,
   items,
   owners,
-  mediaSrc,
   compact,
   inWallet,
 }: CollectionHeaderProps) {
@@ -33,7 +31,7 @@ export function CollectionHeader({
   if (compact) {
     return (
       <div className={styles.compact}>
-        <TokenMedia src={mediaSrc} size={56} alt="" />
+        <TokenMedia nft={c.address} size={56} alt="" />
         <div className={styles.compactName}>{c.name ?? "Collection"}</div>
         <div className={styles.compactStats}>
           <span>
@@ -71,7 +69,7 @@ export function CollectionHeader({
   return (
     <div className={styles.header}>
       <div className={styles.lead}>
-        <TokenMedia src={mediaSrc} size={88} alt="" />
+        <TokenMedia nft={c.address} size={88} alt="" />
         <div>
           <div className={styles.name}>{c.name ?? "Collection"}</div>
           <div className={styles.meta}>

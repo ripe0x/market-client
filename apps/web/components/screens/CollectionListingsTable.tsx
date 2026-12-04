@@ -10,13 +10,11 @@ const COLS = "minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) minm
 export function CollectionListingsTable({
   orders,
   now,
-  mediaOf,
   moreLabel,
   moreHref,
 }: {
   orders: ApiOrder[];
   now: bigint;
-  mediaOf?: (o: ApiOrder) => string | null | undefined;
   moreLabel?: string;
   moreHref?: string;
 }) {
@@ -34,7 +32,7 @@ export function CollectionListingsTable({
         const href = `/c/${o.nft}/${o.tokenId}`;
         return (
           <Row key={o.address} columns={COLS}>
-            <TokenCell src={mediaOf?.(o)} title={`#${shortId(o.tokenId ?? "")}`} href={href} />
+            <TokenCell nft={o.nft} tokenId={o.tokenId} title={`#${shortId(o.tokenId ?? "")}`} href={href} />
             <PriceFigure wei={priceNow(o, now)} round="up" />
             <div className={common.pricing}>
               <span>{pricingText(o, now) ?? ""}</span>

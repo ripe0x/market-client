@@ -49,6 +49,8 @@ export function PastOrdersTable({ orders, title = "Past" }: { orders: ApiOrder[]
         return (
           <Row key={o.address} columns={COLS}>
             <TokenCell
+              nft={o.nft}
+              tokenId={any ? null : o.tokenId}
               title={o.collectionName ?? "Collection"}
               meta={any ? "Any NFT" : `#${shortId(o.tokenId ?? "")}`}
               href={href}

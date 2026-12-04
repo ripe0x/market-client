@@ -8,11 +8,9 @@ import styles from "./ListingsGrid.module.css";
 export function ListingsGrid({
   orders,
   now,
-  mediaOf,
 }: {
   orders: ApiOrder[];
   now: bigint;
-  mediaOf?: (o: ApiOrder) => string | null | undefined;
 }) {
   return (
     <div className={styles.grid}>
@@ -20,7 +18,7 @@ export function ListingsGrid({
         const href = `/c/${o.nft}/${o.tokenId}`;
         return (
           <Link key={o.address} href={href} className={styles.card}>
-            <TokenMedia src={mediaOf?.(o)} alt="" />
+            <TokenMedia nft={o.nft} tokenId={o.tokenId} alt="" />
             <div className={styles.name}>
               {o.collectionName ?? "Collection"} <span className={styles.id}>#{o.tokenId}</span>
             </div>
