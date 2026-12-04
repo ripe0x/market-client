@@ -3,7 +3,9 @@ import { getAddress, type Address } from "viem";
 import { ARTWORK_ADDRESS, CHAIN_ID, RELEASE_ID } from "./env";
 
 export const DEPLOYMENT = deploymentFor(CHAIN_ID, RELEASE_ID);
-export const EXPLORER = DEPLOYMENT.explorer;
+/** Every transaction and address link opens evm.now, whatever the deployment. evm.now serves
+ * Ethereum mainnet only, so links from a testnet or local chain open hashes it does not know. */
+export const EXPLORER = "https://evm.now";
 export const CHAIN_NAME = DEPLOYMENT.name;
 
 /** The local Artwork reserved-action example, from env or an additive manifest field; undefined in

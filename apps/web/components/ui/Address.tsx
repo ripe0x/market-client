@@ -10,7 +10,7 @@ export function Address({
   className,
 }: {
   value: string;
-  /** Deployment.explorer base URL, or null. */
+  /** Explorer base URL (EXPLORER, evm.now), or null for no link. */
   explorer?: string | null;
   head?: number;
   tail?: number;
