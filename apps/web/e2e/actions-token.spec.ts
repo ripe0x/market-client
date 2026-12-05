@@ -17,12 +17,8 @@ test.describe("listing order's Actions token", () => {
     const seller0 = await balance(ACC.other);
     const royalty = await royaltyAt(c.driftlines, id, eth("1"));
 
-    await injectWallet(page);
-    await page.goto(`/c/${c.driftlines}/${id}`);
-    await connect(page);
-    await page.getByRole("button", { name: /^Buy the Actions token for/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /^Buy the Actions token for/ }).click();
-
+    // The page has no button for buying only the Actions token for now (hidden), so buy on chain.
+    await buyActionsToken(ACC.me, order, eth("1"));
     await waitFor(() => actionsOwnerOf(order), (o) => lower(o) === lower(ACC.me));
     expect(lower(await ownerOf(c.driftlines, id))).toBe(lower(order)); // the NFT stays in the order
     // 1 ETH: 1% fee and the collection's royalty; the rest to the seller.
@@ -31,7 +27,8 @@ test.describe("listing order's Actions token", () => {
     await mineBlocks();
     await waitIndexer();
     await waitFor(() => getToken(c.driftlines, id), (t) => t.listing?.status === "not_for_sale");
-    await page.reload();
+    await injectWallet(page);
+    await page.goto(`/c/${c.driftlines}/${id}`);
     await connect(page);
     await expect(page.getByText("Yours to claim")).toBeVisible();
     await page.getByRole("button", { name: `Claim #${id}` }).click();

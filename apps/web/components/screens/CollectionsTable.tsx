@@ -14,14 +14,12 @@ export function CollectionsTable({
   collections,
   period,
   ownersOf,
-  mediaOf,
   moreLabel,
   moreHref,
 }: {
   collections: ApiCollection[];
   period: Period;
   ownersOf?: (c: ApiCollection) => number | string | null | undefined;
-  mediaOf?: (c: ApiCollection) => string | null | undefined;
   moreLabel?: string;
   moreHref?: string;
 }) {
@@ -59,7 +57,7 @@ export function CollectionsTable({
           <Link key={`${c.address}-${i}`} href={`/c/${c.address}`} className={styles.row}>
             <span className={styles.rank}>{i + 1}</span>
             <span className={styles.collCell}>
-              <TokenMedia src={mediaOf?.(c)} size={48} alt="" />
+              <TokenMedia nft={c.address} size={48} alt="" />
               <span className={styles.collName}>{c.name ?? "Collection"}</span>
             </span>
             <span className={`${styles.r} ${styles.strong}`}>{price(c.floor)}</span>
@@ -81,7 +79,7 @@ export function CollectionsTable({
         {collections.map((c, i) => (
           <Link key={`${c.address}-${i}`} href={`/c/${c.address}`} className={styles.mrow}>
             <span className={styles.rank}>{i + 1}</span>
-            <TokenMedia src={mediaOf?.(c)} size={44} alt="" />
+            <TokenMedia nft={c.address} size={44} alt="" />
             <span className={styles.mname}>
               <span className={styles.mnameTop}>{c.name ?? "Collection"}</span>
               <span className={styles.msub}>{c.listed.toLocaleString()} listed</span>

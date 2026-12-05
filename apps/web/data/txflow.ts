@@ -137,7 +137,9 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
         throw new Stop("Switch to the selected network before signing.");
       if (DEPLOYMENT.startBlock === null || (await verifyDeployment(pub, DEPLOYMENT)).length)
         throw new Stop("The selected Market deployment could not be verified.");
-      const atomic = todo.length > 1 && mode !== "staged" && await supportsAtomic(wallet, account, pub.chain!.id);
+      // NEXT_PUBLIC_WALLET_BATCHING=off forces separate transactions: a wallet can report batching
+      // on a local chain and never deliver the batch (seen with an EIP-7702 account on a fork).
+      const atomic = todo.length > 1 && mode !== "staged" && process.env.NEXT_PUBLIC_WALLET_BATCHING !== "off" && await supportsAtomic(wallet, account, pub.chain!.id);
       if (todo.length > 1 && mode === "atomic" && !atomic)
         throw new Stop("This wallet can't batch transactions. Choose separate transactions to continue.");
       if (atomic) {
@@ -158,7 +160,10 @@ export function useTxFlow(steps: Step[], ctx: ErrorContext, mode: ExecutionMode 
           set((p) => ({ ...p, current: group[0]!, states: p.states.map((x, j) => (group.includes(j) ? "wallet" : x)) }));
           const { id } = await wallet.sendCalls({ account, chain: pub.chain, calls: calls.map(toRaw), forceAtomic: true });
           set((p) => ({ ...p, states: p.states.map((x, j) => (group.includes(j) ? "pending" : x)) }));
-          const status = await wallet.waitForCallsStatus({ id, timeout: 180_000 });
+          const status = await wallet.waitForCallsStatus({ id, timeout: 180_000 }).catch((e) => {
+            if ((e as Error).name === "WaitForCallsStatusTimeoutError") throw new Stop("Your wallet hasn't sent the transaction after 3 minutes. Check your wallet, then try again.");
+            throw e;
+          });
           const receipts = status.receipts ?? [];
           if (status.status !== "success") throw new Error(hashes.length ? "The last batch failed and changed nothing. The earlier batches went through." : "The transaction failed. Nothing changed.");
           block = receipts.reduce((m, r) => (r.blockNumber > m ? r.blockNumber : m), block);

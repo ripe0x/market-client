@@ -1,0 +1,52 @@
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  min-width: 0;
+}
+.track,
+.expires {
+  font: 500 12px/1 var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.expires {
+  color: var(--ink);
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: var(--s-12);
+}
+.arrow {
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  margin-right: 2px;
+}
+.from {
+  color: var(--ink-3);
+}
+.to {
+  color: var(--ink);
+}
+.axis {
+  position: relative;
+  flex: 0 0 96px;
+  height: 2px;
+  background: var(--line-control);
+}
+.travelled {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--ink-2);
+}
+.tick {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--ink);
+}

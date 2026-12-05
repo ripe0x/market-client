@@ -37,9 +37,3 @@
 .price {
   margin-top: var(--s-4);
 }
-.pricing {
-  margin-top: var(--s-4);
-  min-height: 16px;
-  font-size: var(--t-small);
-  color: var(--ink-3);
-}

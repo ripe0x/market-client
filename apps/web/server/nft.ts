@@ -171,3 +171,25 @@ export async function collectionCounts(nft: Address): Promise<{ items: number | 
   const supply = await client.readContract({ address: nft, abi: erc721Abi, functionName: "totalSupply" }).catch(() => null);
   return { items: supply == null ? null : Number(supply), owners: null };
 }
+
+const firstTokenAbi = [{ type: "function", name: "tokenByIndex", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "uint256" }] }] as const;
+
+/** A collection's image: the NFT API's collection image, else the image of its first token
+ * (tokenByIndex(0) when enumerable, else token 1, then token 0). Null when none is found. */
+export async function collectionImage(nft: Address): Promise<string | null> {
+  const base = alchemyBase();
+  if (base) {
+    try {
+      const r = await fetch(`${base}/getContractMetadata?contractAddress=${nft}`, { next: { revalidate: 3600 } });
+      const j = (await r.json()) as { openSeaMetadata?: { imageUrl?: string } };
+      const u = normalizeUri(j.openSeaMetadata?.imageUrl);
+      if (u) return u;
+    } catch {}
+  }
+  const first = await client.readContract({ address: nft, abi: firstTokenAbi, functionName: "tokenByIndex", args: [0n] }).catch(() => null);
+  for (const id of first == null ? [1n, 0n] : [first]) {
+    const m = await tokenMeta(nft, id);
+    if (m.image) return m.image;
+  }
+  return null;
+}

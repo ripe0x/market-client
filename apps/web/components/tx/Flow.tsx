@@ -20,10 +20,17 @@ const mapState = (s: FlowStepState, current: boolean): UiStepState =>
  * returned `button` drives it, so a reload resumes at the right step (PLAN.md §6). */
 export function useFlowUi(flowSteps: FlowStep[], ctx: ErrorContext, mode: ExecutionMode = "auto") {
   const flow = useTxFlow(flowSteps, ctx, mode);
-  const uiSteps: UiStep[] = flowSteps.map((s, i) => ({
-    label: s.label,
-    state: mapState(flow.states[i] ?? "todo", flow.current === i),
-  }));
+  const hash = flow.hashes[flow.hashes.length - 1];
+  const finishing = flow.running && flow.states.length > 0 && flow.states.every((s) => s === "done");
+  const uiSteps: UiStep[] = flowSteps.map((s, i) => {
+    const st = flow.states[i] ?? "todo";
+    const status =
+      st === "wallet" ? "Confirm in wallet"
+      : st === "pending" ? (EXPLORER && hash ? <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noopener noreferrer">Confirming ↗</a> : "Confirming")
+      : finishing && i === flowSteps.length - 1 ? "Updating"
+      : undefined;
+    return { label: s.label, state: mapState(st, flow.current === i), status };
+  });
   return { flow, uiSteps };
 }
 
@@ -52,16 +59,20 @@ export function FlowButton({
   size = "desktop",
   onDone,
   disabled,
+  stepsShowProgress,
 }: {
   flow: Flow;
   label: string;
   size?: "mobile" | "desktop";
   onDone?: () => void;
   disabled?: boolean;
+  /** The caller renders `uiSteps`, which carry the wallet and onchain states; only failures show here. */
+  stepsShowProgress?: boolean;
 }) {
   const { isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
-  const phase = phaseOf(flow);
+  const fullPhase = phaseOf(flow);
+  const phase = stepsShowProgress && fullPhase && fullPhase.kind !== "failed" && fullPhase.kind !== "rejected" ? null : fullPhase;
   // Every write goes through this button, so the deployment, code-hash and network checks live
   // here (PLAN.md §8.4): no CTA is offered against contracts that don't match the pinned build.
   const guard = useTradingGuard();
@@ -90,7 +101,7 @@ export function FlowButton({
           Connect wallet
         </Button>
       ) : (
-        <Button size={size} block onClick={flow.run} disabled={disabled || flow.running}>
+        <Button size={size} block onClick={flow.run} disabled={disabled || flow.running} busy={flow.running}>
           {flow.error ? "Try again" : label}
         </Button>
       )}

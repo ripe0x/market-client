@@ -10,6 +10,12 @@ describe("decodeRevert", () => {
     expect(decodeRevert({ name: "UserRejectedRequestError" })).toEqual({ name: "UserRejected" });
     expect(decodeRevert(new Error("User rejected the request"))).toEqual({ name: "UserRejected" });
   });
+  it("detects a balance that can't cover price and gas", () => {
+    // viem's chain for a short balance, as the wallet call raises it.
+    const err = { name: "ContractFunctionExecutionError", cause: { name: "CallExecutionError", cause: { name: "InsufficientFundsError" } } };
+    expect(decodeRevert(err)).toEqual({ name: "InsufficientFunds" });
+    expect(revertCopy(decodeRevert(err), { kind: "sale" })).toMatch(/enough ETH/);
+  });
   it("falls back to Unknown", () => {
     expect(decodeRevert(new Error("boom")).name).toBe("Unknown");
   });

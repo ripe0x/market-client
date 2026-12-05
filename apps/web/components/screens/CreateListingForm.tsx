@@ -28,25 +28,24 @@ export type WalletNft = {
   nft: string;
   tokenId: string;
   collectionName: string | null;
+  /** The NFT's own name from its metadata, e.g. "Opepen 1234"; falls back to collection and id. */
+  name?: string | null;
   mediaSrc?: string | null;
   listed?: boolean;
 };
-
-export type RoyaltyOption = { label: string; bps: number };
 
 export type CreateListingFormProps = {
   now: bigint;
   walletNfts: WalletNft[];
   /** Wallet holdings are still being read; shows a loading state instead of an empty wallet. */
   walletLoading?: boolean;
-  selectedTokenId?: string;
-  onSelectToken?: (tokenId: string) => void;
+  /** The selected NFT as `nftKey(nft, tokenId)`: token ids repeat across collections. */
+  selectedKey?: string;
+  onSelect?: (key: string) => void;
   value: CreateListingValue;
   onChange?: (v: CreateListingValue) => void;
   /** Computed by the parent from feeBps/royaltyOf at each price (PLAN.md §5.3). */
   breakdown: { atStart: SplitFigures; atEnd?: SplitFigures };
-  royaltyOptions: RoyaltyOption[];
-  collectionRoyaltyBps?: number | null;
   /** Live StepList states from the tx flow; falls back to the default two todo steps. */
   steps?: Step[];
   cta?: React.ReactNode;
@@ -54,9 +53,9 @@ export type CreateListingFormProps = {
   bulkIds?: string[];
   /** Cards that can't be added to the current bulk selection. */
   isUnavailable?: (n: WalletNft) => boolean;
-  /** Replaces the confirmation count line under the steps. */
-  gasNote?: string;
   walletAction?: React.ReactNode;
+  /** Under the wallet grid, e.g. entering an NFT the wallet list misses. */
+  walletFooter?: React.ReactNode;
 };
 
 const parse = (s: string): bigint => {
@@ -67,11 +66,16 @@ const parse = (s: string): bigint => {
   }
 };
 
+export const nftKey = (nft: string, tokenId: string) => `${nft.toLowerCase()}:${tokenId}`;
+/** The NFT's full name, as its metadata gives it. */
+export const nftName = (n: Pick<WalletNft, "name" | "collectionName" | "tokenId">) => n.name || `${n.collectionName ?? "NFT"} #${n.tokenId}`;
+
 export function CreateListingForm(props: CreateListingFormProps) {
-  const { now, walletNfts, selectedTokenId, onSelectToken, value, onChange, breakdown, royaltyOptions } = props;
-  const [internalSel, setInternalSel] = useState(selectedTokenId ?? walletNfts.find((n) => !n.listed)?.tokenId);
-  const selected = selectedTokenId ?? internalSel;
-  const sel = walletNfts.find((n) => n.tokenId === selected);
+  const { now, walletNfts, selectedKey, onSelect, value, onChange, breakdown } = props;
+  const first = walletNfts.find((n) => !n.listed);
+  const [internalSel, setInternalSel] = useState(selectedKey ?? (first && nftKey(first.nft, first.tokenId)));
+  const selected = selectedKey ?? internalSel;
+  const sel = walletNfts.find((n) => nftKey(n.nft, n.tokenId) === selected);
 
   const set = <K extends keyof CreateListingValue>(k: K, v: CreateListingValue[K]) =>
     onChange?.({ ...value, [k]: v });
@@ -84,10 +88,10 @@ export function CreateListingForm(props: CreateListingFormProps) {
   };
 
   const bulk = props.bulkIds;
-  const tok = sel ? `#${sel.tokenId}` : "#—";
+  const tok = sel ? nftName(sel) : "#—";
   const steps: Step[] = props.steps ?? [
-    { label: "Create the listing", state: "todo" },
-    { label: `Move ${tok} into it`, state: "todo" },
+    { label: "Allow listing from this collection", state: "todo" },
+    { label: `Create the listing for ${tok}`, state: "todo" },
   ];
   const listedNote = props.walletLoading ? "Loading NFTs…" : `${walletNfts.length} NFTs · ${walletNfts.filter((n) => n.listed).length} listed`;
 
@@ -103,17 +107,20 @@ export function CreateListingForm(props: CreateListingFormProps) {
         <div className={styles.nftGrid}>
           {walletNfts.map((n) => (
             <button
-              key={n.tokenId}
+              key={nftKey(n.nft, n.tokenId)}
               type="button"
               className={styles.nftCard}
               disabled={n.listed || props.isUnavailable?.(n)}
               onClick={() => {
-                setInternalSel(n.tokenId);
-                onSelectToken?.(n.tokenId);
+                setInternalSel(nftKey(n.nft, n.tokenId));
+                onSelect?.(nftKey(n.nft, n.tokenId));
               }}
             >
-              <span className={styles.nftMedia} data-selected={bulk ? bulk.includes(n.tokenId) : n.tokenId === selected}>
-                <TokenMedia src={n.mediaSrc} alt={`#${n.tokenId}`} />
+              <span
+                className={styles.nftMedia}
+                data-selected={bulk ? !!sel && n.nft.toLowerCase() === sel.nft.toLowerCase() && bulk.includes(n.tokenId) : nftKey(n.nft, n.tokenId) === selected}
+              >
+                <TokenMedia src={n.mediaSrc} alt={nftName(n)} />
               </span>
               <span className={styles.nftMeta}>
                 <span>
@@ -125,6 +132,7 @@ export function CreateListingForm(props: CreateListingFormProps) {
             </button>
           ))}
         </div>
+        {props.walletFooter}
       </div>
 
       <OrderFrame noun="Listing" draft>
@@ -167,10 +175,6 @@ export function CreateListingForm(props: CreateListingFormProps) {
               aria-label="Expires"
             />
           </div>
-          <div className={styles.cellBaseline}>
-            <span className={styles.cellLabel}>Royalty limit</span>
-            <RoyaltyMenu options={royaltyOptions} value={value.maxRoyaltyBps} onChange={(v) => set("maxRoyaltyBps", v)} />
-          </div>
         </div>
 
         {value.changeOverTime && (
@@ -197,12 +201,9 @@ export function CreateListingForm(props: CreateListingFormProps) {
           <Breakdown atStart={breakdown.atStart} atEnd={breakdown.atEnd} />
         </div>
 
-        <div className={styles.copy}>
-          {bulk ? "One listing per NFT. You'll own each listing's Actions token." : "You'll own the listing's Actions token."}
-        </div>
+        {bulk && <div className={styles.copy}>One listing per NFT.</div>}
 
         <StepList steps={steps} className={styles.steps} />
-        <div className={styles.gasNote}>{props.gasNote ?? `${steps.length} wallet confirmations, or one if your wallet batches them.`}</div>
         <div className={styles.cta}>{props.cta ?? <Button size="desktop" block>List {tok}</Button>}</div>
       </div>
       </OrderFrame>
@@ -218,47 +219,10 @@ function PriceInput({ value, onChange }: { value: string; onChange: (v: string) 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label="Price in ETH"
+        placeholder="0.00"
         className={styles.priceField}
       />
       <span className={styles.unit}>ETH</span>
-    </span>
-  );
-}
-
-function RoyaltyMenu({
-  options,
-  value,
-  onChange,
-}: {
-  options: RoyaltyOption[];
-  value: number;
-  onChange: (bps: number) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find((o) => o.bps === value);
-  return (
-    <span className={styles.royaltyMenu}>
-      <button type="button" className={styles.royaltyButton} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        {value >= 10000 ? "No limit" : pct(value)}{" "}
-        <span className={styles.muted}>· {current?.label ?? "custom"} ▾</span>
-      </button>
-      {open && (
-        <span className={styles.royaltyList}>
-          {options.map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              className={cx(styles.royaltyOpt, o.bps === value && styles.royaltyOptActive)}
-              onClick={() => {
-                onChange(o.bps);
-                setOpen(false);
-              }}
-            >
-              {o.label}
-            </button>
-          ))}
-        </span>
-      )}
     </span>
   );
 }
