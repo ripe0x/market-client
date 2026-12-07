@@ -6,7 +6,7 @@ export const unknown: ActionSpec = {
   noun: "Order",
   holds: "Whatever the order's balance shows",
   figure: null,
-  terms: ["Owner", "Issuer", "Action", "Expires"],
+  terms: ["Owner", "Issuer", "Action", "Holds", "Expires"],
   timeline: ["Created", "Ended"],
   candidates(relation, state) {
     const owner = relation === "owner";

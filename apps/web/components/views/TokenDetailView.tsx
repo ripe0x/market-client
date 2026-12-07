@@ -3,7 +3,7 @@
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
-import { pct, when, sameAddress, priceAt, marketAbi, type ApiFill, type ApiOrder } from "@market/protocol";
+import { pct, when, sameAddress, priceAt, marketAbi, orderAbi, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Address as AddressText } from "@/components/ui";
 import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
@@ -74,6 +74,14 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
     functionName: "ownerOf",
     args: [BigInt(tokenId)],
     query: { refetchInterval: 12_000 },
+  }).data;
+  // An Actions token carries its order's free ETH (D524).
+  const isActions = !!DEPLOYMENT.actions && sameAddress(nft, DEPLOYMENT.actions);
+  const holdsEth = useReadContract({
+    address: `0x${BigInt(tokenId).toString(16).padStart(40, "0")}` as Address,
+    abi: orderAbi,
+    functionName: "freeBalance",
+    query: { enabled: isActions, refetchInterval: 12_000 },
   }).data;
   const history = useHistory(nft, tokenId, token?.fills);
   const moreFrom = useIndexer<{ items: ApiOrder[] }>(paths.listings({ collection: nft, limit: 7 })).data?.items ?? [];
@@ -158,6 +166,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         status={status}
         cta={cta}
         payNote={false}
+        holdsEth={isActions ? holdsEth : undefined}
       />
     </>
   );

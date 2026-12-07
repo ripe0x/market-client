@@ -64,6 +64,8 @@ export type TokenDetailProps = {
   payNote?: boolean;
   /** The Actions token of the order holding this NFT, as its on-chain tokenURI describes it. */
   actionsToken?: ActionsTokenCard | null;
+  /** For an Actions token: the free ETH its order holds, which its owner at the order's end receives. */
+  holdsEth?: bigint;
   /** What it is to you: the order's tab and status line, drawn under the title (§3.3). */
   status?: React.ReactNode;
 };
@@ -73,7 +75,7 @@ const ends = (deadline: bigint, now: bigint) =>
   deadline === 0n ? "No end" : deadline <= now ? `Ended ${when(deadline, now)}` : `Ends in ${until(deadline, now)}`;
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status } =
+  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status, holdsEth } =
     props;
   const royaltyText = royaltyBps ? pct(royaltyBps) : "None";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -95,6 +97,7 @@ export function TokenDetail(props: TokenDetailProps) {
     { key: "Standard", value: "ERC-721" },
     { key: "Creator royalty", value: royaltyText },
   ];
+  if (holdsEth !== undefined) details.push({ key: "Holds", value: `${eth(holdsEth)} ETH` });
   if (listed || held) details.push({ key: "Held by", value: <Link href={`/o/${order.address}`}>Listing {shortAddress(order.address)}</Link> });
   else if (holder) details.push({ key: "Owner", value: <Address value={holder} account /> });
   if (listed) details.push({ key: "Listing", value: ends(deadlineOf(order), now) });

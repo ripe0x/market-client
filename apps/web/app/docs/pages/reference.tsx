@@ -157,6 +157,13 @@ enum Phase { Idle, Activating, Executing, Releasing, Withdrawing }`}</Code>
           <Fn sig="function withdrawSurplus(address recipient, uint256 amount)" who="Residual" reverts={["Busy", "Unauthorized", "ZeroAddress", "EncumberedBalance", "TransferFailed"]}>
             <p>Sends free ETH from an ended order.</p>
           </Fn>
+          <Fn sig="function forwardSurplus()" who="Anyone, when the residual is a Market order" reverts={["Busy", "WrongState", "Unauthorized", "TransferFailed"]}>
+            <p>
+              Sends the whole free balance of an ended order to its residual when that residual is another order, which
+              cannot call <C>withdrawSurplus</C> itself. Emits <C>SurplusWithdrawn</C>. An expired order needs{" "}
+              <C>finalizeExpiry</C> first.
+            </p>
+          </Fn>
           <Fn sig="function withdrawCredit(address recipient)" who="A beneficiary, for itself" reverts={["Busy", "ZeroAddress", "TransferFailed"]}>
             <p>Sends the caller&apos;s whole credit to <C>recipient</C>. No-op when zero.</p>
           </Fn>
@@ -226,6 +233,15 @@ export const actionsToken: Doc = {
         <ul>
           <li>Minted once, at activation. A mint to the issuer writes only the balance; the owner is derived until the first transfer.</li>
           <li>Transfers need the order to be live (Live, Idle, before deadline) or Completed, and never go to the order itself.</li>
+          <li>
+            Never minted or moved to a Market order. A transfer into a Market order works only while that order is
+            Activating and its own action makes the transfer, with the holder&apos;s approval: escrow at activation.
+            Whether that action ever releases it is the action&apos;s own behavior.
+          </li>
+          <li>
+            The token carries what its order holds. Whoever owns it when the order ends is the residual, including of ETH
+            forwarded into the order later, so a buyer of a wrapper order&apos;s token receives that ETH too.
+          </li>
           <li>Burned only by its own order, while Idle and Live, as it is canceled or expires.</li>
           <li>Kept after execution as a transferable record without authority.</li>
         </ul>
@@ -422,7 +438,6 @@ struct Quote { uint256 price; uint256 fee; address feeTo; uint256 royalty; addre
             [<C key="2">sideOf(order)</C>, "Sale or Bid."],
             [<C key="3">saleConfigOf(order) / bidConfigOf(order)</C>, "Decoded config."],
             [<C key="4">royaltyOf(order, price)</C>, "IActionRoyalty answer used by Actions.royaltyInfo."],
-            [<C key="5">ownerExecutes(order)</C>, "false: anyone may execute (Claim is the owner's alone)."],
             [<C key="6">fees() / actions() / market()</C>, "Linked contracts."],
           ]}
         />
@@ -439,12 +454,14 @@ event AskSet(address indexed order, address indexed seller, Schedule schedule, u
 event AskCanceled(address indexed order, address indexed seller);
 event Claimed(address indexed order, address indexed owner, address recipient);`}</Code>
           <p>
-            <C>nftRecipient</C> is zero for <C>Buy</C>. Errors: <C>InvalidConfig</C>, <C>FeeAboveMax</C>,{" "}
+            <C>nftRecipient</C> is zero for <C>Buy</C>. No NFT is delivered to a Market order: a sale recipient, release
+            recipient or bid owner that is one reverts <C>OrderRecipient</C>. Errors: <C>InvalidConfig</C>, <C>FeeAboveMax</C>,{" "}
             <C>NotStarted</C>, <C>AboveMaxPrice</C>, <C>Underpaid</C>, <C>RoyaltyAboveLimit</C>, <C>BadRoyalty</C>,{" "}
             <C>WrongToken</C>, <C>BelowMinProceeds</C>, <C>InsufficientFunds</C>, <C>UnexpectedValue</C>,{" "}
             <C>ZeroAddress</C>, <C>NotHeld</C>, <C>NotDelivered</C>, <C>ActionNotLive</C>, <C>ActionTimeLeft</C>,{" "}
-            <C>InvalidLifetime</C>, <C>NotForSale</C>, <C>OwnerBuys</C>, <C>NotSale</C>, <C>ClaimRequired</C>, and from
-            ActionBase <C>NotAuthorized</C>, <C>NotOwner</C>, <C>NotEscrowed</C>, <C>NothingToRelease</C>.
+            <C>InvalidLifetime</C>, <C>NotForSale</C>, <C>OwnerBuys</C>, <C>NotSale</C>, <C>ClaimRequired</C>,{" "}
+            <C>OrderRecipient</C>, <C>NothingToRelease</C>, and from ActionBase <C>NotAuthorized</C>, <C>NotOwner</C>,{" "}
+            <C>NotEscrowed</C>.
           </p>
         </>
       ),
@@ -509,7 +526,7 @@ export const reserved: Doc = {
       body: (
         <>
           <p>
-            <C>configOf(order)</C>, <C>ownerExecutes(order)</C>. Event <C>ActionPerformed(order, actor, target, price)</C>.
+            <C>configOf(order)</C>. Event <C>ActionPerformed(order, actor, target, price)</C>.
             Errors: <C>InvalidConfig</C>, <C>ReservationMismatch</C>, <C>TargetChanged</C>, <C>WrongPayment</C>,{" "}
             <C>NotConsumed</C>. Execution input is passed to the target unchanged.
           </p>

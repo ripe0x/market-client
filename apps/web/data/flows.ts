@@ -16,7 +16,7 @@ import {
   newOrderFeeBps, orderFeeBps, priceAt, quoteExchange, readOrder, refusesEth, royaltyOf,
   sameAddress, saleInput, SaleMode, bidInput, split, tx, erc721Abi, artworkChoiceInput, artworkOperation,
   artworkAbi, decodeRevert, marketAbi,
-  type ActionKind, type ApiOrder, type Deployment, type OrderSpec, type Quote, type Schedule,
+  type ActionKind, type ApiOrder, type Deployment, type OrderInfo, type OrderSpec, type Quote, type Schedule,
 } from "@market/protocol";
 import { decodeAbiParameters, keccak256, parseEventLogs, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { DEPLOYMENT as d, IS_ACTIONS } from "@/lib/deployment";
@@ -358,33 +358,84 @@ export function cancelSteps(o: ApiOrder): Step[] {
   const nft = o.nft!;
   const tokenId = BigInt(o.tokenId ?? "0");
   const listedIsActions = !!d.actions && sameAddress(nft, d.actions);
-  // A canonical Actions token can move only while its own underlying order is live; once that
-  // order ends, `release` reverts ActionNotLive by design and the token is stranded in this order
-  // (ACTIONS.md). The listed Actions token id IS its underlying order address, so we read that
-  // order's liveness and, when it is dead, skip the release step (cancel still runs).
-  const underlyingDead = async (pub: PublicClient) => {
-    if (!listedIsActions) return false;
-    const underlying = `0x${tokenId.toString(16).padStart(40, "0")}` as Address;
-    const info = await readOrder(pub, d, underlying).catch(() => null);
-    return !!info && !info.isLive;
+  // When the listed NFT is another order's Actions token, the token id is that inner order's
+  // address. Outer release then depends on the inner order: live or executed, its Actions token
+  // comes back; expired (finalized or not), outer release finalizes it and, for an inner sale,
+  // releases the inner NFT. An expired inner bid or reserved order holds no NFT to release; its
+  // ETH is forwarded to this order and withdrawn below.
+  const inner = listedIsActions ? (`0x${tokenId.toString(16).padStart(40, "0")}` as Address) : null;
+  const readInner = (pub: PublicClient) => (inner ? readOrder(pub, d, inner).catch(() => null) : Promise.resolve(null));
+  const expiredInner = (i: OrderInfo | null) =>
+    !!i && (i.state === OrderState.Expired || (i.state === OrderState.Live && i.isExpired));
+  const innerSaleNft = (i: OrderInfo) => {
+    const c = decodeExchangeConfig(i.config);
+    return isSaleConfig(c) ? c : null;
+  };
+  // Whether outer release has nothing left to do.
+  const released = async (pub: PublicClient) => {
+    const i = await readInner(pub);
+    if (expiredInner(i)) {
+      const c = i!.kind === "sale" ? innerSaleNft(i!) : null;
+      if (!c) return true;
+      return !sameAddress(await ownerOf(pub, c.nft, c.tokenId).catch(() => null), i!.address);
+    }
+    if (i && i.state !== OrderState.Live && i.state !== OrderState.Completed) return true;
+    return !sameAddress(await ownerOf(pub, nft, tokenId).catch(() => null), o.address);
   };
   const release: Step = {
     key: "release",
     label: `Claim ${o.collectionName ?? ""} #${o.tokenId}`.replace("  ", " "),
-    done: async ({ pub }) => !sameAddress(await ownerOf(pub, nft, tokenId), o.address) || (await underlyingDead(pub)),
-    skippedNote: listedIsActions
-      ? "The Actions token's order has ended. Nothing to claim; the listing is cancelled."
-      : "The order no longer holds the NFT. Nothing to claim.",
+    done: async ({ pub }) => released(pub),
+    skippedNote: listedIsActions ? "Nothing to claim." : "The order no longer holds the NFT. Nothing to claim.",
     call: async ({ pub, account }) => {
       const info = await readOrder(pub, d, o.address);
       if (info.isLive) throw new Stop("Cancel the order before claiming the NFT.");
       if (!sameAddress(info.residual, account)) throw new Stop("Only the order's owner when it ended can claim.");
-      if (!sameAddress(await ownerOf(pub, nft, tokenId), o.address)) throw new Stop("The order no longer holds the NFT.");
-      if (await underlyingDead(pub)) throw new Stop("The Actions token's order has ended. Nothing to claim; the listing stays cancelled.");
+      if (await released(pub)) throw new Stop("Nothing to claim.");
       return tx.release(o.address, account);
     },
   };
-  return [close, release];
+  if (!inner) return [close, release];
+  // The inner order's free ETH: finalize it if its deadline passed (outer release already does
+  // this for an inner sale), forward it here, withdraw. Separate groups: in an atomic flow each
+  // group is prepared after the previous one landed.
+  const finalizeInner: Step = {
+    key: "finalizeInner",
+    label: "Close the expired inner order",
+    group: 1,
+    done: async ({ pub }) => {
+      const i = await readInner(pub);
+      return !i || i.kind === "sale" || i.state !== OrderState.Live || !i.isExpired;
+    },
+    call: async () => tx.finalizeExpiry(inner),
+  };
+  const forwardable = (i: OrderInfo | null) =>
+    !!i && (expiredInner(i) || i.state === OrderState.Completed) && i.freeBalance > 0n &&
+    sameAddress(i.state === OrderState.Live ? i.owner : i.residual, o.address);
+  const forward: Step = {
+    key: "forward",
+    label: "Move the inner order's ETH to this listing",
+    group: 2,
+    done: async ({ pub }) => !forwardable(await readInner(pub)),
+    call: async () => tx.forwardSurplus(inner),
+  };
+  const withdraw: Step = {
+    key: "withdraw",
+    label: "Withdraw ETH",
+    group: 3,
+    done: async ({ pub }) => {
+      const [info, i] = await Promise.all([readOrder(pub, d, o.address).catch(() => null), readInner(pub)]);
+      return (info?.freeBalance ?? 0n) === 0n && !forwardable(i);
+    },
+    call: async ({ pub, account }) => {
+      const info = await readOrder(pub, d, o.address);
+      if (info.isLive) throw new Stop("Cancel the order before withdrawing.");
+      if (!sameAddress(info.residual, account)) throw new Stop("Only the order's owner when it ended can withdraw.");
+      if (info.freeBalance === 0n) throw new Stop("No free ETH to withdraw.");
+      return tx.withdrawSurplus(o.address, account, info.freeBalance);
+    },
+  };
+  return [close, release, finalizeInner, forward, withdraw];
 }
 
 /** Finalize a passed deadline (anyone may call), moving a live order to Expired. */

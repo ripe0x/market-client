@@ -68,6 +68,12 @@ const deployments: Doc = {
               order, and recovers an expired inner order&apos;s NFT on release.
             </li>
             <li>Scores and ScoreRenderer exist only in the candidate.</li>
+            <li>
+              An Actions token enters an order only as escrow at that order&apos;s activation; mints and moves to an order
+              revert (D523). ExchangeAction delivers no NFT to an order (D522).
+            </li>
+            <li>Order.forwardSurplus sends an ended order&apos;s free ETH to a residual that is itself an order (D522).</li>
+            <li>The views ownerExecutes and scopeOfReservation are removed.</li>
           </ul>
         </>
       ),

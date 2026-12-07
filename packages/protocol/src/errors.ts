@@ -156,7 +156,9 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "ERC721NonexistentToken":
       return `You no longer hold ${ctx.token ?? "this NFT"}.`;
     case "InvalidTransfer":
-      return "This Actions token can move only while its underlying order is live.";
+      return "This Actions token can't move there: its order has ended, or the recipient is an order.";
+    case "OrderRecipient":
+      return "An NFT can't be sent to an order. Choose a wallet.";
     default:
       return "This transaction would fail. Nothing was sent.";
   }
