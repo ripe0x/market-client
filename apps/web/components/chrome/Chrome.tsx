@@ -17,10 +17,13 @@ export type MobileNavProps = React.ComponentProps<typeof MobileNav>;
 export function Chrome({
   sellActive,
   mobileNav,
+  anyChain,
   children,
 }: {
   sellActive?: boolean;
   mobileNav?: MobileNavProps;
+  /** Show the page even where Market has no deployment (the docs). */
+  anyChain?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -37,6 +40,7 @@ export function Chrome({
           </Link>
           <YoursLink className={styles.sell} />
           <Link href="/faq" className={styles.sell}>FAQ</Link>
+          <Link href="/docs" className={styles.sell}>Docs</Link>
           {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <a href={LEGACY_MARKET_URL} className={styles.sell}>Legacy positions</a> : null}
           <WalletButton />
         </div>
@@ -54,7 +58,7 @@ export function Chrome({
             <YoursLink className={styles.mobileYours} />
             <WalletButton />
           </div>
-          <div className={styles.mobileSearch}><Link href="/faq">FAQ</Link>
+          <div className={styles.mobileSearch}><Link href="/faq">FAQ</Link> · <Link href="/docs">Docs</Link>
             {DEPLOYMENT.releaseId === "rights-v1" && DEPLOYMENT.chainId !== 31337 ? <> · <a href={LEGACY_MARKET_URL}>Legacy positions</a></> : null}
             <SearchField mobile />
           </div>
@@ -63,7 +67,7 @@ export function Chrome({
 
       {/* No start block means Market has no deployment (and so no indexer) on this chain yet:
           say so instead of loading forever. */}
-      {DEPLOYMENT.startBlock === null ? (
+      {DEPLOYMENT.startBlock === null && !anyChain ? (
         <Empty
           title={`Market isn't deployed on ${DEPLOYMENT.name} yet.`}
           note="Listings and offers appear here once it is."
