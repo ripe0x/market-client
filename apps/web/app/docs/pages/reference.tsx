@@ -1,10 +1,10 @@
 import { A, C, Code, Fn, Note, Table, type Doc } from "../ui";
 
-const G = "Contract reference";
+const G = "Actions and periphery";
 
 export const market: Doc = {
   slug: "reference/market",
-  group: G,
+  group: "Core primitives",
   title: "Market",
   lead: "Factory and registry. Immutable: no admin, no fee, no upgrade.",
   sections: [
@@ -67,7 +67,7 @@ export const market: Doc = {
 
 export const order: Doc = {
   slug: "reference/order",
-  group: G,
+  group: "Core primitives",
   title: "Order",
   lead: "The account behind every order. Holds assets, runs the lifecycle, and lets only its bound action act through it.",
   sections: [
@@ -215,7 +215,7 @@ event SurplusWithdrawn(address indexed recipient, uint256 amount);`}</Code>
 
 export const actionsToken: Doc = {
   slug: "reference/actions",
-  group: G,
+  group: "Core primitives",
   title: "Actions",
   lead: "ERC-721 “Market Actions” (ACTION). One token per order; token id = order address.",
   sections: [
@@ -645,45 +645,4 @@ export const deployments: Doc = {
   title: "Deployments",
   lead: "Where the contracts live, and how to check you are talking to the right code.",
   sections: [],
-};
-
-export const security: Doc = {
-  slug: "security",
-  group: "Resources",
-  title: "Trust model",
-  lead: "What each party can and cannot do. Read this before you put assets behind an integration.",
-  sections: [
-    {
-      id: "parties",
-      title: "Parties",
-      body: (
-        <Table
-          head={["Party", "Can", "Cannot"]}
-          rows={[
-            ["Core (Market, Order, Actions)", "Run the lifecycle", "Be upgraded, paused or administered"],
-            ["Action implementation", "Move what its orders hold, as its code says", "Act for orders bound to other actions"],
-            ["Owner of an Actions token", "Cancel, set prices, claim, receive proceeds", "Call arbitrary code as the order"],
-            ["FeeConfig admin", "Set the rate (≤ 1%) for new orders, change the recipient", "Touch order funds; change an order's snapshotted rate"],
-            ["ActionsMetadata admin", "Change or freeze the artwork of every Actions token", "Affect orders or assets"],
-            ["Collections and royalty receivers", "Revert, reenter or lie; block their own sales", "Redirect payments past the order's checks"],
-            ["Reservation targets", "Report Consumed without doing the work", "Spend more than targetValue"],
-          ]}
-        />
-      ),
-    },
-    {
-      id: "integrators",
-      title: "Rules for integrators",
-      body: (
-        <ul>
-          <li>Authenticate orders with isOrder and the action code hash; never trust an index.</li>
-          <li>Approve actions, never orders. Prefer single-token approvals.</li>
-          <li>Approving an operator for Actions tokens hands over the orders they own.</li>
-          <li>Read state at one block before showing or filling; events lag reality.</li>
-          <li>Recipient contracts must be able to move ERC-721s without onERC721Received.</li>
-          <li>Never describe the contracts as audited or safe; they are experimental.</li>
-        </ul>
-      ),
-    },
-  ],
 };

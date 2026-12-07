@@ -3,7 +3,7 @@ import { C, Code, Note, Table, type Doc } from "../ui";
 import type { NavGroup } from "../Sidebar";
 import { concepts, overview, quickstart } from "./start";
 import { clients, composing, indexing, targets, writingActions } from "./guides";
-import { actionsToken, deployments as deploymentsBase, exchange, market, order, periphery, reserved, scores, security } from "./reference";
+import { actionsToken, deployments as deploymentsBase, exchange, market, order, periphery, reserved, scores } from "./reference";
 
 const CONTRACTS: [string, string][] = [
   ["Market", "market"],
@@ -110,7 +110,6 @@ export const DOCS: Doc[] = [
   periphery,
   scores,
   deployments,
-  security,
 ];
 
 export const NAV: NavGroup[] = DOCS.reduce<NavGroup[]>((groups, doc) => {
