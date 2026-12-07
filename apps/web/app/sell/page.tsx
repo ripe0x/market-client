@@ -6,7 +6,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   return (
-    <Chrome sellActive mobileNav={{ title: "Sell", leading: "cancel", backHref: "/" }}>
+    <Chrome mobileNav={{ title: "Sell", leading: "cancel", backHref: "/" }}>
       <div className="page">
         <SellView nft={one(sp.nft)} id={one(sp.id)} />
       </div>
