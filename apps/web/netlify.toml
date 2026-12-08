@@ -1,24 +1,26 @@
-# Web app on Netlify (DECISIONS D29), continuous deploy from GitHub: production from `main`,
-# branch deploys for allowed branches. Base directory: repo root; package directory: apps/web. Set
-# NEXT_PUBLIC_INDEXER_URL (and optionally ALCHEMY_API_KEY, NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID)
-# in the site's environment.
+# Web app on Netlify (DECISIONS D29), production site https://market.ripe.wtf on Ethereum mainnet,
+# continuous deploy from GitHub `main`. Site settings: base directory = repo root (empty), package
+# directory = apps/web; this file is read from the package directory. The custom domain is set in
+# the Netlify UI (Domain management), not here. Values here override the UI's for builds.
+# Optional in the site's environment, once the app opens: NEXT_PUBLIC_INDEXER_URL (a mainnet
+# indexer), ALCHEMY_API_KEY, NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID.
 [build]
   command = "pnpm --filter @market/web build"
   publish = "apps/web/.next"
 
 [build.environment]
   NODE_VERSION = "22"
+  PNPM_VERSION = "9.4.0"
   # Temporary: the site shows only the docs until the app is opened on mainnet. Remove to restore.
   NEXT_PUBLIC_DOCS_ONLY = "1"
-  PNPM_VERSION = "9.4.0"
-  NEXT_PUBLIC_CHAIN_ID = "11155111"
+  NEXT_PUBLIC_CHAIN_ID = "1"
   NEXT_PUBLIC_MARKET_RELEASE = "scores-v1"
   # Chain reads use Tenderly's public gateway only (DECISIONS D31).
-  NEXT_PUBLIC_RPC_URL = "https://sepolia.gateway.tenderly.co"
-  RPC_URL = "https://sepolia.gateway.tenderly.co"
-  # Holdings on /sell are read only for indexed collections plus these, unless ALCHEMY_API_KEY is
-  # set, so a fresh release needs its collections seeded: Shapes and the example Artwork.
-  NEXT_PUBLIC_COLLECTIONS = "0x6C2F9c00F44FBBF141dD166979903004b80D5f99,0x4B5fd42434f16198f6F2fDd0916E99150FB87a36"
+  NEXT_PUBLIC_RPC_URL = "https://mainnet.gateway.tenderly.co"
+  RPC_URL = "https://mainnet.gateway.tenderly.co"
+
+[context.production.environment]
+  NEXT_PUBLIC_SITE_URL = "https://market.ripe.wtf"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
