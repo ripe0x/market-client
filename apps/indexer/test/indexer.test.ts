@@ -87,13 +87,13 @@ test("live listings are sales with an active ask; sold and not_for_sale are excl
   }
 });
 
-test("a sold order carries the right status and keeps its seller as owner", async () => {
+test("a sold order carries the right status, its buyer as owner and its seller as payee", async () => {
   const sold = await get<ApiOrder>(`/api/orders/${s.orders.fixed}`);
   expect(sold.status).toBe("sold");
   expect(sold.state).toBe(2);
-  // Buy-and-claim delivers the NFT directly and burns the Actions token from the seller, so the
-  // ending owner (residual) is still the seller, and the sale paid that owner.
-  expect(sold.owner.toLowerCase()).toBe(ACCOUNTS[2].toLowerCase()); // SELLERS[0]
+  // D517: buy-and-claim first moves the order's Actions token to the buyer's recipient, who keeps
+  // it as the executed record and becomes the residual; the sale paid the seller, read before the move.
+  expect(sold.owner.toLowerCase()).toBe(ACCOUNTS[5].toLowerCase()); // BIDDERS[1], the buyer
   expect(sold.payee!.toLowerCase()).toBe(ACCOUNTS[2].toLowerCase());
 });
 
