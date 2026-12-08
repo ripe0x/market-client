@@ -660,6 +660,6 @@ export const deployments: Doc = {
   slug: "deployments",
   group: "Resources",
   title: "Deployments",
-  lead: "Where the contracts live, and how to check you are talking to the right code.",
+  lead: "Where the contracts live.",
   sections: [],
 };
