@@ -23,6 +23,7 @@ export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1" | "owned-v1" | 
 export type ContractName =
   | "market" | "actions" | "orderImplementation" | "feeConfig"
   | "exchange" | "coveredNFTPurchase" | "reservedAction" | "acquireAndExecute" | "fillVerifier"
+  | "actionsMetadata" | "actionsRenderer" | "scoreRenderer" | "scores"
   | "nftSale" | "nftBid" | "rightImplementation" | "rights";
 
 export type Deployment = {
@@ -32,6 +33,8 @@ export type Deployment = {
   // actions-v1
   actions?: Address; orderImplementation?: Address; exchange?: Address;
   coveredNFTPurchase?: Address; reservedAction?: Address; acquireAndExecute?: Address; fillVerifier?: Address;
+  // scores-v1 periphery the client only links to (metadata, artwork)
+  actionsMetadata?: Address; actionsRenderer?: Address; scoreRenderer?: Address; scores?: Address;
   // legacy / rights (not operated by new code)
   nftSale?: Address; nftBid?: Address; rightImplementation?: Address; rights?: Address;
   startBlock: bigint | null;
