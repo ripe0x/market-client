@@ -9,18 +9,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { submodules: recursive }
-      - uses: foundry-rs/foundry-toolchain@v1
-        with: { version: v1.8.1 }
-      - uses: pnpm/action-setup@v4
-        with: { version: 9.4.0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:contracts
-      - name: Generated ABIs match the pinned protocol
-        run: pnpm --filter @market/protocol exec tsx scripts/gen-abis.ts && git diff --exit-code packages/protocol/src/abis.ts
-      - run: pnpm -r typecheck
+      # Decide first what changed, so a web-only PR skips the submodule, Foundry and contract build.
       - uses: dorny/paths-filter@v3
         id: changed
         with:
@@ -28,6 +17,23 @@ jobs:
             protocol: ['packages/protocol/**', 'contracts/**']
             indexer: ['apps/indexer/**', 'packages/protocol/**']
             web: ['apps/web/**', 'packages/protocol/**']
+            contracts: ['contracts/**', 'packages/protocol/**', 'apps/indexer/**', '.github/workflows/**']
+      - if: steps.changed.outputs.contracts == 'true'
+        run: git submodule update --init --recursive
+      - if: steps.changed.outputs.contracts == 'true'
+        uses: foundry-rs/foundry-toolchain@v1
+        with: { version: v1.8.1 }
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.4.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - if: steps.changed.outputs.contracts == 'true'
+        run: pnpm build:contracts
+      - if: steps.changed.outputs.contracts == 'true'
+        name: Generated ABIs match the pinned protocol
+        run: pnpm --filter @market/protocol exec tsx scripts/gen-abis.ts && git diff --exit-code packages/protocol/src/abis.ts
+      - run: pnpm -r typecheck
       - if: steps.changed.outputs.protocol == 'true'
         run: pnpm --filter @market/protocol test
       - if: steps.changed.outputs.indexer == 'true'
