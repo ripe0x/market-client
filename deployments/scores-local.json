@@ -3,33 +3,33 @@
   "releaseId": "scores-v1",
   "chainId": 31337,
   "name": "Local",
-  "protocolCommit": "419243206dad840818d2b3ec538747a042790196",
+  "protocolCommit": "a8d925b8c703c6d1b278d67bb5712c81a94a40d5",
   "status": "deployed",
   "startBlock": "1",
   "contracts": {
     "market": {
-      "address": "0x32327f3ae9a71D67684F9B1C0DeDBa24527a9f3A",
-      "codehash": "0x485071eaf54d5df22ba79098bd15461c643162eb5e1fe2a96b6ca5773689daf3"
+      "address": "0x899bD447D8f1f4768100fFE80B565141bbf39809",
+      "codehash": "0x262d2dd0a7d7ecaacb0003d4dc8dec0bef68f8dcd2889a49ccb85eb70cd6c965"
     },
     "orderImplementation": {
-      "address": "0xb43275e62b144dbeb5F482c474a69E77B3EEB9b5",
-      "codehash": "0x4419ae374e6a5911e42d02cf54511bafd5ae9516facd3e8b97345164d0133788"
+      "address": "0x9A9feC253Fd2451847687933d3b6bF1bcdC3E804",
+      "codehash": "0xd88e49b32acf2035ff8d9ebe39d545390600c04fb2534156b793d1ff46e7dcbf"
     },
     "actions": {
-      "address": "0x7fE44988eE720c086d24FB03294bDC22832e2447",
-      "codehash": "0xbec94f720ec5bfb5a87690391dd3fb50b04370b8e6ad3d4aa5b11ee4bcca2571"
+      "address": "0xF3698794d6b724b04Ab16522318C6f4Bc96cCb9F",
+      "codehash": "0xc5d110583ac587928e06d759b9e1fc66ad09c43c7c823e9c1996cd564c26016b"
     },
     "feeConfig": {
       "address": "0xab7494a3Af234eEFC55C6de6D824A9c1ffc7B179",
       "codehash": "0xb22a316734ba058e071db380bef6d9da389f8ebbf771f14341eb65f7853fa3dd"
     },
     "exchange": {
-      "address": "0xcCc28C9978F26b3fEA2Fe3af92A1755f90662cD3",
-      "codehash": "0xba6e8f0bc7bc9b4a59285c3a3176faadbe2a710cedef942f244d5bce95fb6332"
+      "address": "0x06f36D80842448c50A9c130a7fB8f98A2DeaAEB5",
+      "codehash": "0x2e2a8e1540a56ab41376d808b3044d0c12273ec5b2805ad4524df990f7b4828d"
     },
     "reservedAction": {
-      "address": "0xE2281aFd2Cfe08326A891ACa1C74e7729D32C236",
-      "codehash": "0x06f74798ae3882b0ac81ae74a2864ff1100dae07028e225507b48c571564c254"
+      "address": "0x04f79A9769Fd5D0e9A19686EFc6577939B2639E4",
+      "codehash": "0x19696b4109dacfa4ac1f95fe17bf0dd59d52a82a31fae0715d577f8242572689"
     },
     "fillVerifier": {
       "address": "0x255445e486aFe67a7265470cfA802f0EcFb8c07B",
@@ -37,13 +37,13 @@
     }
   },
   "relationships": {
-    "market.implementation": "0xb43275e62b144dbeb5F482c474a69E77B3EEB9b5",
-    "market.actions": "0x7fE44988eE720c086d24FB03294bDC22832e2447",
-    "actions.market": "0x32327f3ae9a71D67684F9B1C0DeDBa24527a9f3A",
-    "exchange.market": "0x32327f3ae9a71D67684F9B1C0DeDBa24527a9f3A",
+    "market.implementation": "0x9A9feC253Fd2451847687933d3b6bF1bcdC3E804",
+    "market.actions": "0xF3698794d6b724b04Ab16522318C6f4Bc96cCb9F",
+    "actions.market": "0x899bD447D8f1f4768100fFE80B565141bbf39809",
+    "exchange.market": "0x899bD447D8f1f4768100fFE80B565141bbf39809",
     "exchange.fees": "0xab7494a3Af234eEFC55C6de6D824A9c1ffc7B179",
-    "exchange.actions": "0x7fE44988eE720c086d24FB03294bDC22832e2447",
-    "reservedAction.market": "0x32327f3ae9a71D67684F9B1C0DeDBa24527a9f3A"
+    "exchange.actions": "0xF3698794d6b724b04Ab16522318C6f4Bc96cCb9F",
+    "reservedAction.market": "0x899bD447D8f1f4768100fFE80B565141bbf39809"
   },
   "rpcUrl": "http://127.0.0.1:8645",
   "explorer": null
