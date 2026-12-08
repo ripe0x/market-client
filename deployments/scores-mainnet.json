@@ -34,6 +34,22 @@
     "fillVerifier": {
       "address": "0x255445e486aFe67a7265470cfA802f0EcFb8c07B",
       "codehash": "0x5c467510a657e1ae31365a293d1afc917aaa5a7e5fc5d2315c3160015d37734b"
+    },
+    "actionsMetadata": {
+      "address": "0x6B9fc9054dC21Cc87a98ba16112742798827D0bc",
+      "codehash": "0x49f5cca2f7649fade3132dbc60c35cac1fe0261e96e9c38d67b451fc49c146a6"
+    },
+    "actionsRenderer": {
+      "address": "0xc81c9c2e51162c94A563f21c30273Cf32D843677",
+      "codehash": "0x618172fbf142805c94fb6b31371c1a69abdce8d74b228cd38db14f81cbc040b2"
+    },
+    "scoreRenderer": {
+      "address": "0xEed8BC155D56a1E78ABACfd7c4c86100996D8dD2",
+      "codehash": "0x7d6c513c6eee5df3ef88a8e72bd5ecc03c5716a8df4e44fe1e6fbdf6cda5a863"
+    },
+    "scores": {
+      "address": "0xD97F36B7744ae60e7BcE049Ba6df7fcc1D11bB64",
+      "codehash": "0x06d2c5bd7c8643258d1c2cc860dc550804ff8c46c28888e1930e442ddd7adc75"
     }
   },
   "relationships": {

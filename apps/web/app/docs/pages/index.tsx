@@ -14,6 +14,10 @@ const CONTRACTS: [string, string][] = [
   ["ReservedAction", "reservedAction"],
   ["FeeConfig", "feeConfig"],
   ["FillVerifier", "fillVerifier"],
+  ["ActionsMetadata", "actionsMetadata"],
+  ["ActionsRenderer", "actionsRenderer"],
+  ["ScoreRenderer", "scoreRenderer"],
+  ["Scores", "scores"],
 ];
 
 type AnyDeployment = ReturnType<typeof deploymentFor>;
