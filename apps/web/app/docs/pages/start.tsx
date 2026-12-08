@@ -14,41 +14,53 @@ export const overview: Doc = {
   ),
   sections: [
     {
-      id: "status",
-      title: "Status",
-      body: (
-        <Note kind="warn">
-          <p>
-            Experimental and not audited by a human auditor. Deployed on Ethereum mainnet and Sepolia at the same
-            addresses; older Sepolia releases run earlier code with a different ABI, so check the addresses and code
-            hashes in <A href="/docs/deployments">Deployments</A> before you call anything.
-          </p>
-        </Note>
-      ),
-    },
-    {
       id: "shape",
       title: "The shape of the system",
       body: (
         <>
-          <p>Three core contracts and a few shared actions:</p>
+          <h3>Core primitives</h3>
+          <p>
+            Three contracts and one interface. They have no owner, fee, allowlist, pause or upgrade path, and know
+            nothing about NFTs, prices or royalties.
+          </p>
           <Table
-            head={["Contract", "Role"]}
+            head={["Primitive", "Role"]}
             rows={[
               [<C key="m">Market</C>, "Factory and registry. Creates and activates every order; isOrder(address) is the only registry."],
               [<C key="o">Order</C>, "One minimal-proxy clone per order. Holds the order's assets and runs its lifecycle."],
               [<C key="a">Actions</C>, "ERC-721. One token per order, token id = order address. Whoever owns it owns the order."],
-              [<C key="e">ExchangeAction</C>, "Shared action for NFT sales and bids, paid in ETH, with royalties and a fee of at most 1%."],
-              [<C key="r">ReservedAction</C>, "Shared action that performs one operation a target contract reserved for the order."],
+              [<C key="i">IAction</C>, "The interface every action implements. An order is bound to one action and its code hash for life."],
+            ]}
+          />
+          <h3>Actions</h3>
+          <p>
+            Everything application-specific (who may execute, prices, fees, royalties, delivery) lives in an action.
+            Two shared actions are deployed; anyone can deploy their own and create orders bound to it. See{" "}
+            <A href="/docs/guides/actions">Writing an action</A> and <A href="/docs/guides/targets">Reservation targets</A>.
+          </p>
+          <Table
+            head={["Action", "Role"]}
+            rows={[
+              [<C key="e">ExchangeAction</C>, "NFT sales and bids, paid in ETH, with royalties and a fee of at most 1%."],
+              [<C key="r">ReservedAction</C>, "Performs one operation a target contract reserved for the order."],
+              ["Your own action", "Any contract implementing IAction."],
+              ["Your own target", "A contract that reserves operations for ReservedAction orders, such as an artwork's settings."],
+            ]}
+          />
+          <h3>Supporting contracts</h3>
+          <p>
+            Configuration read by an action, helpers for clients, and optional extras. None has authority over orders
+            or assets, and the core never calls any of them except Actions reading metadata.
+          </p>
+          <Table
+            head={["Contract", "Role"]}
+            rows={[
               [<C key="f">FeeConfig</C>, "Fee rate and recipient read by ExchangeAction. Capped at 100 bps."],
               [<C key="v">FillVerifier</C>, "Stateless helper for checking an execution's outcome in the same transaction."],
+              [<C key="md">ActionsMetadata</C>, "Metadata source for Actions tokens, with a replaceable, freezable renderer."],
               [<C key="s">Scores</C>, "Optional ERC-721 of address artwork; executed orders can mint an archive."],
             ]}
           />
-          <p>
-            The core has no owner, fee, allowlist, pause or upgrade path. Everything application-specific (who may
-            execute, prices, fees, royalties, delivery) lives in the action implementation an order is bound to.
-          </p>
         </>
       ),
     },
