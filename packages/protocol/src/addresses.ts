@@ -8,11 +8,15 @@ import ownedLocal from "../../../deployments/owned-local.json" with { type: "jso
 import ownedCandidate from "../../../deployments/owned-sepolia.json" with { type: "json" };
 import salesLocal from "../../../deployments/sales-local.json" with { type: "json" };
 import salesSepolia from "../../../deployments/sales-sepolia.json" with { type: "json" };
+import scoresLocal from "../../../deployments/scores-local.json" with { type: "json" };
+import scoresSepolia from "../../../deployments/scores-sepolia.json" with { type: "json" };
+import scoresMainnet from "../../../deployments/scores-mainnet.json" with { type: "json" };
 
-// legacy-v1 (order-only), rights-v1, actions-v1 (D513, Sepolia 2026-11-28) and owned-v1 (D514,
-// Sepolia 2026-12-01) are historical and kept loadable as evidence, but this client cannot operate
-// them: their ABIs differ. sales-v1 (D516, a listing sells its order's Actions token) is current.
-export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1" | "owned-v1" | "sales-v1";
+// legacy-v1 (order-only), rights-v1, actions-v1 (D513, Sepolia 2026-11-28), owned-v1 (D514,
+// Sepolia 2026-12-01) and sales-v1 (D516, Sepolia 2026-12-01) are historical and kept loadable as
+// evidence, but this client cannot operate them: their ABIs differ. scores-v1 (protocol a8d925b:
+// D516 listings with D517 to D524) is current.
+export type ReleaseId = "legacy-v1" | "rights-v1" | "actions-v1" | "owned-v1" | "sales-v1" | "scores-v1";
 
 /** Every contract any manifest may name. The unified (actions-v1) client reads the first group;
  * the legacy/rights names stay so their manifests still load. */
@@ -52,10 +56,15 @@ export function fromManifest(m: DeploymentManifest): Deployment {
 }
 
 /** Which release a chain uses by default. Local runs the current release; public Sepolia keeps its
- * historical legacy release unless a release id is selected. sales-v1 is deployed on Sepolia from
- * block 12,252,708. */
+ * historical legacy release unless a release id is selected. scores-v1 is deployed on Sepolia from
+ * block 12,291,944 and on Ethereum mainnet, at the same addresses, from block 26,583,074. */
 export function deploymentFor(chainId: number, releaseId?: string): Deployment {
-  const id = releaseId ?? (chainId === 31337 ? "sales-v1" : "legacy-v1");
+  const id = releaseId ?? (chainId === 31337 || chainId === 1 ? "scores-v1" : "legacy-v1");
+  if (id === "scores-v1") {
+    if (chainId === 1) return fromManifest(scoresMainnet);
+    if (chainId === 31337) return fromManifest(scoresLocal);
+    if (chainId === 11155111) return fromManifest(scoresSepolia);
+  }
   if (id === "sales-v1") {
     if (chainId === 31337) return fromManifest(salesLocal);
     if (chainId === 11155111) return fromManifest(salesSepolia);

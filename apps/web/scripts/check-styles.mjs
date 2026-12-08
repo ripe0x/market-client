@@ -27,9 +27,11 @@ const uiStrings = (line) =>
         ...[...line.matchAll(/>([^<>{}]+)</g)].map((m) => m[1]),
         ...[...line.matchAll(/"([^"]*)"|`([^`]*)`|'([^']*)'/g)].map((m) => (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, "")).filter((t) => /\s/.test(t) || /^[A-Z][a-z]/.test(t)),
       ];
-const tsxHits = (line) => [
-  ...(tsxRule.test(line) ? ["inline style sets type, colour or spacing; use a module class"] : []),
-  ...(uiStrings(line).some((t) => retired.test(t)) ? ["UI string uses a retired word; see lib/words.ts"] : []),
+// The OG image renders through next/og, which takes inline styles only. The contract docs name
+// contract functions and fields (execute, tokenURI), so the UI vocabulary does not apply there.
+const tsxHits = (line, file) => [
+  ...(!file.endsWith("opengraph-image.tsx") && tsxRule.test(line) ? ["inline style sets type, colour or spacing; use a module class"] : []),
+  ...(!file.startsWith("app/docs/") && uiStrings(line).some((t) => retired.test(t)) ? ["UI string uses a retired word; see lib/words.ts"] : []),
 ];
 
 const errors = [];
@@ -40,7 +42,7 @@ for (const file of files) {
   readFileSync(join(root, file), "utf8")
     .split("\n")
     .forEach((line, i) => {
-      const hits = isCss ? cssRules.filter(([re]) => re.test(line)).map(([, msg]) => msg) : tsxHits(line);
+      const hits = isCss ? cssRules.filter(([re]) => re.test(line)).map(([, msg]) => msg) : tsxHits(line, file);
       for (const msg of hits) errors.push(`${file}:${i + 1}: ${msg}\n    ${line.trim()}`);
     });
 }

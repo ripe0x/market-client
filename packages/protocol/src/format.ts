@@ -44,13 +44,15 @@ export function when(unix: bigint | number, now: bigint | number = Date.now() / 
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-/** "4m ago", "3h ago", "2d ago". */
+/** "just now", "4m ago", "3h ago", "2d ago", "5mo ago", "2y ago". */
 export function ago(unix: bigint | number, now: bigint | number = Date.now() / 1000): string {
   const s = Math.max(0, Number(now) - Number(unix));
-  if (s < 60) return "now";
+  if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < DAY) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / DAY)}d ago`;
+  if (s < 30 * DAY) return `${Math.floor(s / DAY)}d ago`;
+  if (s < 365 * DAY) return `${Math.floor(s / (30 * DAY))}mo ago`;
+  return `${Math.floor(s / (365 * DAY))}y ago`;
 }
 
 /** "3 days", "5 hours", "Never" for an expiry. */

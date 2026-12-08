@@ -21,7 +21,7 @@ import { buyMaxPrice, priceNow, scheduleOf, shortId } from "./orderDisplay";
 
 /** Button labels name the outcome with the object and amount. `id` is "#212". */
 export const verb = {
-  buy: (id: string, wei: bigint) => `Buy ${id} for ${eth(wei, "up")} ETH`,
+  buy: (wei: bigint) => `Buy for ${eth(wei, "up")} ETH`,
   buyActionsToken: (wei: bigint) => `Buy the Actions token for ${eth(wei, "up")} ETH`,
   claim: (id: string) => `Claim ${id}`,
   withdraw: (wei: bigint) => `Withdraw ${eth(wei)} ETH`,
@@ -38,7 +38,7 @@ export function verbLabel(v: Verb, o: ApiOrder, now: bigint): string {
   const id = o.tokenId ? `#${shortId(o.tokenId)}` : "the NFT";
   const pay = () => buyMaxPrice(scheduleOf(o), now);
   switch (v) {
-    case "buy": return verb.buy(id, pay());
+    case "buy": return verb.buy(pay());
     case "buyActionsToken": return verb.buyActionsToken(pay());
     case "makeOffer": return "Make offer";
     case "claim": return verb.claim(id);

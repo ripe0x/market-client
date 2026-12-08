@@ -6,7 +6,7 @@ export const sale: ActionSpec = {
   noun: "Listing",
   holds: "One NFT",
   figure: "Asking price",
-  terms: ["Owner", "Issuer", "Royalty", "Fee", "Expires"],
+  terms: ["Owner", "Issuer", "Royalty", "Fee", "Holds", "Expires"],
   timeline: ["Listed", "Price changed", "Actions token sold", "Sold", "Claimed"],
   candidates(relation, state) {
     const owner = relation === "owner";

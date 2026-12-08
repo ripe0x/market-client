@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import type { Address as Addr } from "viem";
-import { eth, pct, sameAddress, until, type ApiAccount, type ApiAccountEvent, type ApiOrder } from "@market/protocol";
+import { eth, pct, sameAddress, shortAddress, until, type ApiAccount, type ApiAccountEvent, type ApiOrder } from "@market/protocol";
 import { Address } from "@/components/ui";
 import { Loading, NotFound } from "@/components/screens";
-import { Figure, Head, OrderFrame, Terms, Timeline, type TimelineEvent } from "@/components/order";
+import { ActionsTokenArt, Figure, Head, OrderFrame, Terms, Timeline, type TimelineEvent } from "@/components/order";
 import { OrderActions, useOrderModel } from "@/components/order/OrderActions";
 import { LagBanner } from "@/components/app/Trading";
 import { ReservedUse } from "./ReservedView";
@@ -32,12 +32,18 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
   // A live order shows its price; an ended one shows what it still holds, if anything.
   const live = state === "open" || state === "held" || state === "not_started" || state === "stopped";
   const usable = o.kind === "reserved" && actions.primary === "use";
-  const you = (a: Addr) => (viewer && sameAddress(a, viewer) ? "You" : <Address value={a} explorer={EXPLORER} />);
+  const you = (a: Addr) => (viewer && sameAddress(a, viewer) ? "You" : <Address value={a} account />);
   const what = o.tokenId
     ? o.anyToken
       ? `Any ${o.collectionName ?? "NFT"}`
       : `${o.collectionName ?? "NFT"} #${shortId(o.tokenId)}`
     : spec.noun;
+  // Back to what the order is about: its NFT, its collection, or the ledger.
+  const back = o.nft && o.tokenId && !o.anyToken
+    ? { href: `/c/${o.nft}/${o.tokenId}`, label: what }
+    : o.nft
+      ? { href: `/c/${o.nft}`, label: o.collectionName ?? "Collection" }
+      : { href: "/yours", label: "Yours" };
   const figure = !live
     ? BigInt(o.balance) > 0n ? BigInt(o.balance) : undefined
     : state === "held" ? undefined // bought and not for sale: no asking price applies
@@ -46,15 +52,25 @@ function OrderPanel({ o, viewer, now }: { o: ApiAccount; viewer: Addr | undefine
     <>
       <LagBanner />
       <div className={styles.wrap}>
+        <Link className={styles.back} href={back.href}>← {back.label}</Link>
         <OrderFrame noun={spec.noun} address={o.address} owner={o.owner} yours={relation === "owner"}>
-          {o.nft && o.tokenId && !o.anyToken ? (
-            <Link href={`/c/${o.nft}/${o.tokenId}`} className={styles.kicker}>
-              {o.collectionName ?? "Collection"} ↗
-            </Link>
-          ) : (
-            <div className={styles.kicker}>{spec.noun}</div>
+          {/* The page is the order's Actions token: its own name and art, never the held NFT's, with
+              what it holds as a separate link (an Actions token is new to most people). */}
+          <div className={styles.kicker}>Actions token</div>
+          <h1 className={styles.title}>{`${spec.noun} ${shortAddress(o.address, 6, 4)}`}</h1>
+          <ActionsTokenArt order={o.address} className={styles.art} link={false} />
+          {o.nft && o.tokenId && (o.kind === "sale" || o.kind === "bid") && (
+            <p className={styles.holds}>
+              {o.kind === "bid" ? "For" : live ? "Holds" : "Held"}{" "}
+              {o.anyToken ? what : <Link href={`/c/${o.nft}/${o.tokenId}`}>{what}</Link>}
+            </p>
           )}
-          <h1 className={styles.title}>{what}</h1>
+          <p className={styles.about}>
+            {live
+              ? `Whoever owns this Actions token owns the ${spec.noun.toLowerCase()}.`
+              : `The ${spec.noun.toLowerCase()} has ended. This Actions token is kept as its record.`}{" "}
+            <Link href="/faq">What is an Actions token?</Link>
+          </p>
           <OrderActions
             order={o}
             viewer={viewer}
@@ -127,7 +143,7 @@ function issuedFact(o: ApiOrder, viewer?: Addr) {
   const by = o.kind === "sale" ? "Listed by" : o.kind === "bid" ? "Offered by" : "Issued by";
   return (
     <>
-      {by} <Address value={o.issuer} />
+      {by} <Address value={o.issuer} account />
     </>
   );
 }
@@ -151,7 +167,7 @@ const LABEL: Record<string, Partial<Record<ApiOrder["kind"], string>> & { any: s
 function toEvent(o: ApiOrder, e: ApiAccountEvent, viewer?: Addr): TimelineEvent {
   const l = LABEL[e.kind];
   const kind = l ? (l[o.kind] ?? l.any) : e.kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-  const who = (a: Addr) => (viewer && sameAddress(a, viewer) ? "you" : <Address value={a} />);
+  const who = (a: Addr) => (viewer && sameAddress(a, viewer) ? "you" : <Address value={a} account />);
   const to = e.to ?? e.recipient ?? e.beneficiary;
   const party = e.from && e.to ? <>{who(e.from)} → {who(e.to)}</> : to ? <>to {who(to)}</> : null;
   return {

@@ -108,7 +108,7 @@ export async function startChain(opts: { port?: number; collections?: boolean; b
   if(!actual.market || !actual.exchange) throw new Error("Deploy script did not report the actions release identity");
   const codehash:Deployment["codehash"]={};
   for(const [name,address] of Object.entries(actual)) codehash[name as ContractName]=keccak256((await pub.getCode({address}))!);
-  const deployment = { ...deploymentFor(31337,"sales-v1"), ...actual, rpcUrl, codehash, startBlock:deployedAt, protocolCommit:source.trim(), status:"deployed" as const, deploymentId:`31337:sales-v1:${actual.market.toLowerCase()}` };
+  const deployment = { ...deploymentFor(31337,"scores-v1"), ...actual, rpcUrl, codehash, startBlock:deployedAt, protocolCommit:source.trim(), status:"deployed" as const, deploymentId:`31337:scores-v1:${actual.market.toLowerCase()}` };
   for (const a of [deployment.market, deployment.feeConfig, deployment.exchange, deployment.reservedAction, deployment.actions]) {
     if (!a || !(await pub.getCode({ address: a }))) throw new Error(`protocol not deployed at ${a}`);
   }

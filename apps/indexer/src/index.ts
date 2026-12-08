@@ -206,20 +206,27 @@ ponder.on("Order:SurplusWithdrawn", async ({ event, context }) => {
   const row = await context.db.find(order, { address });
   if (!row) return;
   await context.db.update(order, { address }).set({ balance: await context.client.getBalance({ address }) });
-  await recordEvent(context, event, address, "surplus_withdrawn", { recipient: event.args.recipient, amount: event.args.amount });
+  // forwardSurplus sends to a residual that is itself an order; that order emits nothing.
+  const recipient = event.args.recipient;
+  if (await context.db.find(order, { address: recipient })) {
+    await context.db.update(order, { address: recipient }).set({ balance: await context.client.getBalance({ address: recipient }), balanceBlock: event.block.number });
+  }
+  await recordEvent(context, event, address, "surplus_withdrawn", { recipient, amount: event.args.amount });
 });
 
 // ---------------------------------------------------------------------------------------------
 // Actions ERC721: token id is the order address. Every order is owned through its token (D514).
 // Mint (from zero) at activation sets the first owner; a burn (to zero) at the end leaves the
 // ending owner (the order's residual) as `owner`, which must survive for recovery and display.
+// An executed order keeps its token as a transferable record; `owner` stays the residual fixed at
+// completion, so later record transfers are logged but do not change it.
 
 ponder.on("Actions:Transfer", async ({ event, context }) => {
   const { from, to, tokenId } = event.args;
   const address = orderOfTokenId(tokenId);
   const row = await context.db.find(order, { address });
   if (!row) return;
-  await context.db.update(order, { address }).set({ owner: isAddressEqual(to, ZERO) ? from : to });
+  if (row.state <= 1) await context.db.update(order, { address }).set({ owner: isAddressEqual(to, ZERO) ? from : to });
   if (!isAddressEqual(from, ZERO)) {
     await recordEvent(context, event, address, "transfer", { from, to });
   }

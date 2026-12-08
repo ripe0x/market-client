@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { shortAddress, when } from "@market/protocol";
-import { Button, KeyValueRows, PriceFigure, ProgressBar } from "@/components/ui";
+import { ago, shortAddress } from "@market/protocol";
+import { Address, Button, KeyValueRows, PriceFigure, ProgressBar } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { EXPLORER } from "@/lib/deployment";
 import type { Tag as TagT } from "@/lib/orderModel";
@@ -71,7 +71,7 @@ export function Figure({
   );
 }
 
-export type BarAction = { label: string; href?: string; onClick?: () => void };
+export type BarAction = { label: string; href?: string; onClick?: () => void; disabled?: boolean };
 
 const act = (a: BarAction, variant: "primary" | "secondary" | "text", size: "desktop" | "medium" | "inline") =>
   a.href ? (
@@ -79,13 +79,13 @@ const act = (a: BarAction, variant: "primary" | "secondary" | "text", size: "des
       {a.label}
     </Button>
   ) : (
-    <Button onClick={a.onClick} variant={variant} size={size} block={variant !== "text"}>
+    <Button onClick={a.onClick} disabled={a.disabled} variant={variant} size={size} block={variant !== "text"}>
       {a.label}
     </Button>
   );
 
 /** One primary (64), at most one secondary (48 outline), the rest under More, one fact below.
- * No disabled primaries: when the primary can't run, the status line says why and none is passed. */
+ * A disabled primary always comes with a fact that says why (e.g. a buy the wallet can't cover). */
 export function ActionBar({
   primary,
   secondary,
@@ -129,7 +129,7 @@ export function More({ items }: { items: BarAction[] }) {
               {a.label}
             </Link>
           ) : (
-            <button key={a.label} type="button" className={styles.menuItem} onClick={a.onClick}>
+            <button key={a.label} type="button" className={styles.menuItem} onClick={a.onClick} disabled={a.disabled}>
               {a.label}
             </button>
           ),
@@ -139,31 +139,38 @@ export function More({ items }: { items: BarAction[] }) {
   );
 }
 
-/** The tab: kind, order address, owner. Alone, it stands for an Actions token anywhere. */
+/** The tab: kind and order address, owner. Alone, it stands for an Actions token anywhere. Label
+ * and value pairs share one type: muted label, ink value, each value a link. */
 export function ActionsTokenTab({
   noun,
   address,
   owner,
   yours,
+  ownerLabel = "Owner",
+  flush,
 }: {
   noun: string;
   address: string;
   /** Owner address, or null when unknown. */
   owner?: string | null;
-  /** The viewer owns it: "Owner you" in the signal. */
+  /** The viewer owns it: "you" in the signal. */
   yours?: boolean;
+  ownerLabel?: string;
+  /** No side padding, so it aligns with the text above it outside a frame. */
+  flush?: boolean;
 }) {
   return (
-    <Link href={`/o/${address}`} className={cx(styles.tab, yours && styles.tabYours)}>
+    <div className={cx(styles.tab, yours && styles.tabYours, flush && styles.tabFlush)}>
       <span>
-        {noun} · {shortAddress(address)}
+        {noun} <Link href={`/o/${address}`}>{shortAddress(address)}</Link>
       </span>
       {owner !== undefined && (
         <span className={styles.tabOwner}>
-          Owner <b>{yours ? "you" : owner ? shortAddress(owner) : "—"}</b>
+          {ownerLabel}{" "}
+          {yours ? <b>you</b> : owner ? <Address value={owner} account className={styles.tabValue} /> : <b>—</b>}
         </span>
       )}
-    </Link>
+    </div>
   );
 }
 
@@ -242,22 +249,22 @@ export function OrderRow({
   );
 }
 
-export type TimelineEvent = { kind: string; detail?: React.ReactNode; time: number; tx?: string };
+export type TimelineEvent = { kind: string; detail?: React.ReactNode; time: number; tx?: string; href?: string };
 
-/** Past-tense event, parties, amount, time ↗. Same on NFT, order and ledger pages. */
+/** Past-tense event, parties, amount, time since (linked to the transaction). Same on NFT, order and ledger pages. */
 export function Timeline({ events, now }: { events: TimelineEvent[]; now: bigint }) {
   return (
     <div className={styles.timeline}>
       {events.map((e, i) => (
         <div key={`${e.tx ?? ""}-${e.kind}-${i}`} className={styles.event}>
-          <b>{e.kind}</b>
+          <b>{e.href ? <Link href={e.href}>{e.kind}</Link> : e.kind}</b>
           <span className={styles.fact}>{e.detail}</span>
           {EXPLORER && e.tx ? (
-            <a className={styles.fact} href={`${EXPLORER}/tx/${e.tx}`} target="_blank" rel="noreferrer">
-              {when(e.time, now)} ↗
+            <a className={styles.fact} href={`${EXPLORER}/tx/${e.tx}`} target="_blank" rel="noreferrer" title={new Date(e.time * 1000).toLocaleString()}>
+              {ago(e.time, now)}
             </a>
           ) : (
-            <span className={styles.fact}>{when(e.time, now)}</span>
+            <span className={styles.fact} title={new Date(e.time * 1000).toLocaleString()}>{ago(e.time, now)}</span>
           )}
         </div>
       ))}
@@ -280,3 +287,5 @@ export function Head({ label, aside }: { label: string; aside?: React.ReactNode 
     </div>
   );
 }
+
+export { ActionsTokenArt } from "./ActionsTokenArt";

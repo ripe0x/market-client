@@ -13,6 +13,7 @@ export const revertAbi = [
 
 export type Revert =
   | { name: "UserRejected" }
+  | { name: "InsufficientFunds" }
   | { name: string; args: readonly unknown[] }
   | { name: "Unknown"; message: string; data?: Hex };
 
@@ -27,6 +28,8 @@ function find(err: unknown, name: string): Record<string, unknown> | null {
 
 export function decodeRevert(err: unknown): Revert {
   if (find(err, "UserRejectedRequestError")) return { name: "UserRejected" };
+  // The wallet's ETH can't cover the price plus gas: viem raises this before any revert.
+  if (find(err, "InsufficientFundsError")) return { name: "InsufficientFunds" };
   const r = find(err, "ContractFunctionRevertedError") as
     | { data?: { errorName?: string; args?: readonly unknown[] }; raw?: Hex; reason?: string; shortMessage?: string }
     | null;
@@ -67,6 +70,8 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
   switch (r.name) {
     case "UserRejected":
       return null;
+    case "InsufficientFunds":
+      return "Your wallet doesn't have enough ETH for this, including network gas. Nothing was sent.";
     // ---- Order lifecycle ----
     case "WrongState":
       return `This ${thing} is no longer in the required state. Refresh its details.`;
@@ -151,7 +156,9 @@ export function revertCopy(r: Revert, ctx: ErrorContext): string | null {
     case "ERC721NonexistentToken":
       return `You no longer hold ${ctx.token ?? "this NFT"}.`;
     case "InvalidTransfer":
-      return "This Actions token can move only while its underlying order is live.";
+      return "This Actions token can't move there: its order has ended, or the recipient is an order.";
+    case "OrderRecipient":
+      return "An NFT can't be sent to an order. Choose a wallet.";
     default:
       return "This transaction would fail. Nothing was sent.";
   }

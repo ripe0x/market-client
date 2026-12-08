@@ -1,16 +1,16 @@
 # Market indexer
 
 A Ponder indexer over one Market deployment. It serves the owned-orders model where a listing
-sells its order's Actions token (`sales-v1`, D516): every order is owned through its Actions token,
-minted at activation and burned at the end, and a sale sells that token at an asking price. It
+sells its order's Actions token (`scores-v1`: D516 with D517 to D524): every order is owned through
+its Actions token, minted at activation, kept as a record when it executes and burned at cancel or expiry, and a sale sells that token at an asking price. It
 reads only events the configured Market, Order clones and action implementations emit, so an order
 never enters the index unless Market announced it.
 
 ## Release selection
 
 `PONDER_CHAIN_ID` and `PONDER_RELEASE_ID` select one protocol deployment manifest. Local
-development defaults to `sales-v1`. This build only serves `sales-v1`; the historical `legacy-v1`,
-`rights-v1`, `actions-v1` and `owned-v1` releases use different ABIs and keep their own indexer at
+development defaults to `scores-v1`. This build only serves `scores-v1`; the historical `legacy-v1`,
+`rights-v1`, `actions-v1`, `owned-v1` and `sales-v1` releases use different ABIs and keep their own indexer at
 the old protocol commit. A public candidate is rejected until its manifest records a verified
 deployment, and it must use its own `DATABASE_SCHEMA`; never point this release at a legacy schema.
 
@@ -23,7 +23,7 @@ the API returns is an unauthenticated hint; the client re-verifies an order on c
 For a local rehearsal, supply the RPC URL printed by the local chain process:
 
 ```sh
-PONDER_CHAIN_ID=31337 PONDER_RELEASE_ID=sales-v1 \
+PONDER_CHAIN_ID=31337 PONDER_RELEASE_ID=scores-v1 \
 PONDER_RPC_URL=http://127.0.0.1:8645 \
 PGLITE_DIR=/private/tmp/market-sales-local \
 DATABASE_SCHEMA=market_sales_local \

@@ -59,18 +59,32 @@ export function moveWords(s: Schedule, now: bigint) {
   };
 }
 
-/** Pricing cell: "Falling to 0.80 · Sat 14:00" or "Rising to 2.00 · Mon 08:00"; null when fixed. */
+/** How a changing price moves, beside the current price: "Falls to 0.80 ETH by Sat 14:00", or
+ * "Rises to 2.00 ETH from Mon 08:00" before it starts. Null when the price no longer moves (fixed,
+ * or its change has ended). */
 export function pricingText(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
   const s = scheduleOf(o);
-  if (isFixed(s)) return null;
-  return `${moveWords(s, now).ing} to ${eth(s.endPrice)} · ${when(s.endTime, now)}`;
+  if (isFixed(s) || now >= s.endTime) return null;
+  const at = now < s.startTime ? `from ${when(s.startTime, now)}` : `by ${when(s.endTime, now)}`;
+  return `${moveWords(s, now).verb} to ${eth(s.endPrice)} ETH ${at}`;
 }
 
-/** Compact form for narrow cells: "↓ 0.80 · Sat 14:00", "↑ 2.00 · Mon 08:00"; null when fixed. */
-export function pricingShort(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint): string | null {
+/** A moving price from its start to its end price: which way it moves and how far along it is
+ * (0 before it starts, 1 once it ends); null for a fixed price. */
+export function priceTrack(o: Pick<ApiOrder, "schedule" | "ask">, now: bigint) {
   const s = scheduleOf(o);
   if (isFixed(s)) return null;
-  return `${moveWords(s, now).arrow} ${eth(s.endPrice)} · ${when(s.endTime, now)}`;
+  return { from: s.startPrice, to: s.endPrice, down: isFalling(s), at: progress(s, now) };
+}
+
+/** "Expires 16:40" (or "Expires Thu 16:40") when the listing ends within a day; else null. */
+export function expiresSoon(o: Pick<ApiOrder, "deadline">, now: bigint): string | null {
+  const d = deadlineOf(o);
+  if (d === 0n || d <= now || d - now > 86_400n) return null;
+  const t = new Date(Number(d) * 1000);
+  const same = new Date(Number(now) * 1000).toDateString() === t.toDateString();
+  const hm = t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Expires ${same ? hm : `${t.toLocaleDateString("en-GB", { weekday: "short" })} ${hm}`}`;
 }
 
 /** Share of the change completed, for the 72×2 progress bar. */

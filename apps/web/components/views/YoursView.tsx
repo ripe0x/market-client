@@ -192,7 +192,7 @@ export function YoursView() {
             tag={{ weight: "waiting", text: "Offer for yours" }}
             where={held.length > 1 ? `You hold ${held.length} it takes` : "In your wallet"}
             figure={<Figure wei={priceNow(o, now)} size="row" />}
-            fact={<>From <Address value={o.owner} /> · {until(deadlineOf(o), now)}</>}
+            fact={<>From <Address value={o.owner} account /> · {until(deadlineOf(o), now)}</>}
             action={{ label: verb.accept(priceNow(o, now)), href: `/c/${o.nft}/offers/${o.address}/sell` }}
             waiting
           />
@@ -221,6 +221,7 @@ export function YoursView() {
               detail: `${eth(BigInt(f.price))} ETH`,
               time: f.timestamp,
               tx: f.tx,
+              href: `/c/${f.nft}/${f.tokenId}`,
             }))}
           />
           </div>
@@ -239,7 +240,7 @@ export function YoursView() {
   );
 }
 
-function Row({ o, viewer, now, waiting }: { o: ApiOrder; viewer: Addr; now: bigint; waiting?: boolean }) {
+export function Row({ o, viewer, now, waiting }: { o: ApiOrder; viewer: Addr | undefined; now: bigint; waiting?: boolean }) {
   const { spec, actions, state } = useOrderModel(o, viewer, now);
   const { bar, sheet } = useBoundActions(o, actions, viewer, now);
   const identity = o.tokenId ? (o.anyToken ? `${spec.noun} · any ${o.collectionName ?? "NFT"}` : tokenLabel(o)) : spec.noun;

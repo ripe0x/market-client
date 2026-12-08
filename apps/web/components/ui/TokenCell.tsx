@@ -6,12 +6,17 @@ import styles from "./TokenCell.module.css";
 // title links (rows stay non-links so in-row actions remain valid, accessible controls).
 export function TokenCell({
   src,
+  nft,
+  tokenId,
   title,
   meta,
   size = 52,
   href,
 }: {
   src?: string | null;
+  /** Look the image up by token when `src` is not given. */
+  nft?: string;
+  tokenId?: string | null;
   title: React.ReactNode;
   meta?: React.ReactNode;
   size?: number;
@@ -27,10 +32,10 @@ export function TokenCell({
     <div className={styles.cell}>
       {href ? (
         <Link href={href} className={styles.mediaLink} aria-label={typeof title === "string" ? title : undefined}>
-          <TokenMedia src={src} size={size} alt="" />
+          <TokenMedia src={src} nft={nft} tokenId={tokenId} size={size} alt="" />
         </Link>
       ) : (
-        <TokenMedia src={src} size={size} alt="" />
+        <TokenMedia src={src} nft={nft} tokenId={tokenId} size={size} alt="" />
       )}
       {href ? <Link href={href} className={styles.titleLink}>{label}</Link> : label}
     </div>

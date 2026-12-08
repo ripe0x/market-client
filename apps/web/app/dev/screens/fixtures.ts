@@ -2,7 +2,7 @@
 // Not imported by any shipped route.
 import { parseEther } from "viem";
 import { split, type ApiOrder, type ApiCollection, type ApiFill, type ApiSchedule } from "@market/protocol";
-import type { RoyaltyOption, SplitFigures } from "@/components/screens";
+import type { SplitFigures } from "@/components/screens";
 
 export const NOW = 1794873574n;
 
@@ -196,10 +196,10 @@ export const ACCEPT_BREAKDOWN = (() => {
 
 // --- Token detail (screen 05) ---
 export const DETAIL_ORDER = LISTINGS[0]!;
-export const TOKEN_OFFERS = [
-  { price: parseEther("1.05"), desc: "For #212 only", expires: "2 days" },
-  { price: parseEther("0.55"), desc: "Any Driftlines · 7 left", expires: "3 days" },
-  { price: parseEther("0.53"), desc: "Any Driftlines", expires: "5 days" },
+export const TOKEN_OFFERS: { address: `0x${string}`; price: bigint; maker: `0x${string}`; anyToken: boolean; buys: number; deadline: bigint }[] = [
+  { address: "0x1000000000000000000000000000000000000001", price: parseEther("1.05"), maker: "0x7a3f00000000000000000000000000000000e41a", anyToken: false, buys: 1, deadline: NOW + 172_800n },
+  { address: "0x1000000000000000000000000000000000000002", price: parseEther("0.55"), maker: "0x9c1200000000000000000000000000000000b0b0", anyToken: true, buys: 7, deadline: NOW + 259_200n },
+  { address: "0x1000000000000000000000000000000000000003", price: parseEther("0.53"), maker: "0x4f5800000000000000000000000000000000569c", anyToken: true, buys: 1, deadline: 0n },
 ];
 
 // --- Create listing (screen 06) ---
@@ -219,15 +219,6 @@ const splitFigs = (price: number): SplitFigures => {
 };
 export const CREATE_BREAKDOWN = { atStart: splitFigs(1.5), atEnd: splitFigs(1.0) };
 
-export const ROYALTY_OPTIONS: RoyaltyOption[] = [
-  { label: "Collection asks 5%", bps: 500 },
-  { label: "0%", bps: 0 },
-  { label: "2.5%", bps: 250 },
-  { label: "5%", bps: 500 },
-  { label: "7.5%", bps: 750 },
-  { label: "10%", bps: 1000 },
-  { label: "No limit", bps: 10000 },
-];
 
 // --- Make offer (screen 07) ---
 export const OFFER_LADDER = [

@@ -1,5 +1,17 @@
 # Status
 
+## Current release scores-v1 on Sepolia, 2026-12-07
+
+Protocol `a8d925b` (D516 listings with D517 to D524) is release `scores-v1`, deployed on Sepolia from block 12,291,944 (Market `0x899bD447D8f1f4768100fFE80B565141bbf39809`) and exercised there by 61 real transactions (protocol `docs/DEPLOYMENT.md`). `deployments/scores-sepolia.json` records its seven addresses and runtime code hashes; the web app, indexer and devchain now operate `scores-v1`. `sales-v1` is historical: its Sepolia contracts run the D516 ABI, which this client no longer has. `deployments/scores-local.json` is `sales-local.json` relabelled; the devchain replaces its addresses and hashes at start.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Manifest against Sepolia | `verifyDeployment(deploymentFor(11155111, "scores-v1"))` over `https://sepolia.gateway.tenderly.co` | every code hash and relationship matches |
+| Typecheck | `pnpm -r typecheck` | exit 0 |
+| Unit tests | `vitest run` in `packages/protocol` and `apps/web` (e2e excluded) | 35 and 37 passed |
+
+Not run: the indexer test and e2e (they start their own local chain); the web app or indexer against Sepolia. Hosting must set `NEXT_PUBLIC_MARKET_RELEASE=scores-v1`, and the indexer `PONDER_RELEASE_ID=scores-v1` with a new `DATABASE_SCHEMA`; public Sepolia otherwise stays on `legacy-v1`.
+
 ## Listings sell their order's Actions token (sales-v1, D516), 2026-12-01
 
 Protocol submodule pinned to `4192432` (ripe0x/market#23, `claude/actions-token-sales`, not merged). New release `sales-v1`: local manifest deployed by the devchain through `Deploy.s.sol`; Sepolia manifest is an undeployed candidate (CREATE2 addresses; FeeConfig, FillVerifier and ActionsMetadata reuse the deployed ones). `owned-v1` stays loadable as evidence; this client cannot operate it. Fixed-price purchases and acquire-and-execute are removed (pages, flows, e2e specs).

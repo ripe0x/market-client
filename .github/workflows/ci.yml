@@ -32,6 +32,8 @@ jobs:
         run: pnpm --filter @market/protocol test
       - if: steps.changed.outputs.indexer == 'true'
         run: pnpm --filter @market/indexer test
+      - if: failure() && steps.changed.outputs.indexer == 'true'
+        run: tail -n 80 /tmp/market-indexer-*.log || true
       - if: steps.changed.outputs.web == 'true'
         run: pnpm --filter @market/web lint:styles
       - if: steps.changed.outputs.web == 'true'

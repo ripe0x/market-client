@@ -13,6 +13,8 @@ type Common = {
   block?: boolean;
   /** Underline marks the current page (text variant). */
   active?: boolean;
+  /** Work is in progress (a transaction flow): a slow sheen crosses the button. */
+  busy?: boolean;
   className?: string;
   children: React.ReactNode;
 };
@@ -21,27 +23,28 @@ type AsButton = Common & { href?: undefined } & React.ButtonHTMLAttributes<HTMLB
 type AsLink = Common & { href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">;
 
 export function Button(props: AsButton | AsLink) {
-  const { variant = "primary", size = "inline", block, active, className, children } = props;
+  const { variant = "primary", size = "inline", block, active, busy, className, children } = props;
   const cls = cx(
     styles.btn,
     styles[variant],
     styles[size],
     block && styles.block,
     active && styles.active,
+    busy && styles.busy,
     className,
   );
   if ("href" in props && props.href !== undefined) {
-    const { href, variant: _v, size: _s, block: _b, active: _a, className: _c, children: _ch, ...rest } = props;
+    const { href, variant: _v, size: _s, block: _b, active: _a, busy: _bu, className: _c, children: _ch, ...rest } = props;
     return (
       <Link href={href} className={cls} data-interactive {...rest}>
         {children}
       </Link>
     );
   }
-  const { variant: _v, size: _s, block: _b, active: _a, className: _c, children: _ch, ...rest } =
+  const { variant: _v, size: _s, block: _b, active: _a, busy: _bu, className: _c, children: _ch, ...rest } =
     props as AsButton;
   return (
-    <button className={cls} data-interactive {...rest}>
+    <button className={cls} data-interactive aria-busy={busy || undefined} {...rest}>
       {children}
     </button>
   );

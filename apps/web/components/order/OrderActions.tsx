@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useBalance } from "wagmi";
 import type { Address } from "viem";
-import type { ApiOrder, ErrorContext } from "@market/protocol";
+import { eth, type ApiOrder, type ErrorContext } from "@market/protocol";
 import { FlowSheet, type FlowSpec } from "@/components/views/FlowSheet";
 import type { Step as FlowStep } from "@/data/txflow";
 import { buySteps, cancelAskSteps, cancelSteps, finalizeExpirySteps, releaseSteps, setAskSteps, topUpSteps, withdrawSurplusSteps } from "@/data/flows";
 import { actionsFor, relationOf, specFor, stateOf, type Actions, type Verb } from "@/lib/orderModel";
-import { priceNow, remaining } from "@/lib/orderDisplay";
+import { buyMaxPrice, priceNow, remaining, scheduleOf } from "@/lib/orderDisplay";
 import { verbLabel } from "@/lib/words";
 import { ActionBar, StatusLine, type BarAction } from "./index";
 
@@ -50,7 +51,7 @@ export function OrderActions({
     <>
       <StatusLine tag={actions.tag} fact={statusFact} />
       {children}
-      <ActionBar {...bar} fact={fact} />
+      <ActionBar {...bar} fact={bar.fact ?? fact} />
       {sheet}
     </>
   );
@@ -67,8 +68,13 @@ const dropVerbs = (a: Actions, omit: Verb[]): Actions => {
 /** Bind ranked verbs to actions. "Buy the Actions token" leaves the bar for the quiet row (decision 3). */
 export function useBoundActions(o: ApiOrder, a: Actions, viewer: Address | undefined, now: bigint) {
   const [open, setOpen] = useState<FlowSpec | null>(null);
+  // A buy the viewer's ETH can't cover is disabled, and the bar's fact says so. Gas is not counted:
+  // the wallet's own check still covers it.
+  const balance = useBalance({ address: viewer, query: { enabled: !!viewer && o.kind === "sale", refetchInterval: 12_000 } }).data?.value;
+  const short = balance !== undefined && o.kind === "sale" && !!(o.ask?.schedule ?? o.schedule) && balance < buyMaxPrice(scheduleOf(o), now);
   const bind = (v: Verb): BarAction => {
     const label = verbLabel(v, o, now);
+    if (short && (v === "buy" || v === "buyActionsToken")) return { label, disabled: true };
     const to = flowFor(v, o, viewer, now, label);
     return typeof to === "string" ? { label, href: to } : { label, onClick: () => setOpen(to) };
   };
@@ -80,7 +86,9 @@ export function useBoundActions(o: ApiOrder, a: Actions, viewer: Address | undef
       primary: lead ? bind(lead) : undefined,
       secondary: rest[0] ? bind(rest[0]) : undefined,
       more: rest.slice(1).map(bind),
-      quiet: [a.primary, a.secondary, ...a.more].includes("buyActionsToken") ? bind("buyActionsToken") : undefined,
+      // Hidden for now (owner, 2026-12-04): buying only a listing's Actions token has no button.
+      quiet: undefined,
+      fact: short ? `Not enough ETH. Your wallet has ${eth(balance!)} ETH.` : undefined,
     },
     sheet: open && <FlowSheet {...open} onClose={() => setOpen(null)} />,
     bind,

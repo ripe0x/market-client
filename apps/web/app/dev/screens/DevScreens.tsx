@@ -53,7 +53,7 @@ export function DevScreens() {
       <p className={styles.sub}>Resize the viewport to 390 and 1440 to check both layouts.</p>
 
       <Section id="Chrome" title="TopBar / MobileHeader / MobileNav / BottomCta">
-        <Chrome sellActive />
+        <Chrome />
         <div className={styles.mobileNavDemo}>
           <MobileNav title="Sell to offer" leading="cancel" />
           <MobileNav title="Driftlines" backHref="#" />
@@ -238,8 +238,6 @@ function CreateListingDemo() {
       value={value}
       onChange={setValue}
       breakdown={value.changeOverTime ? fx.CREATE_BREAKDOWN : { atStart: fx.CREATE_BREAKDOWN.atStart }}
-      royaltyOptions={fx.ROYALTY_OPTIONS}
-      collectionRoyaltyBps={500}
     />
   );
 }

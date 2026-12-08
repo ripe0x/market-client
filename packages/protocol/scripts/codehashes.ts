@@ -1,4 +1,4 @@
-// Generate the sales-v1 release manifests from the pinned production deployment path. The
+// Generate the scores-v1 release manifests from the pinned production deployment path. The
 // deployed legacy and historical rights manifests are evidence and are never rewritten here.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -30,14 +30,14 @@ try {
   for (const chainId of [31337, 11155111]) {
     const local = chainId === 31337;
     const manifest: DeploymentManifest = {
-      schemaVersion: 1, releaseId: "sales-v1", chainId, name: local ? "Local" : "Sepolia", protocolCommit: source,
+      schemaVersion: 1, releaseId: "scores-v1", chainId, name: local ? "Local" : "Sepolia", protocolCommit: source,
       status: local ? "deployed" : "candidate", startBlock: local ? String(d.startBlock) : null, contracts, relationships,
       rpcUrl: local ? "http://127.0.0.1:8645" : "https://sepolia.gateway.tenderly.co",
       explorer: local ? null : "https://sepolia.etherscan.io",
     };
-    writeFileSync(resolve(ROOT, `deployments/sales-${local ? "local" : "sepolia"}.json`), JSON.stringify(manifest, null, 2) + "\n");
+    writeFileSync(resolve(ROOT, `deployments/scores-${local ? "local" : "sepolia"}.json`), JSON.stringify(manifest, null, 2) + "\n");
   }
-  console.log(`Generated sales-v1 manifests for protocol ${source}; Sepolia remains an undeployed candidate.`);
+  console.log(`Generated scores-v1 manifests for protocol ${source}; Sepolia remains an undeployed candidate.`);
 } finally {
   c.stop();
 }

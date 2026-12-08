@@ -162,6 +162,10 @@ export const withdrawCredit = (order: Address, recipient: Address) =>
 /** The residual (owner when the order ended) takes uncredited ETH. */
 export const withdrawSurplus = (order: Address, recipient: Address, amount: bigint) =>
   ({ address: order, abi: orderAbi, functionName: "withdrawSurplus", args: [recipient, amount] }) as const;
+/** Send an ended order's free ETH to its residual when that residual is another order. Anyone. */
+export const forwardSurplus = (order: Address) =>
+  ({ address: order, abi: orderAbi, functionName: "forwardSurplus", args: [] }) as const;
+
 /** Backing cleanup of an ended order; the action decides what goes where. */
 export const release = (order: Address, recipient: Address, input: Hex = "0x") =>
   ({ address: order, abi: orderAbi, functionName: "release", args: [recipient, input] }) as const;
@@ -174,7 +178,7 @@ export type ContractCall =
   | ReturnType<typeof setAsk> | ReturnType<typeof cancelAsk> | ReturnType<typeof executeReserved>
   | ReturnType<typeof approveForBids> | ReturnType<typeof revokeTokenApproval> | ReturnType<typeof revokeAllForBids>
   | ReturnType<typeof transferAction> | ReturnType<typeof releaseCredit> | ReturnType<typeof withdrawCredit>
-  | ReturnType<typeof withdrawSurplus> | ReturnType<typeof release>;
+  | ReturnType<typeof withdrawSurplus> | ReturnType<typeof release> | ReturnType<typeof forwardSurplus>;
 
 /** Gas limit for a write: estimate plus 30%. An execution estimated at the quote block can take a
  * cheaper branch than at inclusion, and an exact limit then runs out of gas. Unused gas is free. */

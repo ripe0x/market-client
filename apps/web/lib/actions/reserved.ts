@@ -6,7 +6,7 @@ export const reserved: ActionSpec = {
   noun: "Reserved action",
   holds: "One change to a target, from the target",
   figure: "Price per use",
-  terms: ["Owner", "Issuer", "Who can use", "Each use pays", "Expires"],
+  terms: ["Owner", "Issuer", "Who can use", "Each use pays", "Holds", "Expires"],
   timeline: ["Created", "Actions token sold", "Used"],
   candidates(relation, state, { ownerExecutes }) {
     const owner = relation === "owner";
