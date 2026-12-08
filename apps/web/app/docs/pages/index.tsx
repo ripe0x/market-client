@@ -1,3 +1,4 @@
+import { deploymentFor } from "@market/protocol";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { C, Code, Note, Table, type Doc } from "../ui";
 import type { NavGroup } from "../Sidebar";
@@ -15,7 +16,22 @@ const CONTRACTS: [string, string][] = [
   ["FillVerifier", "fillVerifier"],
 ];
 
-const d = DEPLOYMENT as unknown as Record<string, string | undefined> & typeof DEPLOYMENT;
+type AnyDeployment = ReturnType<typeof deploymentFor>;
+const MAINNET = deploymentFor(1, "scores-v1");
+
+function contractTable(dep: AnyDeployment) {
+  const d = dep as unknown as Record<string, string | undefined>;
+  return (
+    <Table
+      head={["Contract", "Address", "Runtime code hash"]}
+      rows={CONTRACTS.filter(([, k]) => d[k]).map(([name, k]) => [
+        name,
+        <C key="a">{d[k]}</C>,
+        <C key="h">{(dep.codehash as Record<string, string | undefined>)[k] ?? "—"}</C>,
+      ])}
+    />
+  );
+}
 
 const deployments: Doc = {
   ...deploymentsBase,
@@ -24,9 +40,13 @@ const deployments: Doc = {
       id: "mainnet",
       title: "Ethereum mainnet",
       body: (
-        <Note kind="warn">
-          <p>Not deployed. There is no official mainnet address yet; treat any address that claims to be one as untrusted.</p>
-        </Note>
+        <>
+          <p>
+            Release <C>{MAINNET.releaseId}</C>, deployed 2026-12-07 from block <C>{String(MAINNET.startBlock)}</C>, protocol
+            commit <C>{MAINNET.protocolCommit.slice(0, 10)}</C>. Sepolia runs the same code at the same addresses.
+          </p>
+          {contractTable(MAINNET)}
+        </>
       ),
     },
     {
@@ -38,25 +58,18 @@ const deployments: Doc = {
             Release <C>{DEPLOYMENT.releaseId}</C>, chain id <C>{String(DEPLOYMENT.chainId)}</C>, {DEPLOYMENT.status}, from
             protocol commit <C>{DEPLOYMENT.protocolCommit.slice(0, 10)}</C>.
           </p>
-          <Table
-            head={["Contract", "Address", "Runtime code hash"]}
-            rows={CONTRACTS.filter(([, k]) => d[k]).map(([name, k]) => [
-              name,
-              <C key="a">{d[k]}</C>,
-              <C key="h">{(DEPLOYMENT.codehash as Record<string, string | undefined>)[k] ?? "—"}</C>,
-            ])}
-          />
+          {contractTable(DEPLOYMENT)}
         </>
       ),
     },
     {
       id: "differences",
-      title: "Candidate changes not in public deployments",
+      title: "Changes since the D516 release",
       body: (
         <>
           <p>
-            These pages describe the mainnet candidate. A public testnet release may predate some of these changes;
-            compare its protocol commit above:
+            Mainnet and the Sepolia <C>scores-v1</C> release include all of these. The older Sepolia <C>sales-v1</C>
+            release (D516) predates them:
           </p>
           <ul>
             <li>An executed order keeps its Actions token as a record (D517). In the D516 release it is burned.</li>
@@ -67,7 +80,7 @@ const deployments: Doc = {
               ExchangeAction reads a nested sale&apos;s royalty from the underlying NFT, refuses a royalty paid to an
               order, and recovers an expired inner order&apos;s NFT on release.
             </li>
-            <li>Scores and ScoreRenderer exist only in the candidate.</li>
+            <li>Scores and ScoreRenderer are new.</li>
             <li>
               An Actions token enters an order only as escrow at that order&apos;s activation; mints and moves to an order
               revert (D523). ExchangeAction delivers no NFT to an order (D522).

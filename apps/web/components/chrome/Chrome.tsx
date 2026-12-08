@@ -6,6 +6,7 @@ import { TopNav } from "./TopNav";
 import { Footer } from "./Footer";
 import { Empty } from "@/components/screens/states";
 import { DEPLOYMENT } from "@/lib/deployment";
+import { DOCS_ONLY } from "@/lib/env";
 import styles from "./Chrome.module.css";
 
 export type MobileNavProps = React.ComponentProps<typeof MobileNav>;
@@ -27,17 +28,27 @@ export function Chrome({
       {/* Desktop top bar */}
       <header className={styles.topbar}>
         <Logo />
-        <div className={styles.search}>
-          <SearchField />
-        </div>
-        <div className={styles.right}>
-          <TopNav />
-          <WalletButton />
-        </div>
+        {DOCS_ONLY ? null : (
+          <>
+            <div className={styles.search}>
+              <SearchField />
+            </div>
+            <div className={styles.right}>
+              <TopNav />
+              <WalletButton />
+            </div>
+          </>
+        )}
       </header>
 
       {/* Mobile header / nav */}
-      {mobileNav ? (
+      {DOCS_ONLY ? (
+        <div className={styles.mobileOnly}>
+          <div className={styles.mobileHead}>
+            <Logo />
+          </div>
+        </div>
+      ) : mobileNav ? (
         <div className={styles.mobileOnly}>
           <MobileNav {...mobileNav} />
         </div>

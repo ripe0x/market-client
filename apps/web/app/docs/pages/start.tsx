@@ -19,9 +19,9 @@ export const overview: Doc = {
       body: (
         <Note kind="warn">
           <p>
-            Experimental and unaudited. The contracts are not deployed on Ethereum mainnet. These pages document the
-            current mainnet candidate; a public testnet deployment may run earlier code with a different ABI, so check
-            the addresses and code hashes in <A href="/docs/deployments">Deployments</A> before you call anything.
+            Experimental and not audited by a human auditor. Deployed on Ethereum mainnet and Sepolia at the same
+            addresses; older Sepolia releases run earlier code with a different ABI, so check the addresses and code
+            hashes in <A href="/docs/deployments">Deployments</A> before you call anything.
           </p>
         </Note>
       ),

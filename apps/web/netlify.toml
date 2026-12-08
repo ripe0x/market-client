@@ -8,8 +8,11 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Temporary: the site shows only the docs until the app is opened on mainnet. Remove to restore.
+  NEXT_PUBLIC_DOCS_ONLY = "1"
   PNPM_VERSION = "9.4.0"
   NEXT_PUBLIC_CHAIN_ID = "11155111"
+  NEXT_PUBLIC_MARKET_RELEASE = "scores-v1"
   # Chain reads use Tenderly's public gateway only (DECISIONS D31).
   NEXT_PUBLIC_RPC_URL = "https://sepolia.gateway.tenderly.co"
   RPC_URL = "https://sepolia.gateway.tenderly.co"

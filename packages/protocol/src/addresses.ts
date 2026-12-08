@@ -10,6 +10,7 @@ import salesLocal from "../../../deployments/sales-local.json" with { type: "jso
 import salesSepolia from "../../../deployments/sales-sepolia.json" with { type: "json" };
 import scoresLocal from "../../../deployments/scores-local.json" with { type: "json" };
 import scoresSepolia from "../../../deployments/scores-sepolia.json" with { type: "json" };
+import scoresMainnet from "../../../deployments/scores-mainnet.json" with { type: "json" };
 
 // legacy-v1 (order-only), rights-v1, actions-v1 (D513, Sepolia 2026-11-28), owned-v1 (D514,
 // Sepolia 2026-12-01) and sales-v1 (D516, Sepolia 2026-12-01) are historical and kept loadable as
@@ -56,10 +57,11 @@ export function fromManifest(m: DeploymentManifest): Deployment {
 
 /** Which release a chain uses by default. Local runs the current release; public Sepolia keeps its
  * historical legacy release unless a release id is selected. scores-v1 is deployed on Sepolia from
- * block 12,291,944. */
+ * block 12,291,944 and on Ethereum mainnet, at the same addresses, from block 26,583,074. */
 export function deploymentFor(chainId: number, releaseId?: string): Deployment {
-  const id = releaseId ?? (chainId === 31337 ? "scores-v1" : "legacy-v1");
+  const id = releaseId ?? (chainId === 31337 || chainId === 1 ? "scores-v1" : "legacy-v1");
   if (id === "scores-v1") {
+    if (chainId === 1) return fromManifest(scoresMainnet);
     if (chainId === 31337) return fromManifest(scoresLocal);
     if (chainId === 11155111) return fromManifest(scoresSepolia);
   }

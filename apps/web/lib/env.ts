@@ -6,6 +6,10 @@ export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? "31337");
 /** Override for the browser RPC; falls back to the deployment's rpcUrl (Tenderly / local Anvil). */
 export const RPC_URL_OVERRIDE = process.env.NEXT_PUBLIC_RPC_URL || undefined;
 
+/** Temporary pre-launch state: the site shows only the docs. Header search, links and the wallet
+ * button are hidden, and middleware redirects every other page to /docs. */
+export const DOCS_ONLY = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
+
 export const INDEXER_URL = process.env.NEXT_PUBLIC_INDEXER_URL || "";
 
 export const WALLETCONNECT_PROJECT_ID = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || "";
