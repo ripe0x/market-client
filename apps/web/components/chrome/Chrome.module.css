@@ -85,6 +85,7 @@
 }
 @media (max-width: 767px) {
   .footer {
-    padding: var(--s-24) var(--s-20) calc(var(--s-24) + 82px + env(safe-area-inset-bottom));
+    --tabbar-height: 82px;
+    padding: var(--s-24) var(--s-20) calc(var(--s-24) + var(--tabbar-height) + env(safe-area-inset-bottom));
   }
 }

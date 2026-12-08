@@ -89,7 +89,7 @@ export function TokenDetail(props: TokenDetailProps) {
   // Facts about this NFT itself; who listed it and the price are above.
   const details: KeyValueRow[] = [
     { key: "Collection", value: <Link href={`/c/${nft}`}>{collectionName ?? shortAddress(nft)}</Link> },
-    { key: "Token ID", value: tokenId },
+    { key: "ID", value: tokenId },
     {
       key: "Contract",
       value: EXPLORER ? <a href={`${EXPLORER}/address/${nft}`} target="_blank" rel="noopener noreferrer">{shortAddress(nft, 6, 4)}</a> : shortAddress(nft, 6, 4),

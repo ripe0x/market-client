@@ -27,7 +27,7 @@
 }
 .navItem {
   display: block;
-  padding: 6px 0 6px var(--s-12);
+  padding: var(--s-4) 0 var(--s-4) var(--s-12);
   border-left: 1px solid var(--line);
   color: var(--ink-2);
   font-size: var(--t-small);
@@ -75,7 +75,7 @@
   scroll-margin-top: calc(var(--topbar-h) + var(--s-16));
 }
 .section h2 {
-  font-size: 22px;
+  font-size: var(--t-figure-sm);
   font-weight: 700;
   margin: 0 0 var(--s-16);
 }
@@ -113,11 +113,11 @@
 }
 .inline {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.86em;
+  font-size: var(--t-small);
   color: var(--ink);
   background: var(--fill-group);
   border: 1px solid var(--line);
-  padding: 1px 5px;
+  padding: 1px var(--s-4);
   overflow-wrap: anywhere;
 }
 
@@ -140,7 +140,7 @@
   margin: 0;
   padding: var(--s-12);
   overflow-x: auto;
-  font: 13px/1.55 var(--font-mono), ui-monospace, monospace;
+  font: var(--t-small)/1.55 var(--font-mono), ui-monospace, monospace;
   color: var(--ink);
 }
 
@@ -169,7 +169,7 @@
   border: 1px solid currentColor;
   display: grid;
   place-items: center;
-  font: 700 11px/1 var(--font-mono), ui-monospace, monospace;
+  font: 700 var(--t-label)/1 var(--font-mono), ui-monospace, monospace;
   color: var(--ink);
 }
 .warn .noteMark {
@@ -244,7 +244,7 @@
   display: block;
   color: var(--ink-3);
   text-decoration: none;
-  padding: 4px 0;
+  padding: var(--s-4) 0;
 }
 .toc a:hover {
   color: var(--ink);
