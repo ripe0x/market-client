@@ -87,14 +87,15 @@ test("live listings are sales with an active ask; sold and not_for_sale are excl
   }
 });
 
-test("a sold order carries the right status, its buyer as owner and its seller as payee", async () => {
+test("a sold order carries the right status and its buyer as owner", async () => {
   const sold = await get<ApiOrder>(`/api/orders/${s.orders.fixed}`);
   expect(sold.status).toBe("sold");
   expect(sold.state).toBe(2);
   // D517: buy-and-claim first moves the order's Actions token to the buyer's recipient, who keeps
-  // it as the executed record and becomes the residual; the sale paid the seller, read before the move.
+  // it as the executed record and becomes the residual (so also the payee of any surplus). The
+  // seller the sale paid is on the fill.
   expect(sold.owner.toLowerCase()).toBe(ACCOUNTS[5].toLowerCase()); // BIDDERS[1], the buyer
-  expect(sold.payee!.toLowerCase()).toBe(ACCOUNTS[2].toLowerCase());
+  expect(sold.payee!.toLowerCase()).toBe(ACCOUNTS[5].toLowerCase());
 });
 
 test("SQL priceNow matches the contract priceAt for a falling listing", async () => {
@@ -213,6 +214,8 @@ test("a settled sale is recorded as a fill with the right split", async () => {
   expect(f).toBeDefined();
   // buy-and-claim delivered the NFT; price 0.85 ETH, 1% fee, 5% royalty (driftlines).
   expect(f!.delivered).toBe("nft");
+  expect(f!.seller.toLowerCase()).toBe(ACCOUNTS[2].toLowerCase()); // SELLERS[0]
+  expect(f!.buyer.toLowerCase()).toBe(ACCOUNTS[5].toLowerCase()); // BIDDERS[1]
   expect(f!.price).toBe(E("0.85").toString());
   expect(f!.royalty).toBe((E("0.85") * 5n / 100n).toString());
   expect(BigInt(f!.fee) + BigInt(f!.royalty) + BigInt(f!.proceeds)).toBe(BigInt(f!.price));
