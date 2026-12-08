@@ -58,7 +58,6 @@ export const overview: Doc = {
               [<C key="f">FeeConfig</C>, "Fee rate and recipient read by ExchangeAction. Capped at 100 bps."],
               [<C key="v">FillVerifier</C>, "Stateless helper for checking an execution's outcome in the same transaction."],
               [<C key="md">ActionsMetadata</C>, "Metadata source for Actions tokens, with a replaceable, freezable renderer."],
-              [<C key="s">Scores</C>, "Optional ERC-721 of address artwork; executed orders can mint an archive."],
             ]}
           />
         </>

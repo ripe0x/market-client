@@ -593,63 +593,8 @@ function ethBalance(address account) external view returns (uint256);`}</Code>
         <p>
           <C>ActionsMetadata</C> is the source Actions asks for <C>tokenURI</C>. Its two-step admin can replace the
           renderer with <C>setRenderer</C> until <C>freeze()</C>, which is permanent. <C>ActionsRenderer</C> renders the
-          same JSON for every order: its name, the score of the order&apos;s address as the image, and issuer, action and
-          status traits. Neither has any authority over orders or assets.
-        </p>
-      ),
-    },
-  ],
-};
-
-export const scores: Doc = {
-  slug: "reference/scores",
-  group: G,
-  title: "Scores",
-  lead: "ERC-721 “Scores” (SCORE): one artwork per address, drawn on chain by ScoreRenderer. Token id = uint160(subject).",
-  sections: [
-    {
-      id: "claims",
-      title: "Claiming",
-      body: (
-        <>
-          <Fn sig="function claim(address to)" reverts={["ActionSubject", "ZeroSubject"]}>
-            <p>Mints the caller&apos;s own score to <C>to</C>. Orders cannot use this path.</p>
-          </Fn>
-          <Fn sig="function claimWithSignature(address subject, address recipient, uint256 nonce, uint256 deadline, bytes calldata signature)" who="Anyone, with the subject's signature">
-            <p>
-              EIP-712 <C>Claim(address subject,address recipient,uint256 nonce,uint256 deadline)</C>. ECDSA or ERC-1271.
-            </p>
-          </Fn>
-          <Fn sig="function claimExecutedAction(address order, address to)" who="The executed order's beneficiary" reverts={["NotAction", "NotExecuted", "NotEntitled"]}>
-            <p>Mints a Completed order&apos;s archive score. The beneficiary is the order&apos;s residual.</p>
-          </Fn>
-          <Fn sig="function claimExecutedActionWithSignature(address order, address recipient, uint256 nonce, uint256 deadline, bytes calldata signature)" who="Anyone, with the beneficiary's signature">
-            <p>
-              EIP-712 <C>ArchiveClaim(address action,address beneficiary,address recipient,uint256 nonce,uint256 deadline)</C>.
-            </p>
-          </Fn>
-        </>
-      ),
-    },
-    {
-      id: "nonces",
-      title: "Nonces and domain",
-      body: (
-        <p>
-          Domain: name <C>Scores</C>, version <C>1</C>, chain id, the Scores address. <C>nonces(signer, purpose)</C> with
-          purpose <C>WALLET = 0</C> or <C>ARCHIVE = 1</C> advances on a successful signed mint or{" "}
-          <C>cancelNonce(purpose)</C>, which revokes every outstanding signature for that purpose.
-        </p>
-      ),
-    },
-    {
-      id: "views",
-      title: "Views",
-      body: (
-        <p>
-          <C>svg(subject)</C> draws any address, minted or not. <C>archiveClaimant(order)</C> returns who may claim an
-          executed order&apos;s score now. <C>tokenURI</C> carries subject, renderer, origin and, for archives,
-          beneficiary traits. An archive marks a completed order, not a trade.
+          same JSON for every order: its name, an image drawn from the order&apos;s address by <C>ScoreRenderer</C>, and
+          issuer, action and status traits. Neither has any authority over orders or assets.
         </p>
       ),
     },
