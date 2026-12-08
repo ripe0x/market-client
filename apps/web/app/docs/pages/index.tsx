@@ -120,11 +120,6 @@ export const DOCS: Doc[] = [
   overview,
   concepts,
   quickstart,
-  clients,
-  indexing,
-  composing,
-  writingActions,
-  targets,
   market,
   order,
   actionsToken,
@@ -133,6 +128,11 @@ export const DOCS: Doc[] = [
   periphery,
   scores,
   deployments,
+  clients,
+  indexing,
+  composing,
+  writingActions,
+  targets,
 ];
 
 export const NAV: NavGroup[] = DOCS.reduce<NavGroup[]>((groups, doc) => {
