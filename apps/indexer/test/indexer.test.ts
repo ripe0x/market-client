@@ -61,10 +61,10 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test("status reports the sales-v1 deployment", async () => {
+test("status reports the scores-v1 deployment", async () => {
   const st = await get<ApiStatus>("/api/status");
   expect(st.ready).toBe(true);
-  expect(st.releaseId).toBe("sales-v1");
+  expect(st.releaseId).toBe("scores-v1");
   expect(BigInt(st.block)).toBeGreaterThan(0n);
 });
 
