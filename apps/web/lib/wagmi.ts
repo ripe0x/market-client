@@ -1,5 +1,5 @@
 import { createConfig, http } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { mainnet, sepolia } from "wagmi/chains";
 import { connectorsForWallets } from "@rainbow-me/rainbowkit";
 import {
   injectedWallet,
@@ -14,8 +14,8 @@ import { CHAIN_ID, RELEASE_ID, RPC_URL_OVERRIDE, WALLETCONNECT_PROJECT_ID } from
 const deployment = deploymentFor(CHAIN_ID, RELEASE_ID);
 const rpcUrl = RPC_URL_OVERRIDE ?? deployment.rpcUrl;
 
-// Local Anvil has no viem chain preset; build one. Sepolia is the viem preset with the RPC pinned
-// to Tenderly's public gateway (DECISIONS D31 — no other RPC providers).
+// Local Anvil has no viem chain preset; build one. Mainnet and Sepolia are the viem presets with the
+// RPC pinned to Tenderly's public gateway (DECISIONS D31 — no other RPC providers).
 const localAnvil = defineChain({
   id: 31337,
   name: "Local Anvil",
@@ -23,10 +23,8 @@ const localAnvil = defineChain({
   rpcUrls: { default: { http: [rpcUrl] } },
 });
 
-export const chain: Chain =
-  CHAIN_ID === sepolia.id
-    ? { ...sepolia, rpcUrls: { default: { http: [rpcUrl] } } }
-    : localAnvil;
+const preset = [mainnet, sepolia].find((c) => c.id === CHAIN_ID);
+export const chain: Chain = preset ? { ...preset, rpcUrls: { default: { http: [rpcUrl] } } } : localAnvil;
 
 // Injected only until a WalletConnect project id is set (DECISIONS D32).
 const hasWC = Boolean(WALLETCONNECT_PROJECT_ID);

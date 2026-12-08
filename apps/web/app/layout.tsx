@@ -4,9 +4,9 @@ import { archivo, bigShoulders, jetBrainsMono } from "./fonts";
 import { Providers } from "./providers";
 import "./globals.css";
 
-// Netlify sets URL (production) and DEPLOY_PRIME_URL (branch deploys) at build; Open Graph
-// image URLs must be absolute.
-const site = process.env.DEPLOY_PRIME_URL || process.env.URL;
+// Open Graph image URLs must be absolute. Production pins NEXT_PUBLIC_SITE_URL (netlify.toml),
+// since Netlify's DEPLOY_PRIME_URL on production is the main--<site>.netlify.app address.
+const site = process.env.NEXT_PUBLIC_SITE_URL || process.env.DEPLOY_PRIME_URL || process.env.URL;
 
 export const metadata: Metadata = {
   ...(site ? { metadataBase: new URL(site) } : {}),
