@@ -4,7 +4,7 @@ import { A, C, Table, type Doc } from "../ui";
 import type { NavGroup } from "../Sidebar";
 import { concepts, overview, quickstart } from "./start";
 import { clients, composing, indexing, targets, writingActions } from "./guides";
-import { actionsToken, deployments as deploymentsBase, exchange, market, order, periphery, reserved, scores } from "./reference";
+import { actionsToken, deployments as deploymentsBase, exchange, market, order, periphery, reserved } from "./reference";
 
 const CONTRACTS: [string, string][] = [
   ["Market", "market"],
@@ -17,7 +17,6 @@ const CONTRACTS: [string, string][] = [
   ["ActionsMetadata", "actionsMetadata"],
   ["ActionsRenderer", "actionsRenderer"],
   ["ScoreRenderer", "scoreRenderer"],
-  ["Scores", "scores"],
 ];
 
 const MAINNET = deploymentFor(1, "scores-v1") as unknown as Record<string, string | undefined> & { startBlock: string };
@@ -55,7 +54,6 @@ export const DOCS: Doc[] = [
   exchange,
   reserved,
   periphery,
-  scores,
   deployments,
   clients,
   indexing,
