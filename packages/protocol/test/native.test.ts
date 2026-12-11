@@ -28,6 +28,7 @@ describe("native Market preparation",()=>{
   it("checks chain and exact Market code before reads",async()=>{
     const pub={getChainId:vi.fn().mockResolvedValue(31337),getBlockNumber:vi.fn().mockResolvedValue(10n),getCode:vi.fn().mockResolvedValue(code)};
     expect(await nativeBlock(pub as unknown as PublicClient,d)).toBe(10n);
+    expect(pub.getBlockNumber).toHaveBeenCalledWith({cacheTime:0});
     pub.getCode.mockResolvedValue("0x6001");
     await expect(nativeBlock(pub as unknown as PublicClient,d)).rejects.toThrow(/identity/);
   });

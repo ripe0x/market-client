@@ -91,7 +91,8 @@ export function nativeDeployment(chainId: string | undefined, market: string | u
 }
 export async function nativeBlock(pub: PublicClient, d: NativeDeployment) {
   if (await pub.getChainId() !== d.chainId) throw new Error("Wrong network for this native deployment.");
-  const blockNumber = await pub.getBlockNumber();
+  // Read a fresh head after wallet transactions; viem's default block-number cache can lag receipts.
+  const blockNumber = await pub.getBlockNumber({cacheTime:0});
   const code = await pub.getCode({ address: d.market, blockNumber });
   if (!code || code === "0x" || keccak256(code).toLowerCase() !== d.runtimeHash.toLowerCase())
     throw new Error("Native Market runtime identity does not match the configured deployment.");
