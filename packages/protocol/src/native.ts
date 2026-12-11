@@ -144,13 +144,16 @@ export async function planNativeBuy(pub:PublicClient,d:NativeDeployment,input:{i
   const [gross,net,orderId]=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"quoteBuy",args:[input.id,input.seller,input.account,input.quantity],account:input.account,blockNumber});
   if(orderId!==input.orderId||gross!==input.expectedGross)throw new Error("Quote changed. Inspect the order again.");
   const deductions=await nativeDeductions(pub,d,action,input.quantity,gross,net,input.account,blockNumber);
-  let exerciseValue=0n;let targetValue=0n;let invocation:Hex|undefined;
+  let exerciseValue=0n;let targetValue=0n;let invocation:Hex|undefined;let refund=0n;let refundTo:Address|undefined;
   if(input.useUnits!==undefined){
+    const spec=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"spec",blockNumber});
+    refund=spec.consumable?input.useUnits*(spec.backingPerUnit-spec.backingSpentPerUnit):0n;
+    refundTo=spec.refundTo.toLowerCase()===ZERO?input.account:spec.refundTo;
     [exerciseValue,targetValue]=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"funding",args:[input.useUnits],blockNumber});
     invocation=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"preview",args:[{holder:input.account,beneficiary:input.beneficiary!,units:input.useUnits,number:input.number!}],blockNumber});
   }
   const call:NativeCall={chainId:d.chainId,to:d.market,account:input.account,data,value:gross+exerciseValue,blockNumber};
-  return {call,gross,net,orderId,exerciseValue,targetValue,invocation,deductions};
+  return {call,gross,net,orderId,exerciseValue,targetValue,invocation,deductions,refund,refundTo};
 }
 export async function planNativeExecution(pub:PublicClient,d:NativeDeployment,input:{id:bigint;account:Address;quantity:bigint;beneficiary:Address;number:bigint}) {
   positive(input.quantity);
@@ -159,7 +162,9 @@ export async function planNativeExecution(pub:PublicClient,d:NativeDeployment,in
   const [value,targetValue]=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"funding",args:[input.quantity],blockNumber});
   const invocation=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"preview",args:[{holder:input.account,beneficiary:input.beneficiary,units:input.quantity,number:input.number}],blockNumber});
   const data=encodeFunctionData({abi:nativeMarketAbi,functionName:"execute",args:[input.id,input.quantity,input.beneficiary,input.number]});
-  return {call:{chainId:d.chainId,to:d.market,account:input.account,data,value,blockNumber} as NativeCall,targetValue,invocation};
+  const spec=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"spec",blockNumber});
+  const refund=spec.consumable?input.quantity*(spec.backingPerUnit-spec.backingSpentPerUnit):0n;
+  return {call:{chainId:d.chainId,to:d.market,account:input.account,data,value,blockNumber} as NativeCall,targetValue,exerciseValue:value,invocation,refund,refundTo:spec.refundTo.toLowerCase()===ZERO?input.account:spec.refundTo};
 }
 /** Read-only simulation. Never signs, broadcasts, or claims future success. */
 export async function simulateNative(pub:PublicClient,d:NativeDeployment,call:NativeCall) {
@@ -263,4 +268,100 @@ export async function discoverNativeNFT(pub:PublicClient,d:NativeDeployment,coll
   if(market.toLowerCase()!==d.market.toLowerCase())throw new Error("NFT policy Market binding differs.");
   const id=await pub.readContract({address:d.nftPolicy.address,abi:nativeNftPolicyAbi,functionName:"actionForToken",args:[collection,tokenId],blockNumber});
   return {id,blockNumber};
+}
+
+type CreateOperation={kind:"create"|"createAndAsk";spec:NativeSpec;owner:Address;price:bigint;minNet:bigint};
+export type NativeOperation=
+  |CreateOperation
+  |{kind:"ask";id:bigint;quantity:bigint;price:bigint;minNet:bigint}
+  |{kind:"bid";id:bigint;quantity:bigint;price:bigint}
+  |{kind:"cancelAsk"|"cancelBid"|"sweepSurplus";id:bigint}
+  |{kind:"surrender";id:bigint;quantity:bigint}
+  |{kind:"claimReceipt";id:bigint;recipient:Address}
+  |{kind:"transfer";id:bigint;quantity:bigint;recipient:Address;from:Address}
+  |{kind:"batchTransfer";ids:bigint[];quantities:bigint[];recipient:Address;from:Address}
+  |{kind:"approval";operator:Address;approved:boolean}
+  |{kind:"deposit"|"withdraw";recipient:Address;amount:bigint}
+  |{kind:"listNFT";collection:Address;tokenId:bigint;feeBps:number;price:bigint;minNet:bigint};
+const checkedProduct=(a:bigint,b:bigint)=>{
+  const result=a*b;
+  if(a<0n||b<0n||result>MAX_UINT256)throw new Error("Amount is outside uint256.");
+  return result;
+};
+export async function planNativeOperation(pub:PublicClient,d:NativeDeployment,account:Address,op:NativeOperation):Promise<NativePlan>{
+  const blockNumber=await nativeBlock(pub,d);
+  const call=(data:Hex,value=0n,to=d.market,destination?:NativeCall["destination"]):NativeCall=>({chainId:d.chainId,account,to,data,value,blockNumber,...(destination?{destination}:{})});
+  if(op.kind==="create"||op.kind==="createAndAsk"){
+    positive(op.spec.supply);
+    const value=checkedProduct(op.spec.supply,op.spec.backingPerUnit);
+    if(op.minNet>op.price)throw new Error("Minimum proceeds exceed price.");
+    const data=op.kind==="create"?
+      encodeFunctionData({abi:nativeMarketAbi,functionName:"create",args:[op.spec,op.owner]}):
+      encodeFunctionData({abi:nativeMarketAbi,functionName:"createAndAsk",args:[op.spec,op.owner,op.price,op.minNet]});
+    return {call:call(data,value),description:"Exact issuance funding. Creation alone does not establish external authority."};
+  }
+  if(op.kind==="deposit"||op.kind==="withdraw"){
+    const to=await paymentsAddress(pub,d,blockNumber);
+    const credit=await pub.readContract({address:to,abi:nativePaymentsAbi,functionName:"creditOf",args:[account],blockNumber});
+    const data=op.kind==="deposit"?encodeFunctionData({abi:nativePaymentsAbi,functionName:"depositFor",args:[op.recipient]}):encodeFunctionData({abi:nativePaymentsAbi,functionName:"withdraw",args:[op.recipient,op.amount]});
+    return {call:call(data,op.kind==="deposit"?op.amount:0n,to,"payments"),credit,description:"Current settled credit of the authenticated caller."};
+  }
+  if(op.kind==="listNFT"){
+    const to=await verifiedListings(pub,d,blockNumber);
+    if(!Number.isInteger(op.feeBps)||op.feeBps<0||op.feeBps>100||op.minNet>op.price)throw new Error("Invalid fee or minimum proceeds.");
+    return {call:call(encodeFunctionData({abi:nativeListingsAbi,functionName:"list",args:[op.collection,op.tokenId,op.feeBps,op.price,op.minNet]}),0n,to,"nftListings"),description:"Requires existing exact-token approval to the configured helper. NFT deposit and listing are atomic."};
+  }
+  if(op.kind==="approval")return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"setApprovalForAll",args:[op.operator,op.approved]})),description:"Standard transfer approval only. It does not authorize exercise."};
+  if(op.kind==="batchTransfer"){
+    if(op.ids.length===0||op.ids.length!==op.quantities.length)throw new Error("Provide matching ID and quantity arrays.");
+    return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"safeBatchTransferFrom",args:[op.from,op.recipient,op.ids,op.quantities,"0x"]})),description:"Standard ERC1155 batch transfer. The underlying actions are not executed."};
+  }
+  if(op.kind==="transfer"){
+    return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"safeTransferFrom",args:[op.from,op.recipient,op.id,op.quantity,"0x"]})),description:"Standard ERC1155 transfer. The underlying action is not executed."};
+  }
+  if(op.kind==="claimReceipt"){
+    if(op.id<=MAX_UINT160)throw new Error("Select a receipt ID.");
+    return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"claimReceipt",args:[op.id,op.recipient]})),description:"Independent optional receipt claim. Failed acceptance cannot undo earlier exercise."};
+  }
+  if(!("id" in op))throw new Error("Unknown native operation.");
+  const action=await knownAction(pub,d,op.id,blockNumber);
+  switch(op.kind){
+    case "ask":
+      positive(op.quantity);if(op.minNet>op.price)throw new Error("Minimum proceeds exceed price.");
+      return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"ask",args:[op.id,op.quantity,op.price,op.minNet]})),gross:checkedProduct(op.quantity,op.price),description:"Creates or replaces the caller's ask."};
+    case "bid":
+      positive(op.quantity);positive(op.price);
+      return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"bid",args:[op.id,op.quantity,op.price]}),checkedProduct(op.quantity,op.price)),description:"Exact funded standing bid. External permission state can change before acceptance."};
+    case "cancelAsk":
+      return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"cancelAsk",args:[op.id]})),description:"Removes only the caller's ask."};
+    case "cancelBid":{
+      const order=await nativeOrderAt(pub,d,op.id,"bid",account,blockNumber);
+      return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"cancelBid",args:[op.id]})),refund:checkedProduct(order.quantity,order.price),refundTo:account,description:"Unused escrow becomes settled credit."};
+    }
+    case "surrender":{
+      positive(op.quantity);
+      const spec=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"spec",blockNumber});
+      return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"surrender",args:[op.id,op.quantity]})),refund:checkedProduct(op.quantity,spec.backingPerUnit),refundTo:spec.refundTo.toLowerCase()===ZERO?account:spec.refundTo,description:"Burns units if cancelable or expired. Protected reserve becomes settled credit."};
+    }
+    case "sweepSurplus":{
+      const spec=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"spec",blockNumber});
+      const [balance,supply]=await Promise.all([pub.getBalance({address:action,blockNumber}),pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"totalSupply",args:[op.id],blockNumber})]);
+      const reserve=checkedProduct(supply,spec.backingPerUnit);
+      if(balance<reserve)throw new Error("Observed action balance is below declared reserve.");
+      return {call:call(encodeFunctionData({abi:nativeMarketAbi,functionName:"sweepSurplus",args:[op.id]})),refund:balance-reserve,refundTo:spec.surplusTo,description:"Only surplus ETH becomes settled credit for the fixed recipient."};
+    }
+    default:throw new Error("Unknown native operation.");
+  }
+}
+export function parseNativeSpec(json:string):NativeSpec{
+  const x=JSON.parse(json) as Record<string,unknown>;
+  const str=(name:string)=>{if(typeof x[name]!=="string")throw new Error(name+" must be a string.");return x[name] as string;};
+  const integer=(name:string)=>uintText(str(name));
+  const address=(name:string)=>getAddress(str(name));
+  const hex=(name:string,bytes?:number):Hex=>{const v=str(name);if(!/^0x(?:[0-9a-fA-F]{2})*$/.test(v)||(bytes!==undefined&&v.length!==2+2*bytes))throw new Error(name+" has an invalid hex length.");return v as Hex;};
+  const boolean=(name:string)=>{if(typeof x[name]!=="boolean")throw new Error(name+" must be boolean.");return x[name] as boolean;};
+  if(!Array.isArray(x.words)||x.words.length>8)throw new Error("Provide at most eight word objects.");
+  const words=x.words.map((w:Record<string,unknown>)=>{if(!Number.isInteger(w.source)||Number(w.source)<0||Number(w.source)>5||typeof w.value!=="string"||!/^0x[0-9a-fA-F]{64}$/.test(w.value))throw new Error("Invalid word.");return {source:Number(w.source),value:w.value as Hex};});
+  const deadline=uintText(str("deadline"),MAX_UINT64);
+  return {target:address("target"),targetHash:hex("targetHash",32),selector:hex("selector",4),words,minNumber:integer("minNumber"),maxNumber:integer("maxNumber"),supply:integer("supply"),maxUnits:integer("maxUnits"),consumable:boolean("consumable"),cancelable:boolean("cancelable"),deadline,backingPerUnit:integer("backingPerUnit"),backingSpentPerUnit:integer("backingSpentPerUnit"),valuePerUnit:integer("valuePerUnit"),refundTo:address("refundTo"),surplusTo:address("surplusTo"),policy:address("policy"),policyHash:hex("policyHash",32),policyConfig:hex("policyConfig")};
 }
