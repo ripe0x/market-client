@@ -1,0 +1,36 @@
+name: Native Market integration checks
+on:
+  push:
+    branches: [codex/native-market-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ripe0x/market
+          ref: 65aaf420bcc6fce3b6ba3c60db251ab1ef091ca8
+          path: .native-core
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1.9.1
+        with:
+          version: v1.10.1
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cd .native-core && forge build contracts --skip test --skip script --no-dynamic-test-linking
+      - run: pnpm --filter @market/protocol typecheck
+      - run: pnpm --filter @market/protocol exec vitest run test/native.test.ts test/native-abi.test.ts
+        env:
+          MARKET_NATIVE_ARTIFACTS: ${{ github.workspace }}/.native-core/out
+      - run: pnpm --filter @market/web typecheck
