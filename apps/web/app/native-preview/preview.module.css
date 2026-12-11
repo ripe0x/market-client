@@ -18,3 +18,6 @@
 .page pre { font-size:12px; padding:12px; border:1px solid currentColor; }
 .notice { margin-top:18px; border:1px solid currentColor; border-radius:6px; padding:14px; overflow-wrap:anywhere; }
 @media(max-width:500px){.details{grid-template-columns:1fr;gap:4px}.details dd{margin-bottom:8px}}
+
+.page textarea { font:12px monospace; color:inherit; background:transparent; border:1px solid currentColor; padding:12px; resize:vertical; width:100%; }
+.page input[type=checkbox] { min-height:auto; width:20px; }
