@@ -10,3 +10,5 @@ export * as tx from "./tx";
 export { randomSalt, gasWithHeadroom, type ContractCall } from "./tx";
 export * from "./schedule";
 export * from "./split";
+
+export * as native from "./native";
