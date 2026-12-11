@@ -3,6 +3,8 @@ import { encodeFunctionData, getAddress, isAddress, keccak256, parseAbi, type Ad
 /** Native Market 1.0.0 subset. Legacy NFT order helpers are deliberately separate. */
 export const nativeMarketAbi = parseAbi([
   "struct Order { uint256 quantity; uint256 price; uint256 minNetPerUnit; uint256 orderId; }",
+  "struct Word { uint8 source; bytes32 value; }",
+  "struct Spec { address target; bytes32 targetHash; bytes4 selector; Word[] words; uint256 minNumber; uint256 maxNumber; uint256 supply; uint256 maxUnits; bool consumable; bool cancelable; uint64 deadline; uint256 backingPerUnit; uint256 backingSpentPerUnit; uint256 valuePerUnit; address refundTo; address surplusTo; address policy; bytes32 policyHash; bytes policyConfig; }",
   "function isAction(uint256 id) view returns (bool)",
   "function actionOf(uint256 id) view returns (address)",
   "function live(uint256 id) view returns (bool)",
@@ -19,11 +21,27 @@ export const nativeMarketAbi = parseAbi([
   "function sell(uint256 id,address bidder,uint256 quantity,uint256 orderId,uint256 minNet,uint64 validUntil)",
   "function execute(uint256 id,uint256 quantity,address beneficiary,uint256 number) payable returns (uint256 receiptId)",
   "function surrender(uint256 id,uint256 quantity)",
+  "function sellers(uint256 id,uint256 cursor,uint256 limit) view returns (address[],uint256)",
+  "function bidders(uint256 id,uint256 cursor,uint256 limit) view returns (address[],uint256)",
+  "function ask(uint256 id,uint256 q,uint256 price,uint256 minNetPerUnit)",
+  "function cancelAsk(uint256 id)",
+  "function bid(uint256 id,uint256 q,uint256 price) payable",
+  "function cancelBid(uint256 id)",
+  "function create(Spec spec,address owner) payable returns (uint256 id)",
+  "function createAndAsk(Spec spec,address owner,uint256 price,uint256 minNetPerUnit) payable returns (uint256 id)",
+  "function claimReceipt(uint256 id,address recipient)",
+  "function receipts(uint256 id) view returns (uint256 actionId,address holder,address beneficiary,uint256 quantity,bytes32 resultHash)",
+  "function sweepSurplus(uint256 id)",
+  "function payments() view returns(address)",
+  "function safeTransferFrom(address from,address to,uint256 id,uint256 value,bytes data)",
+  "function safeBatchTransferFrom(address from,address to,uint256[] ids,uint256[] values,bytes data)",
+  "function setApprovalForAll(address operator,bool approved)",
 ]);
 export const nativeActionAbi = parseAbi([
   "struct Word { uint8 source; bytes32 value; }",
   "struct Spec { address target; bytes32 targetHash; bytes4 selector; Word[] words; uint256 minNumber; uint256 maxNumber; uint256 supply; uint256 maxUnits; bool consumable; bool cancelable; uint64 deadline; uint256 backingPerUnit; uint256 backingSpentPerUnit; uint256 valuePerUnit; address refundTo; address surplusTo; address policy; bytes32 policyHash; bytes policyConfig; }",
   "struct Context { address holder; address beneficiary; uint256 units; uint256 number; }",
+  "struct Payout { address recipient; uint256 amount; }",
   "function issuer() view returns (address)",
   "function spec() view returns (Spec)",
   "function commitment() view returns (bytes32)",
@@ -31,10 +49,26 @@ export const nativeActionAbi = parseAbi([
   "function preview(Context c) view returns (bytes)",
   "function requireBacked() view",
   "function maySurrender() view returns (bool)",
+  "function salePayouts(uint256 q,uint256 gross) view returns (Payout[2])",
 ]);
 
-export type NativeDeployment = { chainId: number; market: Address; runtimeHash: Hex };
-export type NativeCall = { chainId: number; to: Address; account: Address; data: Hex; value: bigint; blockNumber: bigint };
+export const nativePaymentsAbi = parseAbi([
+  "function creditOf(address owner) view returns(uint256)",
+  "function totalCredits() view returns(uint256)",
+  "function depositFor(address to) payable",
+  "function withdraw(address to,uint256 amount)",
+]);
+export const nativeListingsAbi = parseAbi([
+  "function market() view returns(address)",
+  "function list(address nft,uint256 tokenId,uint16 expectedFeeBps,uint256 price,uint256 minimumNet) returns(uint256 id)",
+]);
+export const nativeNftPolicyAbi = parseAbi([
+  "function market() view returns(address)",
+  "function actionForToken(address collection,uint256 tokenId) view returns(uint256 id)",
+]);
+export type NativeIdentity = { address: Address; runtimeHash: Hex };
+export type NativeDeployment = { chainId: number; market: Address; runtimeHash: Hex; nftPolicy?:NativeIdentity; nftListings?:NativeIdentity };
+export type NativeCall = { chainId: number; to: Address; account: Address; data: Hex; value: bigint; blockNumber: bigint; destination?:"payments"|"nftListings" };
 const MAX_UINT256 = (1n << 256n) - 1n;
 const MAX_UINT160 = (1n << 160n) - 1n;
 const MAX_UINT64 = (1n << 64n) - 1n;
@@ -49,11 +83,11 @@ export function actionAddress(id: bigint): Address {
   if (id <= 0n || id > MAX_UINT160) throw new Error("Enter a native action ID, not a receipt ID.");
   return getAddress("0x" + id.toString(16).padStart(40, "0"));
 }
-export function nativeDeployment(chainId: string | undefined, market: string | undefined, runtimeHash: string | undefined): NativeDeployment {
+export function nativeDeployment(chainId: string | undefined, market: string | undefined, runtimeHash: string | undefined, periphery?:{nftPolicy?:NativeIdentity;nftListings?:NativeIdentity}): NativeDeployment {
   if (!chainId || !/^[0-9]+$/.test(chainId) || ![1,11155111,31337].includes(Number(chainId))) throw new Error("Native Market chain is not configured.");
   if (!market || !isAddress(market) || market.toLowerCase() === ZERO) throw new Error("Native Market address is not configured.");
   if (!runtimeHash || !/^0x[0-9a-fA-F]{64}$/.test(runtimeHash) || BigInt(runtimeHash)===0n) throw new Error("Native Market runtime hash is not configured.");
-  return { chainId: Number(chainId), market: getAddress(market), runtimeHash: runtimeHash.toLowerCase() as Hex };
+  return { chainId: Number(chainId), market: getAddress(market), runtimeHash: runtimeHash.toLowerCase() as Hex, ...periphery };
 }
 export async function nativeBlock(pub: PublicClient, d: NativeDeployment) {
   if (await pub.getChainId() !== d.chainId) throw new Error("Wrong network for this native deployment.");
@@ -63,7 +97,7 @@ export async function nativeBlock(pub: PublicClient, d: NativeDeployment) {
     throw new Error("Native Market runtime identity does not match the configured deployment.");
   return blockNumber;
 }
-async function knownAction(pub: PublicClient, d: NativeDeployment, id: bigint, blockNumber: bigint) {
+export async function knownAction(pub: PublicClient, d: NativeDeployment, id: bigint, blockNumber: bigint) {
   const expected = actionAddress(id);
   const canonical = await pub.readContract({ address:d.market,abi:nativeMarketAbi,functionName:"isAction",args:[id],blockNumber });
   if (!canonical) throw new Error("This ID is not a canonical action.");
@@ -94,8 +128,8 @@ export async function inspectNativeAction(pub: PublicClient,d:NativeDeployment,i
   return {chainId:d.chainId,market:d.market,blockNumber,id,action,spec,issuer,commitment,supply,live,ask,bid,surrenderable,balance,backing};
 }
 export type NativeInspection=Awaited<ReturnType<typeof inspectNativeAction>>;
-function positive(n:bigint){if(n<=0n||n>MAX_UINT256)throw new Error("Quantity must be positive.");}
-function deadlineCheck(n:bigint){if(n<0n||n>MAX_UINT64)throw new Error("Invalid transaction deadline.");}
+export function positive(n:bigint){if(n<=0n||n>MAX_UINT256)throw new Error("Quantity must be positive.");}
+export function deadlineCheck(n:bigint){if(n<0n||n>MAX_UINT64)throw new Error("Invalid transaction deadline.");}
 export function nativeBuyData(input:{id:bigint;seller:Address;quantity:bigint;orderId:bigint;deadline:bigint;useUnits?:bigint;beneficiary?:Address;number?:bigint}) {
   actionAddress(input.id);positive(input.quantity);positive(input.orderId);deadlineCheck(input.deadline);
   if(input.useUnits===undefined)return encodeFunctionData({abi:nativeMarketAbi,functionName:"buy",args:[input.id,input.seller,input.quantity,input.orderId,input.deadline]});
@@ -107,15 +141,16 @@ export async function planNativeBuy(pub:PublicClient,d:NativeDeployment,input:{i
   const data=nativeBuyData(input);
   const blockNumber=await nativeBlock(pub,d);
   const action=await knownAction(pub,d,input.id,blockNumber);
-  const [gross,net,orderId]=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"quoteBuy",args:[input.id,input.seller,input.account,input.quantity],blockNumber});
+  const [gross,net,orderId]=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"quoteBuy",args:[input.id,input.seller,input.account,input.quantity],account:input.account,blockNumber});
   if(orderId!==input.orderId||gross!==input.expectedGross)throw new Error("Quote changed. Inspect the order again.");
-  let exerciseValue=0n;let invocation:Hex|undefined;
+  const deductions=await nativeDeductions(pub,d,action,input.quantity,gross,net,input.account,blockNumber);
+  let exerciseValue=0n;let targetValue=0n;let invocation:Hex|undefined;
   if(input.useUnits!==undefined){
-    [exerciseValue]=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"funding",args:[input.useUnits],blockNumber});
+    [exerciseValue,targetValue]=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"funding",args:[input.useUnits],blockNumber});
     invocation=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"preview",args:[{holder:input.account,beneficiary:input.beneficiary!,units:input.useUnits,number:input.number!}],blockNumber});
   }
   const call:NativeCall={chainId:d.chainId,to:d.market,account:input.account,data,value:gross+exerciseValue,blockNumber};
-  return {call,gross,net,orderId,exerciseValue,invocation};
+  return {call,gross,net,orderId,exerciseValue,targetValue,invocation,deductions};
 }
 export async function planNativeExecution(pub:PublicClient,d:NativeDeployment,input:{id:bigint;account:Address;quantity:bigint;beneficiary:Address;number:bigint}) {
   positive(input.quantity);
@@ -128,12 +163,104 @@ export async function planNativeExecution(pub:PublicClient,d:NativeDeployment,in
 }
 /** Read-only simulation. Never signs, broadcasts, or claims future success. */
 export async function simulateNative(pub:PublicClient,d:NativeDeployment,call:NativeCall) {
-  if(call.chainId!==d.chainId||call.to.toLowerCase()!==d.market.toLowerCase())throw new Error("Simulation deployment mismatch.");
+  if(call.chainId!==d.chainId)throw new Error("Simulation deployment mismatch.");
   const blockNumber=await nativeBlock(pub,d);
+  const destination=call.destination==="payments"?await paymentsAddress(pub,d,blockNumber):call.destination==="nftListings"?await verifiedListings(pub,d,blockNumber):d.market;
+  if(call.to.toLowerCase()!==destination.toLowerCase())throw new Error("Simulation deployment mismatch.");
   const request={account:call.account,to:call.to,data:call.data,value:call.value};
   const result=await pub.call({...request,blockNumber});
   // Estimate the same transaction against current RPC state. This is an
   // observation, not a guaranteed sufficient limit for later settlement.
   const gas=await pub.estimateGas(request);
   return {blockNumber,result:result.data??"0x",estimatedGas:gas};
+}
+
+export type NativeSpec=NativeInspection["spec"];
+export type NativeOrder=NativeInspection["ask"][1];
+export type NativeDeduction={recipient:Address;amount:bigint;label:string};
+export type NativePlan={call:NativeCall;gross?:bigint;net?:bigint;orderId?:bigint;exerciseValue?:bigint;targetValue?:bigint;invocation?:Hex;deductions?:NativeDeduction[];refund?:bigint;refundTo?:Address;credit?:bigint;description?:string};
+export function optionalNativeIdentity(address:string|undefined,hash:string|undefined):NativeIdentity|undefined {
+  if(!address&&!hash)return undefined;
+  if(!address||!isAddress(address)||address.toLowerCase()===ZERO||!hash||!/^0x[0-9a-fA-F]{64}$/.test(hash)||BigInt(hash)===0n)
+    throw new Error("Incomplete periphery deployment identity.");
+  return {address:getAddress(address),runtimeHash:hash.toLowerCase() as Hex};
+}
+async function verifyCode(pub:PublicClient,identity:NativeIdentity,blockNumber:bigint){
+  const code=await pub.getCode({address:identity.address,blockNumber});
+  if(!code||code==="0x"||keccak256(code).toLowerCase()!==identity.runtimeHash.toLowerCase())throw new Error("Periphery runtime identity differs from the configured deployment.");
+}
+export async function verifiedListings(pub:PublicClient,d:NativeDeployment,blockNumber:bigint){
+  if(!d.nftListings)throw new Error("Configure the approved NFT listing helper first.");
+  await verifyCode(pub,d.nftListings,blockNumber);
+  const market=await pub.readContract({address:d.nftListings.address,abi:nativeListingsAbi,functionName:"market",blockNumber});
+  if(market.toLowerCase()!==d.market.toLowerCase())throw new Error("NFT helper is bound to a different Market.");
+  return d.nftListings.address;
+}
+export async function paymentsAddress(pub:PublicClient,d:NativeDeployment,blockNumber:bigint){
+  return pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"payments",blockNumber});
+}
+export async function nativeDeductions(pub:PublicClient,d:NativeDeployment,action:Address,q:bigint,gross:bigint,net:bigint,account:Address,blockNumber:bigint):Promise<NativeDeduction[]>{
+  const spec=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"spec",blockNumber});
+  const payouts=await pub.readContract({address:action,abi:nativeActionAbi,functionName:"salePayouts",args:[q,gross],account,blockNumber});
+  if(payouts.reduce((sum,p)=>sum+p.amount,net)!==gross)throw new Error("Policy deductions differ from the selected order quote. Refresh.");
+  const canonical=d.nftPolicy&&spec.policy.toLowerCase()===d.nftPolicy.address.toLowerCase()&&spec.policyHash.toLowerCase()===d.nftPolicy.runtimeHash.toLowerCase();
+  if(canonical){
+    await verifyCode(pub,d.nftPolicy!,blockNumber);
+    const m=await pub.readContract({address:d.nftPolicy!.address,abi:nativeNftPolicyAbi,functionName:"market",blockNumber});
+    if(m.toLowerCase()!==d.market.toLowerCase())throw new Error("NFT policy Market binding differs.");
+  }
+  return payouts.map((p,i)=>({recipient:p.recipient,amount:p.amount,label:canonical?(i===0?"Native NFT fee":"Native NFT royalty"):"Policy deduction "+(i+1)})).filter(p=>p.amount!==0n);
+}
+export async function nativeOrders(pub:PublicClient,d:NativeDeployment,id:bigint,side:"ask"|"bid",cursor=0n){
+  const blockNumber=await nativeBlock(pub,d);
+  await knownAction(pub,d,id,blockNumber);
+  const [makers,next]=side==="ask"?
+    await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"sellers",args:[id,cursor,64n],blockNumber}):
+    await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"bidders",args:[id,cursor,64n],blockNumber});
+  const rows=await Promise.all(makers.map(async maker=>({maker,order:await nativeOrderAt(pub,d,id,side,maker,blockNumber)})));
+  return {blockNumber,rows,next};
+}
+export async function nativeOrderAt(pub:PublicClient,d:NativeDeployment,id:bigint,side:"ask"|"bid",maker:Address,blockNumber:bigint){
+  return side==="ask"?
+    pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"askOf",args:[id,maker],blockNumber}):
+    pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"bidOf",args:[id,maker],blockNumber});
+}
+export async function nativeOrder(pub:PublicClient,d:NativeDeployment,id:bigint,side:"ask"|"bid",maker:Address){
+  const blockNumber=await nativeBlock(pub,d);
+  await knownAction(pub,d,id,blockNumber);
+  return {maker,order:await nativeOrderAt(pub,d,id,side,maker,blockNumber),blockNumber};
+}
+export async function planNativeSell(pub:PublicClient,d:NativeDeployment,input:{id:bigint;account:Address;bidder:Address;quantity:bigint;orderId:bigint;expectedGross:bigint;minNet:bigint;deadline:bigint}):Promise<NativePlan>{
+  positive(input.quantity);positive(input.orderId);deadlineCheck(input.deadline);
+  const blockNumber=await nativeBlock(pub,d);
+  const action=await knownAction(pub,d,input.id,blockNumber);
+  const [gross,net,orderId]=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"quoteSell",args:[input.id,input.account,input.bidder,input.quantity],account:input.account,blockNumber});
+  if(orderId!==input.orderId||gross!==input.expectedGross)throw new Error("Selected bid changed. Refresh.");
+  if(input.minNet>net)throw new Error("Quoted proceeds are below the selected minimum.");
+  const deductions=await nativeDeductions(pub,d,action,input.quantity,gross,net,input.account,blockNumber);
+  return {call:{chainId:d.chainId,to:d.market,account:input.account,data:encodeFunctionData({abi:nativeMarketAbi,functionName:"sell",args:[input.id,input.bidder,input.quantity,input.orderId,input.minNet,input.deadline]}),value:0n,blockNumber},gross,net,orderId,deductions};
+}
+export async function inspectNativeReceipt(pub:PublicClient,d:NativeDeployment,id:bigint,account?:Address){
+  if(id<=MAX_UINT160||id>MAX_UINT256)throw new Error("Enter a historical receipt ID.");
+  const blockNumber=await nativeBlock(pub,d);
+  const [source,holder,beneficiary,quantity,resultHash]=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"receipts",args:[id],blockNumber});
+  if(source===0n)throw new Error("Unknown receipt.");
+  const supply=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"totalSupply",args:[id],blockNumber});
+  const balance=account?await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"balanceOf",args:[account,id],blockNumber}):null;
+  return {id,source,holder,beneficiary,quantity,resultHash,supply,balance,blockNumber};
+}
+export async function inspectNativeCredits(pub:PublicClient,d:NativeDeployment,owner:Address){
+  const blockNumber=await nativeBlock(pub,d);
+  const payments=await paymentsAddress(pub,d,blockNumber);
+  const credit=await pub.readContract({address:payments,abi:nativePaymentsAbi,functionName:"creditOf",args:[owner],blockNumber});
+  return {payments,owner,credit,blockNumber};
+}
+export async function discoverNativeNFT(pub:PublicClient,d:NativeDeployment,collection:Address,tokenId:bigint){
+  if(!d.nftPolicy)throw new Error("Configure the approved NFT policy first.");
+  const blockNumber=await nativeBlock(pub,d);
+  await verifyCode(pub,d.nftPolicy,blockNumber);
+  const market=await pub.readContract({address:d.nftPolicy.address,abi:nativeNftPolicyAbi,functionName:"market",blockNumber});
+  if(market.toLowerCase()!==d.market.toLowerCase())throw new Error("NFT policy Market binding differs.");
+  const id=await pub.readContract({address:d.nftPolicy.address,abi:nativeNftPolicyAbi,functionName:"actionForToken",args:[collection,tokenId],blockNumber});
+  return {id,blockNumber};
 }
