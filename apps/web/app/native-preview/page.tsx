@@ -8,8 +8,13 @@ import { native } from "@market/protocol";
 import styles from "./preview.module.css";
 
 type Mode="execute"|"buy"|"buyAndExecute";
-type Simulation={blockNumber:bigint;estimatedGas:bigint;result:string;account:string;value:bigint;gross?:bigint;net?:bigint;invocation?:string};
+type Simulation={quoteBlock:bigint;blockNumber:bigint;estimatedGas:bigint;result:string;account:string;value:bigint;gross?:bigint;net?:bigint;invocation?:string};
 const json=(value:unknown)=>JSON.stringify(value,(_,v)=>typeof v==="bigint"?v.toString():v,2);
+const expiry=(seconds:bigint)=>{
+  if(seconds===0n)return "Perpetual";
+  if(seconds>8_640_000_000_000n)return seconds.toString()+" Unix seconds";
+  return new Date(Number(seconds)*1000).toISOString();
+};
 
 export default function NativePreview(){
   const pub=usePublicClient();
@@ -55,7 +60,7 @@ export default function NativePreview(){
         plan=await native.planNativeBuy(pub as PublicClient,deployment,{id:actualId,account,seller,quantity:q,orderId:order.orderId,expectedGross:q*order.price,deadline:0n,...combined});
       }
       const result=await native.simulateNative(pub as PublicClient,deployment,plan.call);
-      setSimulation({...result,account:plan.call.account,value:plan.call.value,gross:"gross" in plan?plan.gross:undefined,net:"net" in plan?plan.net:undefined,invocation:plan.invocation});
+      setSimulation({...result,quoteBlock:plan.call.blockNumber,account:plan.call.account,value:plan.call.value,gross:"gross" in plan?plan.gross:undefined,net:"net" in plan?plan.net:undefined,invocation:plan.invocation});
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
@@ -83,7 +88,7 @@ export default function NativePreview(){
           <dt>Backing check</dt><dd>{inspection.backing==="policy-check-passed"?"Required policy check passed at this block":inspection.backing==="unknown"?"External backing unknown":"Required check failed or was unavailable"}</dd>
           <dt>Reserve per unit</dt><dd>{formatEther(inspection.spec.backingPerUnit)} ETH</dd>
           <dt>Refund destination</dt><dd>{BigInt(inspection.spec.refundTo)===0n?"Holder at surrender or consumption":inspection.spec.refundTo}</dd>
-          <dt>Expiry</dt><dd>{inspection.spec.deadline===0n?"Perpetual":new Date(Number(inspection.spec.deadline)*1000).toISOString()}</dd>
+          <dt>Expiry</dt><dd>{expiry(inspection.spec.deadline)}</dd>
           <dt>Surrender</dt><dd>{inspection.surrenderable?"Permitted by terms":"Not currently permitted"}</dd>
         </dl>
         <p>Canonical provenance and a passing policy check do not certify the target or its future behavior.</p>
@@ -109,7 +114,7 @@ export default function NativePreview(){
           {mode!=="buy"&&<><label>Number input<input value={number} onChange={e=>{setNumber(e.target.value);setSimulation(null);}} inputMode="numeric" disabled={busy}/></label><label>Beneficiary<input value={beneficiary} onChange={e=>{setBeneficiary(e.target.value);setSimulation(null);}} placeholder={account??"Connected account"} disabled={busy}/></label></>}
         </div>
         <button onClick={simulate} disabled={busy||!account||!pub||!deployment||!inspection}>{busy?"Simulating…":account?"Simulate exact transaction":"Connect a wallet to simulate"}</button>
-        {simulation&&<div className={styles.notice}><h3>Simulation succeeded</h3><dl className={styles.details}><dt>Account</dt><dd>{simulation.account}</dd><dt>Observed block</dt><dd>{simulation.blockNumber.toString()}</dd><dt>Exact transaction ETH</dt><dd>{formatEther(simulation.value)} ETH</dd>{simulation.gross!==undefined&&<><dt>Purchase price</dt><dd>{formatEther(simulation.gross)} ETH</dd><dt>Quoted seller proceeds</dt><dd>{formatEther(simulation.net!)} ETH</dd></>}<dt>Estimated gas</dt><dd>{simulation.estimatedGas.toString()}</dd>{simulation.invocation&&<><dt>Committed invocation bytes</dt><dd>{simulation.invocation}</dd></>}</dl><p>Observed against the current state. Future execution and gas requirements can change. No transaction was sent.</p></div>}
+        {simulation&&<div className={styles.notice}><h3>Simulation succeeded</h3><dl className={styles.details}><dt>Account</dt><dd>{simulation.account}</dd><dt>Simulation block</dt><dd>{simulation.blockNumber.toString()}</dd><dt>Quote or preparation block</dt><dd>{simulation.quoteBlock.toString()}</dd><dt>Exact transaction ETH</dt><dd>{formatEther(simulation.value)} ETH</dd>{simulation.gross!==undefined&&<><dt>Purchase price</dt><dd>{formatEther(simulation.gross)} ETH</dd><dt>Quoted seller proceeds</dt><dd>{formatEther(simulation.net!)} ETH</dd></>}<dt>Estimated gas</dt><dd>{simulation.estimatedGas.toString()}</dd>{simulation.invocation&&<><dt>Committed invocation bytes</dt><dd>{simulation.invocation}</dd></>}</dl><p>Observed against the current state. Future execution and gas requirements can change. No transaction was sent.</p></div>}
       </section>
     </>}
     {error&&<p role="alert" className={styles.notice}>Read or simulation failed. {error}</p>}
