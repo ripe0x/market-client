@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 438" width="920" height="438" role="img" aria-labelledby="title desc">
+<title id="title">Contract boundaries and call direction</title>
+<desc id="desc">Market owns the ERC1155 ledger and order books. Only Market can make the per-ID Action perform its template. The target sees the Action address. Market and Action deposit ETH in Payments. Dashed edges denote policy reads.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<text x="25" y="31" fill="#4b6277" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">CONTROL AND EXECUTION</text>
+<rect x="24" y="62" width="167" height="76" rx="6" fill="#fff" stroke="#849cb0"/>
+<text x="107.5" y="91" fill="#142b41" font-size="19" font-weight="bold">Holder</text>
+<text x="107.5" y="117" fill="#142b41" font-size="16">EOA or contract</text>
+<rect x="298" y="62" width="247" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="421.5" y="91" fill="#184f9c" font-size="19" font-weight="bold">Market</text>
+<text x="421.5" y="117" fill="#142b41" font-size="16">ERC1155 · orders · receipts</text>
+<rect x="666" y="62" width="230" height="76" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="781.0" y="91" fill="#016453" font-size="19" font-weight="bold">Action</text>
+<text x="781.0" y="117" fill="#142b41" font-size="16">Immutable terms per ID</text>
+<path d="M191 100H298" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="244" y="89" fill="#4b6277" font-size="15">execute</text>
+<path d="M545 100H666" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="606" y="89" fill="#4b6277" font-size="15">perform</text>
+<rect x="666" y="244" width="230" height="76" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="781.0" y="273" fill="#894511" font-size="19" font-weight="bold">Target</text>
+<text x="781.0" y="299" fill="#142b41" font-size="16">Checks its own grant</text>
+<path d="M781 138V244" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="792" y="177" fill="#016453" font-size="15" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">CALL</text>
+<text x="792" y="201" fill="#4b6277" font-size="15" text-anchor="start">+ value</text>
+<rect x="298" y="244" width="247" height="76" rx="6" fill="#fff" stroke="#849cb0"/>
+<text x="421.5" y="273" fill="#142b41" font-size="19" font-weight="bold">Optional policy</text>
+<text x="421.5" y="299" fill="#142b41" font-size="16">Checks · payouts · royalty</text>
+<path d="M720 138V186H494V244" stroke="#142b41" stroke-width="1.9" fill="none" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+<text x="596" y="176" fill="#4b6277" font-size="15">STATICCALL</text>
+<rect x="24" y="244" width="205" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="126.5" y="273" fill="#184f9c" font-size="19" font-weight="bold">Payments</text>
+<text x="126.5" y="299" fill="#142b41" font-size="16">Withdrawable ETH</text>
+<path d="M350 138V184H125V244" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="240" y="174" fill="#4b6277" font-size="15">settled credits</text>
+<path d="M874 138V155H907V360H126V320" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="397" y="350" fill="#4b6277" font-size="15">ETH returned during execution · idle surplus on sweep</text>
+<text x="460" y="406" fill="#142b41" font-size="17" font-weight="bold">The target sees msg.sender = Action. A transfer changes the holder and preserves the caller address.</text>
+</g>
+</svg>

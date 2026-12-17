@@ -1,0 +1,22 @@
+import { native } from "@market/protocol";
+import { getAddress, isAddress, zeroAddress } from "viem";
+
+const addr = (value: string | undefined) => {
+  if (!value || !isAddress(value) || value === zeroAddress) throw new Error("Missing or invalid V1 contract address");
+  return getAddress(value);
+};
+export const release = native.nativeDeployment(
+  process.env.NEXT_PUBLIC_NATIVE_MARKET_CHAIN_ID,
+  process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS,
+  process.env.NEXT_PUBLIC_NATIVE_MARKET_RUNTIME_HASH,
+  { nftPolicy: native.optionalNativeIdentity(
+    process.env.NEXT_PUBLIC_NATIVE_NFT_POLICY_ADDRESS,
+    process.env.NEXT_PUBLIC_NATIVE_NFT_POLICY_RUNTIME_HASH,
+  ) },
+);
+export const payments = addr(process.env.V1_PAYMENTS_ADDRESS);
+export const startBlock = Number(process.env.PONDER_START_BLOCK || NaN);
+if (!Number.isSafeInteger(startBlock) || startBlock < 0) throw new Error("Set PONDER_START_BLOCK to the Market creation block");
+export const rpc = release.chainId === 1 ? "https://mainnet.gateway.tenderly.co"
+  : process.env.PONDER_RPC_URL || (release.chainId === 31337 ? "http://127.0.0.1:18545" : "");
+if (!rpc) throw new Error("Set PONDER_RPC_URL");

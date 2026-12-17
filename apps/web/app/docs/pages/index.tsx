@@ -1,3 +1,4 @@
+import { nativeDocs } from "./native";
 import { deploymentFor } from "@market/protocol";
 import { EXPLORER } from "@/lib/deployment";
 import { A, C, Table, type Doc } from "../ui";
@@ -44,7 +45,7 @@ const deployments: Doc = {
 };
 
 /** Page order is reading order: the sidebar, the pager and the routes all follow it. */
-export const DOCS: Doc[] = [
+export const DOCS: Doc[] = process.env.NEXT_PUBLIC_MARKET_V1 === "1" ? nativeDocs : [
   overview,
   concepts,
   quickstart,

@@ -76,7 +76,10 @@ export function Fn({
 }
 
 export const A = ({ href, children }: { href: string; children: React.ReactNode }) =>
-  href.startsWith("http") ? (
+  process.env.NEXT_PUBLIC_MARKET_V1 === "1" && process.env.NEXT_PUBLIC_DOCS_ONLY === "1" &&
+  href.startsWith("/") && !href.startsWith("/docs") ? (
+    <strong>{children}</strong>
+  ) : href.startsWith("http") ? (
     <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>
   ) : (
     <Link href={href}>{children}</Link>

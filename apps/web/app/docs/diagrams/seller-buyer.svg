@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 540" width="920" height="540" role="img" aria-labelledby="title desc">
+<title id="title">Opepen #2 · seller and buyer at each transition</title>
+<desc id="desc">Seller lists Opepen 2 and receives a delivery unit. Buyer pays 1 ETH for the unit. Seller earns a 0.965 ETH credit. Execution consumes the unit and transfers the ERC721 from the Action to the buyer. The two operations can be atomic.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<text x="25" y="33" fill="#184f9c" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">SELLER</text>
+<text x="345" y="33" fill="#4b6277" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">MARKET OPERATION</text>
+<text x="618" y="33" fill="#016453" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">BUYER</text>
+<path d="M164 111V460" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<path d="M460 111V460" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<path d="M750 111V460" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<rect x="24" y="53" width="278" height="73" rx="6" fill="#e6effe" stroke="none"/>
+<text x="163" y="81" fill="#184f9c" font-size="18" font-weight="bold">Owns Opepen #2</text>
+<text x="163" y="106" fill="#142b41" font-size="16">Can transfer the NFT</text>
+<rect x="617" y="53" width="278" height="73" rx="6" fill="#dff3ee" stroke="none"/>
+<text x="756" y="81" fill="#016453" font-size="18" font-weight="bold">Has 1 ETH to spend</text>
+<text x="756" y="106" fill="#142b41" font-size="16">No right to the NFT yet</text>
+<rect x="323" y="53" width="270" height="73" rx="6" fill="#fff" stroke="#b7c7d6"/>
+<text x="458" y="81" fill="#142b41" font-size="17" font-weight="bold" font-family="Menlo,monospace">01  approve</text>
+<text x="458" y="106" fill="#4b6277" font-size="15">Seller authorizes NFTListings</text>
+<rect x="24" y="150" width="278" height="73" rx="6" fill="#e6effe" stroke="none"/>
+<text x="163" y="178" fill="#184f9c" font-size="18" font-weight="bold">Holds the delivery unit</text>
+<text x="163" y="203" fill="#142b41" font-size="16">Can cancel or take delivery</text>
+<rect x="617" y="150" width="278" height="73" rx="6" fill="#dff3ee" stroke="none"/>
+<text x="756" y="178" fill="#016453" font-size="18" font-weight="bold">Can inspect the offer</text>
+<text x="756" y="203" fill="#142b41" font-size="16">Quote the unit for 1 ETH</text>
+<rect x="323" y="150" width="270" height="73" rx="6" fill="#fff" stroke="#b7c7d6"/>
+<text x="458" y="178" fill="#142b41" font-size="17" font-weight="bold" font-family="Menlo,monospace">02  list</text>
+<text x="458" y="203" fill="#4b6277" font-size="15">NFT moves to the Action</text>
+<rect x="11" y="243" width="898" height="219" rx="8" fill="#f1f5f9" stroke="#9eb3c8"/>
+<rect x="24" y="256" width="278" height="73" rx="6" fill="#e6effe" stroke="none"/>
+<text x="163" y="284" fill="#184f9c" font-size="18" font-weight="bold">Can withdraw 0.965 ETH</text>
+<text x="163" y="309" fill="#142b41" font-size="16">No longer controls delivery</text>
+<rect x="617" y="256" width="278" height="73" rx="6" fill="#dff3ee" stroke="none"/>
+<text x="756" y="284" fill="#016453" font-size="18" font-weight="bold">Controls delivery</text>
+<text x="756" y="309" fill="#142b41" font-size="16">Can hold, resell or execute</text>
+<rect x="323" y="256" width="270" height="73" rx="6" fill="#fff" stroke="#b7c7d6"/>
+<text x="458" y="284" fill="#142b41" font-size="17" font-weight="bold" font-family="Menlo,monospace">03  buy</text>
+<text x="458" y="309" fill="#4b6277" font-size="15">Unit moves to the buyer</text>
+<path d="M164 332V370" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<path d="M460 332V370" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<path d="M754 332V370" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<rect x="24" y="374" width="278" height="73" rx="6" fill="#e6effe" stroke="none"/>
+<text x="163" y="402" fill="#184f9c" font-size="18" font-weight="bold">Proceeds unchanged</text>
+<text x="163" y="427" fill="#142b41" font-size="16">No further signature needed</text>
+<rect x="617" y="374" width="278" height="73" rx="6" fill="#dff3ee" stroke="none"/>
+<text x="756" y="402" fill="#016453" font-size="18" font-weight="bold">Owns Opepen #2</text>
+<text x="756" y="427" fill="#142b41" font-size="16">Can claim a receipt later</text>
+<rect x="323" y="374" width="270" height="73" rx="6" fill="#fff" stroke="#b7c7d6"/>
+<text x="458" y="402" fill="#142b41" font-size="17" font-weight="bold" font-family="Menlo,monospace">04  execute</text>
+<text x="458" y="427" fill="#4b6277" font-size="15">Unit burns · NFT delivered</text>
+<text x="460" y="496" fill="#142b41" font-size="19" font-weight="bold">buyAndExecute combines 03 and 04 in one transaction.</text>
+<text x="460" y="521" fill="#4b6277" font-size="16">A standalone buy can stop at 03. A combined purchase reverts if delivery fails.</text>
+</g>
+</svg>

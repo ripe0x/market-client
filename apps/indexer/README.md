@@ -1,12 +1,77 @@
 # Market indexer
 
+## Native Market V1
+
+Run the `v1/` Ponder project against one deployment. Use the same public
+`NEXT_PUBLIC_NATIVE_MARKET_CHAIN_ID`, `NEXT_PUBLIC_NATIVE_MARKET_ADDRESS` and
+`NEXT_PUBLIC_NATIVE_MARKET_RUNTIME_HASH` as the client. Supply both
+`NEXT_PUBLIC_NATIVE_NFT_POLICY_ADDRESS` and `NEXT_PUBLIC_NATIVE_NFT_POLICY_RUNTIME_HASH`
+to enable NFT classification. Without that pair the index only describes generic Actions.
+
+Set `V1_PAYMENTS_ADDRESS` to the Market's Payments contract and `PONDER_START_BLOCK` to
+the Market creation block or earlier. Setup checks chain, Market runtime, Payments
+identity and the configured NFT policy's runtime and Market. Historical reads require
+an RPC that can serve contract state at each creation and ask block. Mainnet uses
+`https://mainnet.gateway.tenderly.co`. Set `PONDER_RPC_URL` on Sepolia.
+
+Use a dedicated database per deployment and a fresh directory for each local chain.
+Supply `DATABASE_URL` and a separate `DATABASE_SCHEMA` for Postgres. With no
+`DATABASE_URL`, Ponder uses PGlite. For an Anvil deployment with the identities
+exported above, run from the workspace root:
+
+```sh
+PONDER_START_BLOCK=0 PONDER_RPC_URL=http://127.0.0.1:18545 \
+PGLITE_DIR="$(mktemp -d)" DATABASE_SCHEMA=market_v1_local \
+pnpm --filter @market/indexer dev:v1 --port 42170
+```
+
+Use `start:v1` for a persistent deployment. Set `WEB_ORIGIN` to a comma-separated list
+of allowed browser origins when needed. Ponder serves `/health` and `/ready`.
+
+### Read API
+
+- `GET /v1` returns `chainId`, `market`, indexed `block` and `timestamp`, `items`
+  (Actions and their books), `credit`, `receipts`, `activity` and `next`. Big integers,
+  IDs and wei use decimal strings. The endpoint returns 503 before the first head.
+- `account=0x…` includes positive balances and orders made by that address, even
+  after expiry. Receipts include the exercising holder's history and any collectible
+  held now. Activity covers events involving that address. Only Payments credits
+  and withdrawals affect `credit`. A BidSet amount is the full replacement escrow.
+- Filter by decimal Action `id`, or by `collection` with optional decimal `tokenId`.
+  `live=1` requires remaining supply and an open deadline. `listed=1` and `offered=1`
+  also require a posted ask or bid respectively. Use `sort=lowest` or `sort=highest`
+  with `listed=1` to order by each Action's lowest ask. Default order is newest.
+  Each book includes its first 20 orders per side by price and order ID plus the
+  queried account's order if outside that range.
+- `GET /v1/collections` gives deployment identity, `items` with `collection` and
+  historical Action `count` for the configured NFT policy, and `next`.
+- Both routes take `limit` (1–100, default 40) and `offset` (default 0). Follow the
+  numeric `next` offset until null. In a live feed, `next` follows Actions only.
+  Otherwise it advances across Actions, receipts and activity in parallel.
+  Concurrent writes can move records between pages.
+
+Discovery is advisory. A live Action can fail execution, a posted order can fail a
+quote and NFT custody can change independently of the index. Compare deployment
+identity, read current on-chain custody and authority, and simulate the exact call
+before submitting a transaction.
+
+The read-only integration check uses the chain left by both protocol
+`test/native-local.test.ts` cases, including the LocalNFT case. Keep Anvil on
+127.0.0.1:18545 and export the same `MARKET_NATIVE_LOCAL_MANIFEST`, then run:
+
+```sh
+V1_INDEXER_URL=http://127.0.0.1:42170 pnpm --filter @market/indexer exec vitest run test/v1-local.test.ts
+```
+
+## Legacy scores-v1 indexer
+
 A Ponder indexer over one Market deployment. It serves the owned-orders model where a listing
 sells its order's Actions token (`scores-v1`: D516 with D517 to D524): every order is owned through
 its Actions token, minted at activation, kept as a record when it executes and burned at cancel or expiry, and a sale sells that token at an asking price. It
 reads only events the configured Market, Order clones and action implementations emit, so an order
 never enters the index unless Market announced it.
 
-## Release selection
+### Release selection
 
 `PONDER_CHAIN_ID` and `PONDER_RELEASE_ID` select one protocol deployment manifest. Local
 development defaults to `scores-v1`. This build only serves `scores-v1`; the historical `legacy-v1`,
@@ -34,7 +99,7 @@ pnpm --filter @market/indexer start --port 42069
 rehearsal. `dev` is useful while editing. Tests use isolated temporary databases, random local
 ports and `start`, so they never touch a preview or public database.
 
-## What is indexed
+### What is indexed
 
 - **Discovery.** Orders enter only through the selected Market's `Created` event. Each order's
   bound action is classified against the deployment's known implementations and its `config`
@@ -59,7 +124,7 @@ ports and `start`, so they never touch a preview or public database.
   needs no event. A bounded Multicall3 poll at the head refreshes ETH balance, NFT escrow and the
   advisory quote (which flags a sale blocked by its active ask's `maxRoyaltyBps`) for open orders only.
 
-## API
+### API
 
 - `GET /api/status` — deployment identity, indexed head block and readiness.
 - `GET /api/listings` — live or past sales, filterable by collection, with paging and sort.

@@ -1,6 +1,37 @@
 # Status
 
-## Current release scores-v1 on Sepolia, 2026-12-07
+## Native V1 marketplace · local implementation, December 17, 2026
+
+Client base `ed2391a` on `codex/market-v1-frontend`. The commit introducing this section contains the tested migration. Core `ec49f8f68b8149fc113b81b290e99e89394b84d4` remains frozen. [Configuration and acceptance cases](NATIVE-INTEGRATION.md). Existing release IDs and live hosting settings are unchanged.
+
+**Local evidence.** Private Anvil chain 31337, fresh canonical deployment (seven transactions, ten runtime checks), Ponder with isolated PGlite, Next development server, Chromium desktop and 390px mobile emulation. Wallet requests used unlocked local accounts. No external signing, production build, fork rehearsal or deployment. A pre-implementation inspector run does not qualify the signing UI.
+
+| Check | Result |
+| --- | --- |
+| `pnpm --filter @market/protocol --filter @market/indexer --filter @market/web run typecheck` | Exit 0. Web typecheck and `pnpm --filter @market/web lint:styles` also exited 0 after repairs. |
+| `pnpm --filter @market/protocol exec vitest run test/native.test.ts test/actions.test.ts test/native-abi.test.ts test/native-local.test.ts` | Exit 0, 13 passed, including compiled ABI and local lifecycle checks. |
+| `pnpm --filter @market/indexer exec vitest run test/v1-local.test.ts` | Exit 0, indexed state matched the local fixture before UI writes. |
+| `pnpm --filter @market/web exec playwright test e2e/native-preview.spec.ts e2e/v1-market.spec.ts --workers=1` | Initial exit 1, 8 passed and 4 failed. Both viewports needed the Offers navigation to finish before search and the paid test declaration to include `payable`. Focused run for those cases, changed inspector labels and the added royalty/pause/Income case exited 0, 10 passed. |
+| `pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --grep "Transfer permissions" --workers=1` | Initial exit 1, ambiguous operator locator. Both passed with the exact textbox locator, exit 0. **16 distinct browser cases across runs.** |
+
+**Economic checks** · ETH before gas, with gas reconciled on seller and Income withdrawals. These numbers describe local browser checks, separate from the approved contract evidence.
+
+| Outcome | Observed or bounded |
+| --- | --- |
+| V1-1 | At 1% plus 5% royalties, 1 and 2 ETH sales produced 0.94 and 1.88 seller credits, 0.15 royalty and 0.03 Income. The last buyer received #2 and claimed the receipt. |
+| V1-2 | Two separately approved NFTs stayed in custody on cancellation. Retrieval returned each with zero sale proceeds. Paused delivery blocked combined settlement until unpaused. |
+| V1-3 | At 1 ETH, 1% plus 2.5% gave 0.965 minimum. Raising royalties to 100% preserved the minimum and blocked the purchase. Restored royalty credited 0.965, 0.025 and 0.01. |
+| V1-4 | A 3 ETH bid filled one unit at 1. Repricing two remaining units to 0.5 released 1 to credit. Cancellation released the other 1. A separate 0.8 → 0.6 edit released 0.2. |
+| V1-5 | Expired unit transfer and later claim exercised in the local lifecycle and inspector. Expiry cannot recover arbitrary external assets. |
+| V1-6 | Explicit 0.01 withdrawal reduced the reusable Action’s credit by exactly 0.01, paid the beneficiary and retained one unit. The approved competing-withdrawal scenario remains contract evidence. |
+| V1-7, V1-8 | Application-specific reservation reconciliation and Collect rebate behavior remain contract evidence. These are not generic marketplace guarantees. |
+| V1-9 | A paid use consumed one unit and credited 0.01 to its beneficiary. Batch transfers out and individual transfers back restored the original balances. Operator permission returned to false. A separate 0.02 deposit and withdrawal restored the initial credit. |
+
+**Implementation review.** Independent review prompted explicit withdrawal amounts for Payments Actions, a stable Action link from NFT discovery, distinct escrow and gross labels and separate observation blocks. Its follow-up found no outstanding priority mismatch in that scope. This is a client integration check, not a security audit.
+
+**Next action.** Before enabling V1 for public signing, verify the approved deployment and indexer configuration and exercise the intended wallets on the release build. Atomic wallet bundles, real device wallet handoff, externally hosted NFT metadata and production service operation are outside this evidence. The tested multi-listing path used separate approvals and helper calls. A wallet can still have an active approval after a failed listing.
+
+## Earlier release scores-v1 on Sepolia, 2026-12-07
 
 Protocol `a8d925b` (D516 listings with D517 to D524) is release `scores-v1`, deployed on Sepolia from block 12,291,944 (Market `0x899bD447D8f1f4768100fFE80B565141bbf39809`) and exercised there by 61 real transactions (protocol `docs/DEPLOYMENT.md`). `deployments/scores-sepolia.json` records its seven addresses and runtime code hashes; the web app, indexer and devchain now operate `scores-v1`. `sales-v1` is historical: its Sepolia contracts run the D516 ABI, which this client no longer has. `deployments/scores-local.json` is `sales-local.json` relabelled; the devchain replaces its addresses and hashes at start.
 

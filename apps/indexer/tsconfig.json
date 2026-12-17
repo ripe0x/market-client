@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "noUncheckedIndexedAccess": false },
   "include": ["./**/*.ts"],
-  "exclude": ["node_modules", ".ponder", "generated"]
+  "exclude": ["v1", "node_modules", ".ponder", "generated"]
 }

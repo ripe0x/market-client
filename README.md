@@ -1,5 +1,9 @@
 # Market client
 
+**Market V1 review** · [Run the V1 marketplace](NATIVE-INTEGRATION.md) · [V1 indexer](apps/indexer/README.md) · [Verification](STATUS.md). The V1 app uses the frozen Market revision `ec49f8f`, separate indexer storage and explicit deployment identities. Set `NEXT_PUBLIC_MARKET_V1=1` only for a matched V1 build. Public deployment settings are unchanged.
+
+## Earlier marketplace releases
+
 Web app and indexer for ordinary NFT trading and transferable execution rights on the [Market protocol](https://github.com/ripe0x/market). Plan: [PLAN.md](PLAN.md) · decisions: [DECISIONS.md](DECISIONS.md) · status: [STATUS.md](STATUS.md) · [deployment runbook](DEPLOYMENT.md) · original design: `handoff/`.
 
 The verified public Sepolia release is **legacy order-only**. The current release is **owned orders** (`owned-v1`, protocol `208d9d5`): undeployed on Sepolia. `actions-v1` (deployed on Sepolia 2026-11-28) is kept as evidence and cannot be operated by this client. Public Sepolia still selects `legacy-v1` by default. Each release has separate manifests and indexer identities.

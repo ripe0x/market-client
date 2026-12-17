@@ -317,3 +317,20 @@
     grid-column: 1;
   }
 }
+
+.diagram {
+  margin: 0 0 var(--s-20);
+}
+.diagram a {
+  display: block;
+}
+.diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.diagram figcaption {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  padding-top: var(--s-8);
+}

@@ -1,0 +1,128 @@
+"use client";
+
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { type Address, type Hex, isAddressEqual, formatEther, zeroAddress } from "viem";
+import { INDEXER_URL } from "@/lib/env";
+import { useMarket } from "./useMarket";
+
+type Order = { maker: Address; quantity: string; price: string; minNetPerUnit: string; orderId: string };
+export type Item = {
+  id: string;
+  address: Address;
+  issuer: Address;
+  target: Address;
+  selector: Hex;
+  collection: Address | null;
+  tokenId: string | null;
+  supply: string;
+  totalSupply: string;
+  maxUnits: string;
+  consumable: boolean;
+  deadline: string;
+  valuePerUnit: string;
+  policy: Address;
+  live: boolean;
+  balance: string;
+  asks: Order[];
+  bids: Order[];
+};
+type V1 = {
+  chainId: number;
+  market: Address;
+  block: string;
+  timestamp: string;
+  credit: string;
+  items: Item[];
+  receipts: Array<{
+    id: string;
+    actionId: string;
+    holder: Address;
+    beneficiary: Address;
+    quantity: string;
+    resultHash: Hex;
+    claimed: boolean;
+    balance: string;
+  }>;
+  activity: Array<{
+    id: string;
+    kind: string;
+    from: Address;
+    to: Address;
+    quantity: string;
+    amount: string;
+    tx: Hex;
+    timestamp: string;
+  }>;
+  next: number | null;
+};
+type Collections = {
+  chainId: number;
+  market: Address;
+  items: Array<{ collection: Address; count: number }>;
+  next: number | null;
+};
+
+export const amount = (n: string | bigint) => formatEther(BigInt(n)) + " ETH";
+export const short = (s: string) => (s === zeroAddress ? "" : s.slice(0, 6) + "…" + s.slice(-4));
+export const receiptStart = 1n << 160n;
+export const hrefFor = (id: string) => (BigInt(id) >= receiptStart ? "/receipt/" : "/action/") + id;
+export const when = (n: string) =>
+  BigInt(n) > 8640000000000n ? n + " Unix seconds" : new Date(Number(n) * 1000).toLocaleString();
+
+async function read<T>(path: string, signal: AbortSignal): Promise<T> {
+  if (!INDEXER_URL) throw new Error("Configure the V1 indexer to browse Market.");
+  const r = await fetch(INDEXER_URL.replace(/\/$/, "") + "/v1" + path, { signal, cache: "no-store" });
+  if (!r.ok)
+    throw new Error(
+      r.status === 503 ? "Market is indexing the latest blocks." : "Unable to load the Market index.",
+    );
+  return r.json();
+}
+export function useBook(filter: Record<string, string>) {
+  const { d } = useMarket();
+  const params = new URLSearchParams(filter).toString();
+  return useInfiniteQuery({
+    queryKey: ["market-v1", d.chainId, d.market, params],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await read<V1>("?limit=24&offset=" + pageParam + "&" + params, signal);
+      if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
+        throw new Error("The indexer is tracking a different Market. Check the deployment.");
+      return page;
+    },
+    getNextPageParam: (page) => page.next ?? undefined,
+    refetchInterval: 8000,
+    retry: 1,
+  });
+}
+export function useCollections() {
+  const { d } = useMarket();
+  return useInfiniteQuery({
+    queryKey: ["market-v1", d.chainId, d.market, "collections"],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await read<Collections>("/collections?limit=40&offset=" + pageParam, signal);
+      if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
+        throw new Error("Wrong Market index.");
+      return page;
+    },
+    getNextPageParam: (page) => page.next ?? undefined,
+    retry: 1,
+    staleTime: 20_000,
+  });
+}
+export function useToken(collection: Address | null, id: string | null) {
+  return useQuery({
+    queryKey: ["token", collection, id],
+    enabled: !!collection,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const url =
+        id === null ? "/api/nfts/collection?nft=" + collection : "/api/nfts/token?nft=" + collection + "&id=" + id;
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error("Metadata unavailable");
+      return (await response.json()) as { name?: string; image?: string };
+    },
+  });
+}

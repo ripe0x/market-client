@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 414" width="920" height="414" role="img" aria-labelledby="title desc">
+<title id="title">NFTListings and secondary sale custody</title>
+<desc id="desc">The NFT moves twice. The right changes holders while custody stays at the Action. The final transfer uses the beneficiary selected by the exercising holder.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<text x="24" y="32" fill="#4b6277" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">ERC721 CUSTODY VS. ERC1155 BALANCES</text>
+<text x="250" y="82" fill="#4b6277" font-size="16" font-weight="bold" font-family="Menlo,monospace">Before list</text>
+<path d="M250 91V339" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<text x="393" y="82" fill="#4b6277" font-size="16" font-weight="bold" font-family="Menlo,monospace">list</text>
+<path d="M393 91V339" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<text x="536" y="82" fill="#4b6277" font-size="16" font-weight="bold" font-family="Menlo,monospace">buy</text>
+<path d="M536 91V339" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<text x="679" y="82" fill="#4b6277" font-size="16" font-weight="bold" font-family="Menlo,monospace">resell</text>
+<path d="M679 91V339" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<text x="822" y="82" fill="#4b6277" font-size="16" font-weight="bold" font-family="Menlo,monospace">execute</text>
+<path d="M822 91V339" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<text x="24" y="134" fill="#142b41" font-size="17" font-weight="bold" text-anchor="start">ownerOf</text>
+<text x="24" y="155" fill="#4b6277" font-size="14" text-anchor="start">ERC721</text>
+<text x="24" y="225" fill="#142b41" font-size="17" font-weight="bold" text-anchor="start">Unit holder</text>
+<text x="24" y="246" fill="#4b6277" font-size="14" text-anchor="start">ERC1155</text>
+<text x="24" y="316" fill="#142b41" font-size="17" font-weight="bold" text-anchor="start">Claim right</text>
+<text x="24" y="337" fill="#4b6277" font-size="14" text-anchor="start">Receipt</text>
+<rect x="188" y="114" width="124" height="52" rx="6" fill="#fff" stroke="#142b41"/>
+<text x="250.0" y="146" fill="#142b41" font-size="17" font-weight="bold">Seller</text>
+<rect x="331" y="114" width="410" height="52" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="536.0" y="146" fill="#016453" font-size="17" font-weight="bold">Action address</text>
+<rect x="760" y="114" width="124" height="52" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="822.0" y="146" fill="#894511" font-size="17" font-weight="bold">Recipient</text>
+<rect x="188" y="205" width="124" height="52" rx="6" fill="#fff" stroke="#142b41"/>
+<text x="250.0" y="237" fill="#142b41" font-size="17" font-weight="bold">None</text>
+<rect x="331" y="205" width="124" height="52" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="393.0" y="237" fill="#184f9c" font-size="17" font-weight="bold">Seller</text>
+<rect x="474" y="205" width="124" height="52" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="536.0" y="237" fill="#184f9c" font-size="17" font-weight="bold">Buyer A</text>
+<rect x="617" y="205" width="124" height="52" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="679.0" y="237" fill="#184f9c" font-size="17" font-weight="bold">Buyer B</text>
+<rect x="760" y="205" width="124" height="52" rx="6" fill="#fff" stroke="#142b41"/>
+<text x="822.0" y="237" fill="#142b41" font-size="17" font-weight="bold">Burned</text>
+<rect x="188" y="296" width="553" height="52" rx="6" fill="#fff" stroke="#142b41"/>
+<text x="464.5" y="328" fill="#142b41" font-size="17" font-weight="bold">No execution record</text>
+<rect x="760" y="296" width="124" height="52" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="822.0" y="328" fill="#184f9c" font-size="17" font-weight="bold">Buyer B</text>
+<text x="460" y="387" fill="#142b41" font-size="17" font-weight="bold">cancelAsk only removes the order. The current holder must execute to take delivery.</text>
+</g>
+</svg>

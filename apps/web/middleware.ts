@@ -74,7 +74,11 @@ export function middleware(request: NextRequest) {
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
 
-  const response = NextResponse.next({ request: { headers } });
+  const v1 = process.env.NEXT_PUBLIC_MARKET_V1 === "1" &&
+    !/^\/(v1|docs|native-preview|icon|apple-icon|opengraph-image)(\/|\.|$)/.test(path);
+  const url = request.nextUrl.clone();
+  url.pathname = "/v1" + (path === "/" ? "" : path);
+  const response = v1 ? NextResponse.rewrite(url, { request: { headers } }) : NextResponse.next({ request: { headers } });
   response.headers.set("content-security-policy", csp);
   return response;
 }

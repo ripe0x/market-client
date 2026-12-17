@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 500" width="920" height="500" role="img" aria-labelledby="title desc">
+<title id="title">Supply, expiry and receipt state</title>
+<desc id="desc">Reusable execution and partial consumption leave the Action live. Expiry and exhaustion end native trading and use. Consumable invocation history and the once-only claim are independent.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<text x="26" y="33" fill="#184f9c" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">ACTION ID    /    supply and time</text>
+<rect x="25" y="94" width="237" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="143.5" y="123" fill="#184f9c" font-size="19" font-weight="bold">Live</text>
+<text x="143.5" y="149" fill="#142b41" font-size="16">Supply &gt; 0 · before expiry</text>
+<rect x="644" y="49" width="250" height="76" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="769.0" y="78" fill="#894511" font-size="19" font-weight="bold">Expired</text>
+<text x="769.0" y="104" fill="#142b41" font-size="16">Units remain transferable</text>
+<rect x="644" y="176" width="250" height="76" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="769.0" y="205" fill="#894511" font-size="19" font-weight="bold">Exhausted</text>
+<text x="769.0" y="231" fill="#142b41" font-size="16">Supply = 0</text>
+<path d="M262 112H329V87H644" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="483" y="77" fill="#4b6277" font-size="15">deadline reached with units left</text>
+<path d="M262 153H329V215H644" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="480" y="204" fill="#4b6277" font-size="15">last units consumed</text>
+<path d="M65 170V230H218V170" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="141" y="253" fill="#4b6277" font-size="15">reuse or partial use</text>
+<path d="M25 276H895" stroke="#a8b8c8" stroke-width="1.2" fill="none"/>
+<text x="26" y="309" fill="#016453" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">RECEIPT ID    /    one per successful consumable invocation</text>
+<rect x="25" y="346" width="220" height="76" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="135.0" y="375" fill="#016453" font-size="19" font-weight="bold">Recorded</text>
+<text x="135.0" y="401" fill="#142b41" font-size="16">Token supply = 0</text>
+<rect x="367" y="346" width="202" height="76" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="468.0" y="375" fill="#016453" font-size="19" font-weight="bold">Claimed</text>
+<text x="468.0" y="401" fill="#142b41" font-size="16">Token supply = 1</text>
+<rect x="685" y="346" width="210" height="76" rx="6" fill="#fff" stroke="#849cb0"/>
+<text x="790.0" y="375" fill="#142b41" font-size="19" font-weight="bold">New owner</text>
+<text x="790.0" y="401" fill="#142b41" font-size="16">Token supply = 1</text>
+<path d="M245 384H367" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="305" y="373" fill="#4b6277" font-size="15">holder claims</text>
+<path d="M569 384H685" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="625" y="373" fill="#4b6277" font-size="15">transfer</text>
+<text x="460" y="464" fill="#142b41" font-size="17" font-weight="bold">Expiry does not affect existing claims. A failed claim leaves the record available for retry.</text>
+</g>
+</svg>

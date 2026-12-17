@@ -6,7 +6,9 @@
     "dev": "ponder dev",
     "start": "ponder start",
     "codegen": "ponder codegen",
-    "typecheck": "tsc --noEmit",
+    "dev:v1": "ponder --root v1 dev --hostname 127.0.0.1 --disable-ui",
+    "start:v1": "ponder --root v1 start",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p v1",
     "test": "vitest run"
   },
   "dependencies": {

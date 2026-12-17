@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { useAccount } from "wagmi";
+import { isAddress, zeroAddress, maxUint256 } from "viem";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { Button, Hero } from "@/components/ui";
+import { Detail } from "./Detail";
+import { Sell } from "./Sell";
+import { Create } from "./Create";
+import { Browse, Collections, Token } from "./Browse";
+import { NativeFrame } from "./NativeFrame";
+import { Receipt } from "./Account";
+import { deployment } from "./useMarket";
+import { receiptStart } from "./data";
+import s from "./Market.module.css";
+
+function Screen({ path }: { path: string[] }) {
+  const { address } = useAccount();
+  const { openConnectModal } = useConnectModal();
+  const [route = "", key = "", token = ""] = path;
+  if (path.length <= 1) {
+    switch (route) {
+      case "":
+      case "listings":
+        return <Browse section="listings" />;
+      case "offers":
+      case "actions":
+      case "activity":
+        return <Browse section={route} />;
+      case "collections":
+        return <Collections />;
+      case "yours":
+      case "positions":
+        return address ? (
+          <Browse section="account" owner={address} />
+        ) : (
+          <Hero>
+            <h1 className={s.title}>Yours</h1>
+            <Button onClick={openConnectModal}>Connect wallet</Button>
+          </Hero>
+        );
+      case "create":
+        return (
+          <div className="gutter">
+            <Create />
+          </div>
+        );
+      case "sell":
+        return (
+          <div className={s.sell}>
+            <Sell />
+          </div>
+        );
+      case "faq":
+        return (
+          <div className={s.notice}>
+            <Link href="/docs">How Market works</Link>
+          </div>
+        );
+    }
+  }
+  if (path.length === 2 && /^\d{1,78}$/.test(key)) {
+    const id = BigInt(key);
+    if (route === "action" && id > 0n && id < receiptStart)
+      return (
+        <>
+          <div className="gutter">
+            <Detail id={id} />
+          </div>
+          <Browse section="detail" id={String(id)} />
+        </>
+      );
+    if (route === "receipt" && id >= receiptStart && id <= maxUint256) return <Receipt id={id} />;
+  }
+  if (isAddress(key) && key !== zeroAddress) {
+    if (path.length === 2) {
+      if (route === "a") return <Browse section="account" owner={key} />;
+      if (route === "c") return <Browse section="collection" collection={key} />;
+      if (route === "lookup")
+        return (
+          <>
+            <Hero>
+              <h1 className={s.title}>Find address</h1>
+            </Hero>
+            <p className={s.notice}>{key}</p>
+            <div className={"gutter " + s.actions}>
+              <Button href={"/a/" + key}>Account</Button>
+              <Button href={"/c/" + key}>NFT collection</Button>
+              <Button href={"/action/" + BigInt(key)}>Action contract</Button>
+            </div>
+          </>
+        );
+    }
+    if (path.length === 3 && route === "c" && /^\d{1,78}$/.test(token) && BigInt(token) <= maxUint256)
+      return <Token collection={key} tokenId={String(BigInt(token))} />;
+  }
+  return (
+    <p className={s.notice}>
+      No V1 page at this address. <Link href="/">Browse listings</Link>
+    </p>
+  );
+}
+
+export function Market({ path }: { path: string[] }) {
+  const { address } = useAccount();
+  let error = "";
+  try {
+    deployment();
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Missing V1 deployment.";
+  }
+  return (
+    <NativeFrame>
+      {error ? (
+        <p role="alert" className={s.notice}>
+          Market unavailable. {error}
+        </p>
+      ) : (
+        <Screen key={address + ":" + path.join("/")} path={path} />
+      )}
+    </NativeFrame>
+  );
+}

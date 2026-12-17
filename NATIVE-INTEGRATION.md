@@ -1,0 +1,170 @@
+# Native Market client migration
+
+The V1 marketplace targets Market `ec49f8f68b8149fc113b81b290e99e89394b84d4`. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
+
+## Select a deployment
+
+1. Obtain the verified Market, NFTPolicy and NFTListings addresses and deployed code hashes from one manifest. Never use a legacy release ID as the native identity.
+2. Configure the [V1 indexer](apps/indexer/README.md) with those identities, `V1_PAYMENTS_ADDRESS`, the creation block and fresh storage. Run `pnpm --filter @market/indexer dev:v1 --port 42170`. Check readiness and the chain and Market at `/v1`.
+3. In the web environment set `NEXT_PUBLIC_MARKET_V1=1`, `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_NATIVE_MARKET_CHAIN_ID`, and the three address/hash pairs in [the example](apps/web/.env.example). Set `NEXT_PUBLIC_INDEXER_URL` to the V1 origin, without a path. Set `RPC_URL` and `NEXT_PUBLIC_RPC_URL` to the same chain. Local verification uses `http://127.0.0.1:18545` and chain 31337. For Ethereum use `https://mainnet.gateway.tenderly.co`.
+4. Run `pnpm --filter @market/web dev`. For private marketplace testing leave `NEXT_PUBLIC_DOCS_ONLY` unset or zero. A docs-only build redirects other pages to the selected docs. Keep V1 disabled on existing public installations. Environment changes to public values require a new build.
+
+## Signed journeys
+
+| Destination | Market behavior |
+| --- | --- |
+| Listings, Offers, Actions | Indexed discovery. Sort listings by best gross ask, switch between table and grid, or filter by asset type. Named orders and positions are read directly on the Action screen. |
+| Sell | Select wallet NFTs or enter the collection and NFT ID. Wallet discovery is bounded to indexed and configured collections. Review each floor and approve only the selected NFTs. |
+| Action | Buy and use, buy and hold, take delivery, trade a partial quantity, edit or cancel orders, transfer units, or sweep idle ETH. The app verifies NFT ownership after delivery. Generic target effects require independent verification. |
+| Create | Build terms from a Solidity function or a complete specification. A custom policy or zero-price ask needs a separate listing after issuance. |
+| Yours | Check holdings, stale bids, credits, receipt claims and activity. Deposit and withdrawal, transfer permissions and batch transfers are separate operations. |
+| Docs | Seller and buyer diagrams, nine economic outcomes, contract reference and integration guides. |
+
+```text
+Wallet → NFT approval → NFTListings.list → Action holds NFT → seller holds unit
+                                             │
+                 cancel ask → seller keeps unit → take delivery → ownerOf readback
+                                             │
+                    sale → buyer holds unit → take delivery → ownerOf readback
+                      │                              │
+                      └→ Payments credit             └→ holder can claim receipt
+                               ↓
+                          withdrawal
+```
+
+For multiple calls the wallet must report atomic support and the node must simulate the full bundle. Otherwise choose separate transactions. An approval may survive a failed listing. Reconcile current custody and outstanding orders before resuming. A confirmed batch of listings is separate from a batch of ERC1155 transfers.
+
+## Read-only inspector
+
+The protocol module is packages/protocol/src/native.ts. It binds reads to explicit chain ID, Market address and deployed runtime hash, anchors reads to a fresh uncached block, reads canonical action provenance and exact terms, and distinguishes unknown external authority from a passing required policy.
+
+The inspector supports named orders and paginated gross ask/bid inspection, action and receipt inspection, exact creation and creation-plus-ask, listing and cancellation, funded bid, checked replacement and cancellation, acquisition, combined acquisition and execution, acceptance of a named bid, owned exercise, surplus sweep, receipt claim, single and batch transfer, operator approval, credit deposit and withdrawal. The explicitly configured canonical NFT helpers also support discovery and atomic listing. Each typed plan identifies the actual account, target, call data, transaction value and applicable order ID, deadline, price, seller minimum, execution funding and recipient. The preview displays observed block numbers, exact gross/net and deductions, expected credit release and simulation result. NFT fee and royalty labels require verified canonical policy identity; generic policy deductions are not automatically labelled as fees or royalties.
+
+Use the exact approved deployment configuration, never the December 7 deployment or older order API. The preview intentionally fails closed until all three NEXT_PUBLIC_NATIVE_MARKET settings are provided. Optional NFT helper identity settings in apps/web/.env.example must match the approved deployment to enable their respective paths. No public address or secret is supplied.
+
+## Marketplace acceptance requirements
+
+The owner approved V1-1 through V1-9 on December 16, 2026 for Market contracts `ec49f8f`. The source of these requirements is the Market repository's `docs/market/INTEGRATION.md`, “Seller proceeds and custody”. These checks apply to the signing application. The current inspector simulates calls only.
+
+- **V1-3 · Protect proceeds.** Show gross, deductions, expected net and the enforced minimum. Default to the reviewed seller net per unit for asks and NFT listings, or total net for a bid fill. Never infer zero from a failed read or lower a floor on refresh. A lower floor requires the seller's choice. Confirm zero explicitly. A 1 ETH listing with 1% fee and 2.5% royalty must retain its 0.965 ETH floor if royalties rise.
+- **V1-2 · Distinguish cancellation from retrieval.** Standard NFT listings use the configured policy and zero Action deadline. After cancellation show custody until the holder executes and ownership is verified. Default to combined purchase and verified delivery. Separate purchases acquire the right and can settle while delivery is unavailable.
+- **V1-5 · Explain expiry before deposit or purchase.** Expiry creates no refund. For generic expiring custody, identify and demonstrate an independent recovery path or require explicit acceptance of intentional permanent commitment. Otherwise do not offer the flow. Never imply Market can rescue unrelated deposits.
+
+## Replace a funded bid
+
+Select **Replace funded bid** and **Read my bid**. Edit the outstanding quantity and price. The planner checks the order ID and remaining quantity shown at selection. A fill, cancellation or replacement requires reviewing the bid again.
+
+```ts
+const { order } = await native.nativeOrder(pub, deployment, id, "bid", account)
+// Preserve these values while the bidder reviews the change.
+const plan = await native.planNativeOperation(pub, deployment, account, {
+  kind: "replaceBid", id, expectedOrderId: order.orderId, expectedRemaining: order.quantity,
+  quantity: 4n, price: 2n * 10n ** 18n,
+})
+await native.simulateNative(pub, deployment, plan.call)
+```
+
+For seven outstanding units at 1 ETH each, this edit reuses 7 ETH and sends 1 ETH. The new bid commits 8 ETH. Lowering it to 6 ETH instead would send zero and credit 1 ETH to the bidder in Payments. Existing credits stay separate. A replacement gets a new order ID and loses its earlier place among bids at the same price. Indexers should replace the previous record for this Action and bidder on `BidSet`. Partial fills preserve the ID.
+
+Expired or exhausted Actions have empty best prices. Named orders and stored pages still show unfilled commitments. Use `cancelBid` to release any remaining bid escrow to Payments.
+
+## Build and read one invocation
+
+`actions` and `native` are exports of `@market/protocol`. The builder returns the same 15 fields accepted by the existing planners. Use one exact ABI function item, including the parameter types of the intended overload.
+
+```ts
+import { actions, native } from "@market/protocol"
+import { parseAbiItem } from "viem"
+
+const transfer = parseAbiItem("function transferFrom(address from, address to, uint256 tokenId)")
+const spec = actions.defineAction({
+  target: collection,
+  targetHash: reviewedRuntimeHash,
+  fn: transfer,
+  args: [actions.Self, actions.Beneficiary, 2n],
+  surplusRecipient: treasury,
+})
+
+const plan = await native.planNativeOperation(pub, deployment, account, {
+  kind: "create", owner: account, spec, price: 0n, minNet: 0n,
+})
+await native.simulateNative(pub, deployment, plan.call)
+```
+
+This simulates a generic delivery right. The collection must grant custody separately. Canonical NFT discovery and verified delivery additionally need the configured NFT policy, its runtime hash and the expected fee configuration. The native NFT listing flow supplies those terms.
+
+```text
+transferFrom(Self, Beneficiary, 2)   ← rule from spec()
+              ↓         ↓       ↓
+transferFrom(Action, recipient, 2)   ← one call from preview()
+```
+
+```ts
+const position = await native.inspectNativeAction(pub, deployment, id)
+const rule = actions.describeAction(position.spec, transfer)
+const sameInvocation = actions.matches(position.spec, spec)
+const sameSpecification = actions.sameTerms(position.spec, spec)
+
+// For an existing buy-and-exercise or exercise plan, use its own terms and preview.
+if (exercise.position && exercise.invocation) {
+  const display = actions.describeAction(exercise.position.spec, transfer, exercise.invocation)
+  const sendsTwo = actions.previewsAs(exercise.invocation, transfer, [actionAddress, recipient, 2n])
+}
+```
+
+- `matches` compares the target address, selector, ordered sources, literals and number bounds. `sameTerms` also compares pins, supply, use limits, execution payment, expiry, surplus and policy. Check issuer, market identity, custody or grant, quote and final effect independently.
+- `describeAction` exposes `rule`, `slots`, `matched` and `resolved`. A matching ABI means the rule round-tripped under the supplied declaration. The SDK never guesses a name from a selector. Unknown or incompatible declarations show the raw rule. A missing or incompatible preview leaves `resolved` null. `previewsAs` compares concrete ABI bytes for one choice.
+- Use up to eight flat inputs. Address inputs accept an address, `Self`, `Holder` or `Beneficiary`. Unsigned integers accept bigint literals, `Units` or one `number(min, max)`. A boolean accepts true, false or a number bounded to 0 and 1. Fixed bytes use exactly the declared length. Tuples, arrays, signed integers and dynamic bytes remain outside the builder. The raw path keeps the core’s eight-word limit.
+- Defaults are one consumable unit, one unit per exercise, no deadline, no execution payment and no policy. Override `supply`, `maxUnits`, `consumable`, `deadline`, `valuePerUnit` or the policy fields as needed. A positive execution payment requires a payable declaration. The separately chosen `surplusRecipient` becomes `surplusTo`.
+
+### Use the inspector
+
+On `/native-preview`, inspect an ID and optionally paste a Solidity function declaration. Discovery through the configured NFT policy supplies the transfer declaration. Compare the rule with the exact target calldata after simulating an exercise. Creating an Action uses **Build terms** to read the target code hash at the observed block. Review the hash and source choices. Switch to the raw specification to copy and customize all fields. The inspector simulates only.
+
+## Caller-funded execution
+
+Use the 15-field `Spec` and runtime hashes from the Market commit pinned by the native integration workflow. The previous `cancelable`, `backingPerUnit`, `backingSpentPerUnit` and `refundTo` fields are rejected, even when false or zero. The `spec()` selector stayed the same, but the tuple changed. Rebuild saved terms and quotes before use. Regenerate predictions, commitments and transaction data for the new deployment. Existing immutable actions retain their original terms.
+
+- Creation and creation with an ask accept no ETH.
+- The caller supplies exactly `Action.executionValue(unitsUsed)`, equal to `valuePerUnit * unitsUsed`. A combined purchase adds the gross price of all units bought. The target receives the full execution payment.
+- Only successful consumable exercise reduces outstanding supply. At a settled block, issued minus outstanding counts units exercised for consumable actions. Reusable exercise leaves supply unchanged.
+- At a finite deadline, native trading and exercise end. Outstanding units stay transferable. Expiry pays no ETH and produces no receipt. Cancel stale asks and recover funded bids separately. There is no voluntary burn.
+- On `execute` and `buyAndExecute`, ETH received by the Action during the target call becomes Payments credit for the exercising account after verification. This includes change and outputs from zero-value calls. The beneficiary may receive a separate asset. A helper that exercises must be able to withdraw its credit.
+- Quote the full execution payment up front. The return depends on the target. After success, inspect Payments credits and the target result separately. A receipt claim does not withdraw ETH.
+- Anyone may trigger a sweep of the idle Action balance to the fixed `surplusTo` as Payments credit. This includes funds sent before execution, in the purchase receiver hook or after execution. A sweep leaves credits and deposits held elsewhere untouched.
+
+The return rule changed after Market `6d0badf` without an ABI change. Bind to the matching deployment and runtime hashes before relying on it. Existing deployments keep the earlier behavior.
+
+The optional manual workflow needs the pinned core revision on the remote and a disposable Anvil-only signer supplied by the runner. It covers the protocol adapter, not the live wallet UI. Local checks use an isolated private deployment.
+
+## Prior qualification
+
+Exact tested client source: cf1c0dcdccbc302b07a3e6b1fda60206b1517b96. Exact core source: a543c3ca644e4f1ec5a49f9492d327bb47becd84. [Successful client run](https://github.com/ripe0x/market-client/actions/runs/48832136429).
+
+The native ABI subset is compared with compiled canonical Market, Action, Payments, NFTListings and NFTPolicy. Both workspace TypeScript checks, five unit tests, one ABI comparison test and two private canonical-deployment integration tests passed. The lifecycle test simulates every supported native operation with observed chain state and verifies no transaction is mined by simulation. Explicit fixture transactions are separately confined to local Anvil. The NFT test creates a real local royalty-bearing NFT listing and observes the exact 1 ETH gross, 0.94 ETH seller net, 0.01 ETH native fee and 0.05 ETH royalty. No wallet signing or broadcast is performed by the preview. The preceding run revealed cached block-number reads after fixture transactions; native reads now use an uncached head, with regression coverage.
+
+## Boundary
+
+The build flag selects V1 or the existing marketplace. A build uses one deployment family. Old orders and offers cannot be migrated by relabeling their IDs. In V1 a bid targets an issued Action. A collection-wide or pre-issuance offer requires a separate application design. Public signing and real wallet interoperability remain release checks. The old client must not be retargeted to the native deployment. A simulation checks observed state, not future execution or arbitrary external target honesty.
+
+## Read a position before acting
+
+Inspect outstanding supply, external authority and execution cost separately. A passing `requireAvailable()` check without a policy verifies target code identity only. Prepayment, redemption terms and custody are application-specific. Expired units can still move. The preview can prepare receipt claim or withdrawal for the connected account when eligible. Each shortcut fills the form for another simulation and never submits it.
+
+A purchase preview identifies the seller, holder, units exercised and newly acquired units retained. A reusable exercise keeps the units. A consumable exercise leaves a permanent record whose holder can later claim a transferable token. If that holder is a buyer contract, use its authenticated claim method. Verify the target effect independently. An unknown grant remains unknown even after a successful simulation.
+
+### Private preview coverage
+
+Use a fresh chain 31337 at `http://127.0.0.1:18545` with the canonical private deployment, its 1 ETH Rate ask and the native lifecycle fixture. Point the preview at that RPC and configure the verified runtime identities from the private manifest. The browser uses a read-only RPC connection to that node's unlocked accounts. The first account must have settled credit and be able to buy Rate.
+
+- Set `MARKET_NATIVE_LOCAL_MANIFEST`, `MARKET_NATIVE_LOCAL_NFT_ARTIFACT` and `MARKET_NATIVE_ARTIFACTS` to the deployment manifest, LocalNFT artifact and compiler output respectively. Run `pnpm --filter @market/protocol exec vitest run test/actions.test.ts test/native.test.ts test/native-abi.test.ts test/native-local.test.ts` once on the fresh fixture.
+- The local lifecycle test creates three consumable units, exercises two for 1,000 wei each, advances Anvil to the deadline and transfers the expired unit. The browser discovers the first account’s unclaimed receipt and source action from the resulting `Executed` log.
+- With `E2E_BASE_URL` set to the local web origin, run `pnpm --filter @market/web exec playwright test e2e/native-preview.spec.ts`. Both desktop and mobile check keyboard operation, error focus, stale results and exact simulations. The head must remain unchanged while each browser case runs.
+
+### Signing application checks
+
+After the native lifecycle fixture, run `pnpm --filter @market/indexer exec vitest run test/v1-local.test.ts` with `V1_INDEXER_URL` pointing to the indexer. Run before any other chain writes. For the signed journeys also set `MARKET_NATIVE_ARTIST_PRINT_ARTIFACT` to the ArtistPrint artifact from the frozen repository's `test/market/Collect.t.sol`. Run the browser cases together with `pnpm --filter @market/web exec playwright test e2e/native-preview.spec.ts e2e/v1-market.spec.ts --workers=1` on the private local services. The inspector tests are read-only. The V1 application tests use unlocked local accounts on chain 31337. No private keys are needed in the browser. The provider does not claim atomic batching support.
+
+### Things that don't make sense
+
+A passing receiver hook alone cannot show whether the recipient can later exercise or transfer its units.
