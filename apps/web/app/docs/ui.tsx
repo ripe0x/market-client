@@ -3,7 +3,7 @@ import styles from "./Docs.module.css";
 
 /** One documentation page: sections become the "On this page" list. */
 export type Section = { id: string; title: string; body: React.ReactNode };
-export type Doc = { slug: string; title: string; group: string; lead: React.ReactNode; sections: Section[] };
+export type Doc = { slug: string; title: string; group: string; lead: string; sections: Section[] };
 
 /** Inline code. */
 export const C = ({ children }: { children: React.ReactNode }) => <code className={styles.inline}>{children}</code>;
@@ -76,10 +76,7 @@ export function Fn({
 }
 
 export const A = ({ href, children }: { href: string; children: React.ReactNode }) =>
-  process.env.NEXT_PUBLIC_MARKET_V1 === "1" && process.env.NEXT_PUBLIC_DOCS_ONLY === "1" &&
-  href.startsWith("/") && !href.startsWith("/docs") ? (
-    <strong>{children}</strong>
-  ) : href.startsWith("http") ? (
+  href.startsWith("http") ? (
     <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>
   ) : (
     <Link href={href}>{children}</Link>

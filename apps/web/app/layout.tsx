@@ -11,7 +11,7 @@ const site = process.env.NEXT_PUBLIC_SITE_URL || process.env.DEPLOY_PRIME_URL ||
 export const metadata: Metadata = {
   ...(site ? { metadataBase: new URL(site) } : {}),
   title: "Market",
-  description: process.env.NEXT_PUBLIC_MARKET_V1 === "1" ? "Buy, sell and use Ethereum Actions, including NFT delivery." : "Trade ERC721 NFTs for ETH on the Market protocol.",
+  description: process.env.NEXT_PUBLIC_DOCS_ONLY === "1" || process.env.NEXT_PUBLIC_MARKET_V1 === "1" ? "Buy, sell and use Ethereum Actions, including NFT delivery." : "Trade ERC721 NFTs for ETH on the Market protocol.",
   twitter: { card: "summary_large_image" },
 };
 
@@ -21,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${archivo.variable} ${jetBrainsMono.variable} ${bigShoulders.variable}`}>
       <body>
-        <Providers nonce={nonce}>{children}</Providers>
+        {process.env.NEXT_PUBLIC_DOCS_ONLY === "1" ? children : <Providers nonce={nonce}>{children}</Providers>}
       </body>
     </html>
   );

@@ -1,9 +1,4 @@
-# Web app on Netlify (DECISIONS D29), production site https://market.ripe.wtf on Ethereum mainnet,
-# continuous deploy from GitHub `main`. Site settings: base directory = repo root (empty), package
-# directory = apps/web; this file is read from the package directory. The custom domain is set in
-# the Netlify UI (Domain management), not here. Values here override the UI's for builds.
-# Optional in the site's environment, once the app opens: NEXT_PUBLIC_INDEXER_URL (a mainnet
-# indexer), ALCHEMY_API_KEY, NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID.
+# Documentation site at https://market.ripe.wtf. Netlify package directory is apps/web.
 [build]
   command = "pnpm --filter @market/web build"
   publish = "apps/web/.next"
@@ -11,11 +6,8 @@
 [build.environment]
   NODE_VERSION = "22"
   PNPM_VERSION = "9.4.0"
-  # Temporary: the site shows only the docs until the app is opened on mainnet. Remove to restore.
   NEXT_PUBLIC_DOCS_ONLY = "1"
   NEXT_PUBLIC_CHAIN_ID = "1"
-  NEXT_PUBLIC_MARKET_RELEASE = "scores-v1"
-  # Chain reads use Tenderly's public gateway only (DECISIONS D31).
   NEXT_PUBLIC_RPC_URL = "https://mainnet.gateway.tenderly.co"
   RPC_URL = "https://mainnet.gateway.tenderly.co"
 
