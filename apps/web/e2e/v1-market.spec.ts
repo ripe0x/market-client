@@ -664,6 +664,7 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
   });
   const income = getAddress(manifest.contracts.Income.address);
   const before = await Promise.all([credit(seller), credit(income)]);
+  const firstBlock = (await pub.getBlockNumber()) + 1n;
   await inject(page, [seller, buyer], url);
   await openAs(page, 0, "/prints", "Deploy test collection");
   await button(page, "Deploy test collection").click();
@@ -691,4 +692,34 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
   expect(await owner()).toBe(buyer);
   expect(await credit(seller)).toBe(before[0] + parseEther("0.0099"));
   expect(await credit(income)).toBe(before[1] + parseEther("0.0001"));
+  const events = await pub.getLogs({
+    address: getAddress(manifest.contracts.Market.address),
+    event: parseAbiItem("event Executed(uint256 indexed id,address indexed holder,address indexed beneficiary,uint256 units,bytes32 resultHash,uint256 receiptId)"),
+    args: { holder: buyer, beneficiary: buyer },
+    strict: true, fromBlock: firstBlock, toBlock: "latest",
+  });
+  expect(events).toHaveLength(1);
+  const { receiptId } = events[0]!.args;
+  await openAs(page, 1, "/receipt/" + receiptId, "Claim receipt");
+  await button(page, "Claim receipt").click();
+  await expect.poll(() => pub.readContract({
+    address: getAddress(manifest.contracts.Market.address), abi: native.nativeMarketAbi,
+    functionName: "balanceOf", args: [buyer, receiptId],
+  })).toBe(1n);
+  await openAs(page, 0, "/yours", "Withdraw");
+  const balance = await pub.getBalance({ address: seller });
+  await button(page, "Withdraw").click();
+  await expect.poll(() => credit(seller)).toBe(0n);
+  const withdrawals = await pub.getLogs({
+    address: getAddress(manifest.contracts.Payments.address), fromBlock: firstBlock, toBlock: "latest",
+    event: parseAbiItem("event Withdrawn(address indexed owner,address indexed recipient,uint256 amount)"),
+    args: { owner: seller, recipient: seller }, strict: true,
+  });
+  expect(withdrawals).toHaveLength(1);
+  const withdrawal = withdrawals[0]!;
+  expect(withdrawal.args.amount).toBe(before[0] + parseEther("0.0099"));
+  const paid = await pub.getTransactionReceipt({ hash: withdrawal.transactionHash });
+  expect(await pub.getBalance({ address: seller })).toBe(
+    balance + withdrawal.args.amount - paid.gasUsed * paid.effectiveGasPrice,
+  );
 });

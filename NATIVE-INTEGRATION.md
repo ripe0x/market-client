@@ -1,6 +1,47 @@
-# Native Market client migration
+# Market V1 client
 
 The V1 marketplace targets Market `ec49f8f68b8149fc113b81b290e99e89394b84d4`. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
+
+## Sepolia
+
+[Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs) · [Deployment](apps/web/public/docs/sepolia.json)
+
+The web app and Ponder use `scripts/sepolia.mjs` to read the same deployment. It sets chain 11155111, the Market creation block, contract identities, and public Sepolia RPC. Run the following commands from the client root in separate terminals to read the live chain locally.
+
+```sh
+DATABASE_SCHEMA=market_sep_12363364 node scripts/sepolia.mjs pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42234
+```
+
+```sh
+SEPOLIA_INDEXER_URL=http://127.0.0.1:42234 node scripts/sepolia.mjs pnpm --filter @market/web dev
+```
+
+Use a clean shell without a database URL for local PGlite. The hosted service uses the separate Postgres schema `market_sep_12363364` and serves [the V1 index](https://market-indexer-sepolia.fly.dev/v1). Netlify builds the interactive app for site `ripe-market-sepolia`. The production documentation project `ripe-market-v1` stays docs-only. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Keep optional `ALCHEMY_API_KEY` server-side.
+
+### First sale
+
+1. Connect a browser wallet on Sepolia. In **Test NFTs**, deploy [Market Prints](test-assets/README.md) or open a shared collection link. Mint one print for gas only.
+2. Select **List print**, enter the ask, review the minimum seller proceeds, and approve the NFT and listing. The Action takes custody. At 0.01 ETH, a 1% fee and 5% royalty leave 0.0094 ETH seller proceeds. If the artist is the seller their combined credit is 0.0099 ETH.
+3. Use another funded wallet to buy. **Buy NFT** delivers the NFT. **Buy and hold** lets the buyer relist the Action or take delivery later. To undo an unsold listing, cancel the ask and take delivery.
+4. Check **Yours** for credits, receipts, and withdrawals. Use the collection address and token ID in **Sell** if a print is outside the wallet discovery window.
+
+Without the optional NFT API, discovery checks the most recent 1,200 blocks and the first 1,200 blocks from Market creation, up to 48 candidate tokens and 50 collections. It includes the latest local print collection. An empty listing grid means no matching asks were indexed.
+
+### Rehearse a sale privately
+
+Use a fresh Anvil fork with disposable accounts. The following commands use three terminals. The browser and wallet both use the fork for all contract interactions. The hosted indexer supplies historical discovery only. This check opens private orders and receipts by ID.
+
+```sh
+anvil --fork-url https://sepolia.gateway.tenderly.co --chain-id 11155111 --port 18688 --host 127.0.0.1 --mnemonic-random --silent
+```
+
+```sh
+node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18688 RPC_URL=http://127.0.0.1:18688 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3121
+```
+
+```sh
+CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 E2E_BASE_URL=http://127.0.0.1:3121 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --project=desktop --grep 'Sepolia fork'
+```
 
 ## Select a deployment
 

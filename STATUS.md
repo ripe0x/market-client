@@ -1,5 +1,24 @@
 # Status
 
+## Sepolia V1 · December 18, 2026
+
+[Marketplace](https://sepolia.market.ripe.wtf) · [Make a test NFT](https://sepolia.market.ripe.wtf/prints) · [Run locally](NATIVE-INTEGRATION.md) · [Production docs](https://market.ripe.wtf/docs)
+
+Client `620bef6` on `codex/market-v1-frontend` includes published guides `556d6e4`. The contracts at `ec49f8f` remain frozen. Netlify project `ripe-market-sepolia` serves [deploy 6b256150a0a3aeed81666369](https://app.netlify.com/projects/ripe-market-sepolia/deploys/6b256150a0a3aeed81666369) from a manual production build. The production docs project still follows main. The Fly service `market-indexer-sepolia` uses its existing Postgres instance with a dedicated V1 schema. No public transactions were signed during this integration.
+
+| Evidence | Result |
+| --- | --- |
+| `pnpm --filter @market/protocol --filter @market/indexer --filter @market/web run typecheck` and web `lint:styles` | Exit 0. Final web typecheck also exited 0 with the settlement assertions. |
+| `node test-assets/generate.mjs --test` with MARKET_ROOT set to the existing Market checkout | Initial exit 1 on a reserved Foundry test name. Renamed it. Exit 0, three tests and compiled bytecode match. |
+| Local and hosted Ponder, browser, and server reads | Exit 0. At hosted block 12,363,973 the index showed eight Actions, five trades, seven executions, six receipts, 80 events, and no orders. Payments credits and withdrawals each totaled 0.047 ETH. Two direct artist payments totaling 0.001 ETH complete the canary's 0.048 ETH before gas. The wallet route returned prints 2 and 4. |
+| Chromium at 1440 and 390 pixels | Listings, wallet dialog, activity, Actions, CanaryPrint #2 Action, Sell, Test NFTs, and deployments opened locally and on the custom domain. No horizontal overflow. The initial test expected different wallet prompt text. A navigation hydration mismatch and a 2,000-block RPC limit failure were repaired. Local reads encountered transient HTTP 429s. Final custom-domain pass exited 0. |
+| Private Anvil fork from Sepolia block 12,363,937, desktop Playwright | Fresh accounts deployed Market Prints, minted, approved, listed, and bought print #1. The Action took custody and delivered to the buyer. The 0.01 ETH purchase at block 12,363,942 used 380,879 gas at 1,000,048,854 wei per gas. Seller proceeds 0.0094 plus 0.0005 royalty credited 0.0099 ETH to one wallet. Income received 0.0001. The buyer claimed the receipt and the seller withdrew the full credit with gas reconciled. Purchase and continuation each exited 0. |
+| `flyctl deploy` and `netlify deploy --filter @market/web --prod` | Both exited 0. HTTPS, redirect, CORS, readiness, deployed manifest, and advancing index verified. |
+
+The first private fork used standard development addresses with delegated code. Safe mint correctly rejected a recipient that did not accept ERC721. Keep safe mint and use fresh accounts. The private fork used live discovery for historical data and direct fork reads for new orders and receipts. Public wallet signatures, mobile handoff, and atomic bundles remain outside this pass. Browser wallets can connect directly. WalletConnect needs a domain-authorized project ID. The hosted app uses bounded onchain holdings discovery without an NFT API credential.
+
+Next user action is a wallet-signed test collection deployment or a listing of an existing Sepolia ERC721. No shared collection has been deployed by the application team.
+
 ## Native V1 marketplace · local implementation, December 17, 2026
 
 Client base `ed2391a` on `codex/market-v1-frontend`. The commit introducing this section contains the tested migration. Core `ec49f8f68b8149fc113b81b290e99e89394b84d4` remains frozen. [Configuration and acceptance cases](NATIVE-INTEGRATION.md). Existing release IDs and live hosting settings are unchanged.
