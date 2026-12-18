@@ -1,7 +1,7 @@
 // Server-only NFT discovery and metadata. Listing review checks current ownership independently.
 import sepolia from "@/public/docs/sepolia.json";
 import { deploymentFor, erc721Abi, MULTICALL3 } from "@market/protocol";
-import { ContractFunctionRevertedError, createPublicClient, getAddress, http, parseAbiItem, type Address } from "viem";
+import { ContractFunctionRevertedError, createPublicClient, getAddress, http, isAddress, parseAbiItem, type Address } from "viem";
 import { safeUrl } from "./media";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
@@ -53,16 +53,6 @@ async function fetchJson(url: string): Promise<unknown> {
 const text = (v: unknown, max = 120) => (typeof v === "string" ? v.slice(0, max) : null);
 
 export async function tokenMeta(nft: Address, tokenId: bigint): Promise<TokenMeta> {
-  const base = alchemyBase();
-  if (base) {
-    try {
-      const r = await fetch(`${base}/getNFTMetadata?contractAddress=${nft}&tokenId=${tokenId}`, { next: { revalidate: 3600 } });
-      if (r.ok) {
-        const j = (await r.json()) as { name?: string; image?: { cachedUrl?: string; originalUrl?: string } };
-        return { name: text(j.name), image: normalizeUri(j.image?.cachedUrl ?? j.image?.originalUrl) };
-      }
-    } catch {}
-  }
   const uri = await client.readContract({ address: nft, abi: erc721Abi, functionName: "tokenURI", args: [tokenId] }).catch(() => null);
   return metaFromUri(uri);
 }
@@ -86,7 +76,7 @@ const transfer = parseAbiItem("event Transfer(address indexed from, address inde
 
 // A wallet-wide scan uses the indexed recipient across ERC721 contracts. Explicit
 // collection filters keep their original meaning for collection-specific callers.
-export async function transfers(owner: Address, collections: Address[], before?: bigint) {
+async function transfers(owner: Address, collections: Address[], before?: bigint) {
   if (!collections.length && chainId !== sepolia.chainId) throw new Error("Missing collections for onchain discovery");
   const found = new Map<Address, Set<bigint>>();
   if (chainId === 31337) {
@@ -122,42 +112,77 @@ export async function transfers(owner: Address, collections: Address[], before?:
   return { found, next };
 }
 
-export async function ownedTokens(owner: Address, collections: Address[]): Promise<OwnedToken[]> {
-  const base = alchemyBase();
-  if (base) {
-    const q = new URLSearchParams({ owner, withMetadata: "true", pageSize: "100" });
-    for (const c of collections) q.append("contractAddresses[]", c);
-    try {
-      const r = await fetch(`${base}/getNFTsForOwner?${q}`, {
-        cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "error",
-      });
-      if (r.ok) {
-        const j = (await r.json()) as {
-          ownedNfts: {
-            contract: { address: string; name?: string; tokenType?: string };
-            tokenType?: string; tokenId: string; name?: string; image?: { cachedUrl?: string; originalUrl?: string };
-          }[];
-        };
-        const items = j.ownedNfts
-          .filter((n) => (n.tokenType ?? n.contract.tokenType) === "ERC721")
-          .map((n) => ({
-            nft: getAddress(n.contract.address),
-            tokenId: BigInt(n.tokenId).toString(),
-            name: text(n.name),
-            collectionName: text(n.contract.name),
-            image: normalizeUri(n.image?.cachedUrl ?? n.image?.originalUrl),
-          }));
-        if (items.length || !collections.length) return items;
-      }
-    } catch {
-      // A timeout or malformed provider response can still be served by bounded chain reads.
-    }
-  }
-
-  return ownedFromTransfers(owner, (await transfers(owner, collections)).found);
+type Holdings = { items: OwnedToken[]; pageKey?: string; before?: bigint; fromTransfers?: boolean };
+export function validPageKey(key: unknown): key is string {
+  return typeof key === "string" && /^[!-~]{1,256}$/.test(key);
 }
 
-export async function ownedFromTransfers(owner: Address, found: Map<Address, Set<bigint>>): Promise<OwnedToken[]> {
+// Only the wallet inventory uses Alchemy. A cursor belongs to this query and
+// cannot be translated into a block number if the provider is unavailable.
+async function indexedHoldings(owner: Address, collections: Address[], pageKey?: string): Promise<Holdings> {
+  const base = alchemyBase();
+  if (!base || collections.length > 45) throw new Error("No NFT index for this query");
+  const q = new URLSearchParams({ owner, withMetadata: "true", pageSize: "100", orderBy: "transferTime" });
+  for (const c of collections) q.append("contractAddresses[]", c);
+  if (pageKey) q.set("pageKey", pageKey);
+  const r = await fetch(`${base}/getNFTsForOwner?${q}`, {
+    cache: "no-store", signal: AbortSignal.timeout(6_000), redirect: "error",
+  });
+  if (!r.ok) throw new Error("NFT index unavailable");
+  const data = (await r.json()) as {
+    pageKey?: string;
+    ownedNfts: {
+      contract: { address: string; name?: string; tokenType?: string };
+      tokenType?: string; tokenId: string; name?: string; image?: { cachedUrl?: string; originalUrl?: string };
+    }[];
+  };
+  if (data.pageKey != null && (!validPageKey(data.pageKey) || data.pageKey === pageKey)) {
+    throw new Error("Invalid NFT index cursor");
+  }
+  const items: OwnedToken[] = [];
+  for (const n of data.ownedNfts) {
+    if ((n.tokenType ?? n.contract?.tokenType) !== "ERC721" || !isAddress(n.contract?.address) ||
+        typeof n.tokenId !== "string" || !/^\d{1,78}$/.test(n.tokenId) || BigInt(n.tokenId) >= 2n ** 256n) continue;
+    const nft = getAddress(n.contract.address);
+    if (collections.length && !collections.includes(nft)) continue;
+    items.push({
+      nft,
+      tokenId: BigInt(n.tokenId).toString(),
+      name: text(n.name),
+      collectionName: text(n.contract.name),
+      image: normalizeUri(text(n.image?.cachedUrl ?? n.image?.originalUrl, 100_000)),
+    });
+  }
+  return { items, pageKey: data.pageKey };
+}
+
+export async function ownedTokens(owner: Address, collections: Address[], before?: bigint, pageKey?: string): Promise<Holdings> {
+  if (pageKey) return indexedHoldings(owner, collections, pageKey);
+  const scan = async () => {
+    const { found, next } = await transfers(owner, collections, before);
+    return { items: await ownedFromTransfers(owner, found), before: next, fromTransfers: true };
+  };
+  if (before || !alchemyBase() || collections.length > 45) return scan();
+  if (collections.length || chainId !== sepolia.chainId) {
+    const result = await indexedHoldings(owner, collections).catch(() => null);
+    return result?.items.length ? result : scan();
+  }
+  // Include fresh mints before indexing and retain the launch prints on page one.
+  const [index, recent] = await Promise.allSettled([indexedHoldings(owner, collections), scan()]);
+  if (index.status === "rejected") {
+    if (recent.status === "rejected") throw new Error("Holdings unavailable");
+    return recent.value;
+  }
+  if (recent.status === "rejected") return index.value;
+  const items = new Map<string, OwnedToken>();
+  for (const t of [...recent.value.items, ...index.value.items]) {
+    const key = t.nft + ":" + t.tokenId;
+    if (!items.has(key)) items.set(key, t);
+  }
+  return { items: [...items.values()], pageKey: index.value.pageKey };
+}
+
+async function ownedFromTransfers(owner: Address, found: Map<Address, Set<bigint>>): Promise<OwnedToken[]> {
   const out: OwnedToken[] = [];
   for (const [nft, candidates] of found) {
     const ids = [...candidates];
@@ -200,35 +225,15 @@ export async function ownedFromTransfers(owner: Address, found: Map<Address, Set
 
 /** Items and Owners for the collection header and table; null when unknown. */
 export async function collectionCounts(nft: Address): Promise<{ items: number | null; owners: number | null }> {
-  const base = alchemyBase();
-  if (base) {
-    try {
-      const [meta, owners] = await Promise.all([
-        fetch(`${base}/getContractMetadata?contractAddress=${nft}`, { next: { revalidate: 3600 } }).then((r) => r.json()),
-        fetch(`${base}/getOwnersForContract?contractAddress=${nft}`, { next: { revalidate: 3600 } }).then((r) => r.json()),
-      ]);
-      const supply = Number((meta as { totalSupply?: string }).totalSupply);
-      return { items: Number.isFinite(supply) ? supply : null, owners: (owners as { owners?: unknown[] }).owners?.length ?? null };
-    } catch {}
-  }
   const supply = await client.readContract({ address: nft, abi: erc721Abi, functionName: "totalSupply" }).catch(() => null);
   return { items: supply == null ? null : Number(supply), owners: null };
 }
 
 const firstTokenAbi = [{ type: "function", name: "tokenByIndex", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "uint256" }] }] as const;
 
-/** A collection's image: the NFT API's collection image, else the image of its first token
+/** A collection's image: the image of its first token
  * (tokenByIndex(0) when enumerable, else token 1, then token 0). Null when none is found. */
 export async function collectionImage(nft: Address): Promise<string | null> {
-  const base = alchemyBase();
-  if (base) {
-    try {
-      const r = await fetch(`${base}/getContractMetadata?contractAddress=${nft}`, { next: { revalidate: 3600 } });
-      const j = (await r.json()) as { openSeaMetadata?: { imageUrl?: string } };
-      const u = normalizeUri(j.openSeaMetadata?.imageUrl);
-      if (u) return u;
-    } catch {}
-  }
   const first = await client.readContract({ address: nft, abi: firstTokenAbi, functionName: "tokenByIndex", args: [0n] }).catch(() => null);
   for (const id of first == null ? [1n, 0n] : [first]) {
     const m = await tokenMeta(nft, id);

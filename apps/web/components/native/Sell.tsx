@@ -46,18 +46,21 @@ function useHoldings(account: Address, deployment: native.NativeDeployment) {
     enabled: sepolia || !known.isLoading || query.has("collection"),
     staleTime: 15_000,
     retry: false,
-    initialPageParam: "",
+    initialPageParam: null as { name: string; value: string } | null,
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams(query);
-      if (pageParam) params.set("before", pageParam);
+      if (pageParam) params.set(pageParam.name, pageParam.value);
       const response = await fetch("/api/nfts/owned?" + params, { signal });
       if (!response.ok) throw new Error("Wallet holdings unavailable.");
       const items = (await response.json()) as Array<
         Omit<NFT, "collection" | "tokenId"> & { nft: Address; tokenId: string }
       >;
+      const pageKey = response.headers.get("X-Market-Page-Key");
+      const before = response.headers.get("X-Market-Before");
       return {
+        transfers: response.headers.get("X-Market-Discovery") === "transfers",
         items: items.map(item => ({ ...item, collection: getAddress(item.nft), tokenId: BigInt(item.tokenId) })),
-        next: response.headers.get("X-Market-Before"),
+        next: pageKey ? { name: "pageKey", value: pageKey } : before ? { name: "before", value: before } : null,
       };
     },
     getNextPageParam: (page) => page.next ?? undefined,
@@ -107,8 +110,12 @@ function Listing({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const busy = pending || !!status;
-  const wallet = new Map<string, NFT>();
-  for (const nft of [...selection, ...(holdings.data?.pages.flatMap(page => page.items) ?? [])]) wallet.set(keyOf(nft), nft);
+  const transfers = holdings.data?.pages[0]?.transfers;
+  const wallet = new Map(selection.map(nft => [keyOf(nft), nft]));
+  for (const nft of holdings.data?.pages.flatMap(page => page.items) ?? []) {
+    const key = keyOf(nft);
+    if (!wallet.get(key)?.image) wallet.set(key, nft);
+  }
   const remaining = rows.filter((row) => !listed[keyOf(row)]);
   const valid = remaining.every((row) => {
     const minimum = amount(row.minimum);
@@ -263,16 +270,16 @@ function Listing({
             Add NFT
           </Button>
         </form>
-        {holdings.isError && (
+        {holdings.isError && !holdings.isFetchNextPageError && (
           <p className={styles.hint}>Couldn’t load holdings. Enter the contract and NFT ID above.</p>
         )}
         {holdings.isLoading && <p className={styles.hint}>Loading holdings…</p>}
-        {d.chainId === 11155111 && holdings.isSuccess && (
+        {transfers && (
           <p className={styles.hint}>
             Showing NFTs from recent transfers and Market’s launch. Add any ERC721 by address and NFT ID.
           </p>
         )}
-        <div className={form.nftGrid + " " + styles.wallet}>
+        <div className={form.nftGrid + " " + styles.wallet} role="group" aria-label="Wallet NFTs">
           {[...wallet].map(([key, nft]) => {
             const selected = chosen.some((n) => keyOf(n) === key);
             return (
@@ -297,10 +304,11 @@ function Listing({
             );
           })}
         </div>
+        {holdings.isFetchNextPageError && <p role="alert" className={styles.hint}>Couldn’t load more NFTs. Try again.</p>}
         {holdings.hasNextPage && (
           <div className={styles.hint}>
             <Button variant="secondary" disabled={busy || holdings.isFetching} onClick={() => holdings.fetchNextPage()}>
-              {holdings.isFetchingNextPage ? "Searching…" : "Search older transfers"}
+              {holdings.isFetchingNextPage ? "Searching…" : transfers ? "Search older transfers" : "Load more NFTs"}
             </Button>
           </div>
         )}

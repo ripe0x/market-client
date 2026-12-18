@@ -723,3 +723,40 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
     balance + withdrawal.args.amount - paid.gasUsed * paid.effectiveGasPrice,
   );
 });
+
+test("Sepolia wallet inventory · load more ERC721s and preserve selection", async ({ page, baseURL, request }) => {
+  test.skip(process.env.SEPOLIA_INVENTORY_UI !== "1", "Needs a local Sepolia app, NFT index, and Anvil with a large public inventory");
+  expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
+  const url = "http://127.0.0.1:18690";
+  const pub = createPublicClient({ transport: http(url) });
+  expect(await pub.getChainId()).toBe(11155111);
+  expect(await pub.request({ method: "web3_clientVersion" })).toMatch(/^anvil\//i);
+  const [owner] = await createWalletClient({ transport: http(url) }).getAddresses();
+  if (!owner) throw new Error("Local account required");
+  const api = "/api/nfts/owned?owner=" + owner;
+  for (const suffix of ["&pageKey=", "&before=1&pageKey=a", "&pageKey=a&collection=" + owner]) {
+    expect((await request.get(api + suffix)).status()).toBe(400);
+  }
+  const alchemy = new Set<string>();
+  page.on("request", r => {
+    const host = new URL(r.url()).hostname;
+    if (host.endsWith(".alchemy.com")) alchemy.add(host);
+  });
+  await inject(page, [owner], url);
+  await openAs(page, 0, "/sell", "Add NFT");
+  const grid = page.getByRole("group", { name: "Wallet NFTs" });
+  const cards = grid.getByRole("button");
+  const load = button(page, "Load more NFTs");
+  await expect(load).toBeVisible();
+  const first = await cards.count();
+  expect(first).toBeGreaterThan(0);
+  await cards.first().click();
+  await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
+  const continuation = page.waitForResponse(r => r.url().includes("/api/nfts/owned?") && new URL(r.url()).searchParams.has("pageKey"));
+  await load.click();
+  expect((await continuation).status()).toBe(200);
+  await expect.poll(() => cards.count()).toBeGreaterThan(Math.max(100, first));
+  await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  expect(alchemy.size).toBe(0);
+});

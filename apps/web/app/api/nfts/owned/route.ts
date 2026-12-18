@@ -1,14 +1,16 @@
-import { ownedFromTransfers, ownedTokens, transfers } from "@/server/nft";
+import { ownedTokens, validPageKey } from "@/server/nft";
 import { getAddress, isAddress } from "viem";
 
-/** GET /api/nfts/owned?owner=&collection=… → ERC721s the wallet holds (escrowed ones excluded). */
+/** GET /api/nfts/owned?owner=&collection=… → ERC721 candidates for listing review. */
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const owner = q.get("owner") ?? "";
   const addresses = q.getAll("collection");
   const wallet = process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" && addresses.length === 0;
   const before = q.get("before");
-  if ((before !== null && (!wallet || !/^[1-9]\d{0,9}$/.test(before))) ||
+  const pageKey = q.get("pageKey");
+  if ((pageKey !== null && (!wallet || before !== null || !validPageKey(pageKey))) ||
+      (before !== null && (!wallet || !/^[1-9]\d{0,9}$/.test(before))) ||
       !isAddress(owner) || addresses.length > 50 || addresses.some((address) => !isAddress(address)) ||
       (!wallet && !process.env.ALCHEMY_API_KEY && !addresses.length)) {
     return Response.json({ error: "bad request" }, { status: 400 });
@@ -17,13 +19,11 @@ export async function GET(req: Request) {
   const headers = new Headers({ "Cache-Control": "private, max-age=15" });
   let items;
   try {
-    if (wallet) {
-      const { found, next } = await transfers(getAddress(owner), [], before ? BigInt(before) : undefined);
-      if (next) headers.set("X-Market-Before", String(next));
-      items = await ownedFromTransfers(getAddress(owner), found);
-    } else {
-      items = await ownedTokens(getAddress(owner), collections);
-    }
+    const page = await ownedTokens(getAddress(owner), collections, before ? BigInt(before) : undefined, pageKey ?? undefined);
+    if (wallet && page.before) headers.set("X-Market-Before", String(page.before));
+    if (wallet && page.pageKey) headers.set("X-Market-Page-Key", page.pageKey);
+    if (wallet && page.fromTransfers) headers.set("X-Market-Discovery", "transfers");
+    items = page.items;
   } catch {
     // Keep provider URLs and keys out of logs and responses.
     return Response.json({ error: "holdings unavailable" }, { status: 502 });
