@@ -10,8 +10,9 @@ const site = process.env.NEXT_PUBLIC_SITE_URL || process.env.DEPLOY_PRIME_URL ||
 
 export const metadata: Metadata = {
   ...(site ? { metadataBase: new URL(site) } : {}),
-  title: "Market",
-  description: process.env.NEXT_PUBLIC_DOCS_ONLY === "1" || process.env.NEXT_PUBLIC_MARKET_V1 === "1" ? "Buy, sell and use Ethereum Actions, including NFT delivery." : "Trade ERC721 NFTs for ETH on the Market protocol.",
+  title: process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" ? "Market · Sepolia" : "Market",
+  ...(process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" ? { robots: { index: false, follow: false } } : {}),
+  description: process.env.NEXT_PUBLIC_DOCS_ONLY === "1" ? "Market V1 developer guides, contract reference, and Sepolia addresses." : "Buy, sell, and use Ethereum Actions, including NFT delivery.",
   twitter: { card: "summary_large_image" },
 };
 

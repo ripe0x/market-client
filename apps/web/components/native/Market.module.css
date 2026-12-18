@@ -290,7 +290,12 @@
   font-size: var(--t-label);
   color: var(--ink-2);
 }
-@media (max-width: 900px) {
+.network {
+  font: 500 var(--t-label) / 1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+}
+@media (max-width: 1120px) {
   .header {
     flex-wrap: wrap;
     gap: var(--s-12);

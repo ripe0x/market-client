@@ -9,15 +9,16 @@ import contracts from "../diagrams/contracts.svg";
 
 const overview: Doc = {
   slug: "", title: "Market V1", group: "Getting started",
-  lead: "Market lets contracts create, trade and exercise rights to call other contracts on Ethereum. Each right has an address, an immutable call definition and a supply of ERC1155 units.",
+  lead: "Market lets wallets and contracts create, trade, and exercise rights to call contracts on Ethereum. Each Action has an address, an immutable call definition, and a supply of ERC1155 units.",
   sections: [
     {
       id: "sale", title: "What changes hands?",
       body: <>
+        <p>Start with the <A href="/docs/deployments">Sepolia addresses and ABIs</A> or follow a <A href="/docs/quickstart#sepolia">sale on Sepolia</A>.</p>
         <p>Suppose a seller lists Opepen #2 for 1 ETH. A contract called an <strong>Action</strong> holds #2. It can call the collection to send that NFT to a chosen recipient. Market issues one ERC1155 <strong>unit</strong>. Whoever holds it controls delivery.</p>
         <Diagram src={sale} alt="The seller approves and lists #2. The buyer pays 1 ETH for the unit, then consumes it to receive #2. The seller earns 0.965 ETH at purchase." />
         <p>In this example the NFT application takes 1% and the collection quotes a 2.5% royalty. The seller can withdraw <strong>0.965 ETH</strong> as soon as the sale settles. Delivery and the optional receipt claim require no further seller approval.</p>
-        <p>Follow the <A href="/docs/quickstart">seller and buyer walkthrough</A> or trace the <A href="/docs/economics">nine example outcomes</A>. Prices, royalties and fees here are examples before gas.</p>
+        <p>Follow the <A href="/docs/quickstart">seller and buyer walkthrough</A> or trace the <A href="/docs/economics">example outcomes</A>. Prices, royalties and fees here are examples before gas.</p>
       </>,
     },
     {
@@ -39,7 +40,7 @@ const overview: Doc = {
         <li><A href="/docs/concepts">Trace the contracts</A> from issuance through execution and a receipt claim.</li>
         <li><A href="/docs/reference/order">Find a price and settle a trade</A> using a maker, order ID and quantity.</li>
         <li><A href="/docs/guides/clients">Integrate a signing client</A> or <A href="/docs/guides/indexing">reconstruct the order book</A> from events.</li>
-        <li><A href="/docs/deployments">Verify contract identities</A> before granting approvals or sending funds.</li>
+        <li><A href="/docs/deployments">Check the network and contract addresses</A> before granting approvals or sending funds.</li>
       </ul>,
     },
   ],
@@ -47,12 +48,12 @@ const overview: Doc = {
 
 const quickstart: Doc = {
   slug: "quickstart", title: "Sell and buy an NFT", group: "Getting started",
-  lead: "Follow Opepen #2 from the seller to the buyer. The collection tracks the NFT. Market tracks the unit that controls its delivery.",
+  lead: "Imagine listing Opepen #2 for 1 ETH. The collection tracks the NFT. Market tracks the unit that controls its delivery.",
   sections: [
     {
       id: "list", title: "Seller · list #2 for 1 ETH",
       body: <>
-        <p>The seller wants at least 0.965 ETH after a 1% application fee and an estimated 2.5% royalty. The calls below run from the seller’s wallet. Here <C>collection</C> is the ERC721 contract, <C>listings</C> is NFTListings and <C>market</C> is the Market that it uses. <A href="/docs/deployments">Check those addresses first.</A></p>
+        <p>The seller wants at least 0.965 ETH after a 1% application fee and an estimated 2.5% royalty. The Solidity excerpts use contract wallets. To try the flow on Sepolia, substitute an ERC721 you own on that network, its token ID, and your own price and minimum. Here <C>collection</C> is the ERC721 contract, <C>listings</C> is NFTListings and <C>market</C> is the Market that it uses. <A href="/docs/deployments">Check the Sepolia contracts.</A> Read <C>feePolicy.currentFee()</C> and confirm the rate matches the <C>100</C> basis points used here.</p>
         <Code>{`
 collection.approve(address(listings), 2);
 uint256 id = listings.list(collection, 2, 100, 1 ether, 0.965 ether);
@@ -75,8 +76,11 @@ uint256 id = listings.list(collection, 2, 100, 1 ether, 0.965 ether);
     {
       id: "buy", title: "Buyer · pay and take delivery",
       body: <>
-        <p>Read <C>policy.actionForToken(address(collection), 2)</C> from the trusted NFTPolicy. Check the nonzero Action ID, confirm custody and inspect the seller’s ask. Save its ID as <C>reviewedOrderId</C> and choose a <C>uint64 validUntil</C> in Unix seconds.</p>
+        <p>The buyer knows the collection, token ID, and seller. Read the seller’s ask and save its order ID as <C>reviewedOrderId</C> before signing. Set <C>validUntil</C> to a Unix timestamp in seconds. Inside the buyer’s wallet, resolve the delivery right again through NFTPolicy.</p>
         <Code>{`
+uint256 id = policy.actionForToken(address(collection), 2);
+require(id != 0 && collection.ownerOf(2) == address(market.actionOf(id)));
+
 (uint256 gross,, uint256 orderId) =
     market.quoteBuy(id, seller, address(this), 1);
 require(orderId == reviewedOrderId && gross == 1 ether);
@@ -113,12 +117,25 @@ market.payments().withdraw(destination, 0.965 ether);
     {
       id: "cancel", title: "Holder · edit, cancel or retrieve",
       body: <>
-        <p>While you hold the unit, <C>market.ask(id, 1, 2 ether, 1.93 ether)</C> posts or replaces your ask. To cancel the ask and retrieve #2 yourself, make these calls as the holder.</p>
+        <p>While you hold the unit, <C>market.ask(id, 1, 2 ether, 1.93 ether)</C> posts or replaces your ask. If you still hold the delivery unit, you can cancel your ask and retrieve #2.</p>
         <Code>{`
 market.cancelAsk(id);
 market.execute(id, 1, address(this), 0);
         `}</Code>
         <p>The first call removes the ask and earns zero. The second consumes the unit and delivers #2 to your wallet. You can also execute directly, since burning a unit clears your ask.</p>
+      </>,
+    },
+    {
+      id: "sepolia", title: "Trace a sale on Sepolia",
+      body: <>
+        <p>These transactions use a test print, CanaryPrint #2. The seller and wallet B share a controller. Each sale pays a 1% application fee and a 5% royalty. Follow the transaction links to compare the ERC1155 transfers with the ERC721 transfers.</p>
+        <Table head={["Transaction", "What changed", "Owner of #2"]} rows={[
+          [<A key="15" href="https://evm.now/tx/0x81d0aa0bab5d5493e3b0cf6650bf18c8eac9eb8fe53f9287ff420c763475c360?chainId=11155111">List</A>, "The seller deposits #2 and receives one delivery unit.", "Action"],
+          [<A key="16" href="https://evm.now/tx/0x069db2f3b690731f61573b19059fb766264df78ff4473c39d0f09e060b925435?chainId=11155111">Buy</A>, "Wallet B pays 0.008 ETH for the unit. The seller earns 0.00752 ETH.", "Action"],
+          [<A key="17" href="https://evm.now/tx/0x134085cf68a1e558d5661dc5fd658342c4fa4509d79559dbc43d0303e3d1683b?chainId=11155111">Relist</A>, "Wallet B asks 0.002 ETH for the same unit.", "Action"],
+          [<A key="18" href="https://evm.now/tx/0x427207b552bd7ec52e73ef9ea08e7fa2cda36e399ee5a4fc895197202facba00?chainId=11155111">Buy and execute</A>, "The original seller buys the unit and exercises it. Wallet B earns 0.00188 ETH.", "Original seller"],
+        ]} />
+        <p>The NFT moves only on deposit and delivery. Both trades settle independently. The final purchase burns the unit and creates one receipt record.</p>
       </>,
     },
     {
@@ -164,31 +181,31 @@ const concepts: Doc = {
 };
 
 const economics: Doc = {
-  slug: "economics", title: "Nine economic outcomes", group: "Getting started",
+  slug: "economics", title: "Economics", group: "Getting started",
   lead: "Amounts are in ETH before gas. These examples separate the price of a unit, the cost of exercising it and the credit each account can withdraw.",
   sections: [
     {
       id: "delivery", title: "NFT settlement",
       body: <Table head={["Case", "Outcome"]} rows={[
-        ["1 · Two sales", "#2 sells for 1, then 2. The original seller withdraws 0.965. The reseller withdraws 1.93, a net 0.93. The artist gets 0.075 and the Income holder withdraws 0.03. The recipient receives #2 and the payer claims one collectible through the buyer helper. Escrow and remaining credits are zero."],
-        ["2 · No sale or failed delivery", "Canceling leaves #2 in custody until retrieval and earns zero. In a separate paused collection, a combined 1 ETH attempt settles zero. After unpausing, retry delivers one NFT and credits the seller 0.99."],
-        ["3 · Maximum royalty", "At 1 gross, a 1% fee and a 100% royalty request, a zero minimum permits 0.99 to the royalty recipient, 0.01 to Income and zero to the seller. A positive minimum blocks that fill."],
+        ["Two sales", "#2 sells for 1, then 2. The original seller withdraws 0.965. The reseller withdraws 1.93, a net 0.93. The artist gets 0.075 and the Income holder withdraws 0.03. The recipient receives #2 and the payer claims one collectible through the buyer helper. Escrow and remaining credits are zero."],
+        ["No sale or failed delivery", "Canceling leaves #2 in custody until retrieval and earns zero. In a separate paused collection, a combined 1 ETH attempt settles zero. After unpausing, retry delivers one NFT and credits the seller 0.99."],
+        ["Maximum royalty", "At 1 gross, a 1% fee and a 100% royalty request, a zero minimum permits 0.99 to the royalty recipient, 0.01 to Income and zero to the seller. A positive minimum blocks that fill."],
       ]} />,
     },
     {
       id: "orders", title: "Offers, expiry and recurring rights",
       body: <Table head={["Case", "Outcome"]} rows={[
-        ["4 · Partial bid", "Fund 10. Buying three units at 1 leaves 7. Add 2, reduce 9 to 4, then cancel. The bidder withdraws 5 + 4 and keeps three units. The seller withdraws 3. No escrow or credits remain. A fill before an edit invalidates the saved edit."],
-        ["5 · Expiry", "A buyer pays 0.9 for a reservation. One year after expiry the buyer holds one unusable unit with zero refund. The seller withdraws 0.9. A different bidder cancels and withdraws 0.95. The application separately frees the reservation."],
-        ["6 · Reusable Income", "The seller withdraws 0.3 of 0.4 while listed for 1. A purchase requiring a 0.4 withdrawal reverts. Requiring 0.1 succeeds. The buyer spends 0.9 net and keeps the unit. The seller has 1 in sale credit."],
+        ["Partial bid", "Bid 1 per unit for 10 units. A fill of three leaves 7 in escrow. Add 2 to bid for nine, reduce the bid to four, then cancel. The bidder withdraws 5 + 4 and keeps three units. The seller withdraws 3. No escrow or credits remain. A fill before an edit invalidates the saved edit."],
+        ["Expiry", "A buyer pays 0.9 for a reservation. One year after expiry the buyer holds one unusable unit with zero refund. The seller withdraws 0.9. A different bidder cancels and withdraws 0.95. The application separately frees the reservation."],
+        ["Reusable Income", "The holder lists the Income unit for 1, then withdraws 0.3 of its 0.4 credit. A purchase requiring a 0.4 withdrawal reverts. Buying and withdrawing the remaining 0.1 in one transaction succeeds. The buyer spends 0.9 net and keeps the unit. The seller has 1 in sale credit."],
       ]} />,
     },
     {
       id: "execution", title: "Execution and application behavior",
       body: <Table head={["Case", "Outcome"]} rows={[
-        ["7 · Reserved capacity", "Of 16 reserved units, one use pays 0.2 at both 10 and 200 gwei base fee with a 2 gwei tip. Full use pays 3.2. No demand or a missing grant pays zero. A high-price use pays 20. Application reconciliation frees unused capacity after expiry. Unused units remain."],
-        ["8 · Delivery rebate", "Collect, an example contract buyer, rejects a new 0.1 credit to itself, reversing the 1 ETH purchase. A direct buyer can withdraw 0.1. An unsolicited 0.1 credited to Collect earlier stays there without a withdrawal path."],
-        ["9 · Two ways to use", "Two reusable calls at 0.1 pay the target 0.2 and leave one transferable unit. In a separate edition, two calls consume five units and leave 95."],
+        ["Reserved capacity", "An app reserves 16 uses at 0.2 per unit. Exercising one costs 0.2 plus gas. Exercising all 16 costs 3.2 plus gas. The app can release unused capacity after expiry. Unused units remain."],
+        ["Delivery rebate", "Collect, an example contract buyer, rejects a new 0.1 credit to itself, reversing the 1 ETH purchase. A direct buyer can withdraw 0.1. An unsolicited 0.1 credited to Collect earlier stays there without a withdrawal path."],
+        ["Two ways to use", "Two reusable calls at 0.1 pay the target 0.2 and leave one transferable unit. In a separate edition, two calls consume five units and leave 95."],
       ]} />,
     },
   ],

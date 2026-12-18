@@ -27,8 +27,8 @@ export default createConfig({
   chains: {
     market: {
       id: release.chainId, rpc, pollingInterval: local ? 250 : 4000,
-      maxRequestsPerSecond: local ? 1000 : 5, cacheRpcRequests: !local,
-      ethGetLogsBlockRange: local ? undefined : 2000,
+      maxRequestsPerSecond: local ? 1000 : 2, cacheRpcRequests: !local,
+      ethGetLogsBlockRange: local ? undefined : 1200,
     },
   },
   contracts: {

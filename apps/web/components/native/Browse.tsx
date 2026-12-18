@@ -175,8 +175,8 @@ function History({ pages }: { pages: NonNullable<ReturnType<typeof useBook>["dat
             )}
             {r.quantity !== "0" && <small>Quantity {r.quantity}</small>}
           </span>
-          {CHAIN_ID === 1 ? (
-            <a href={"https://evm.now/tx/" + r.tx}>{short(r.tx)}</a>
+          {CHAIN_ID === 1 || CHAIN_ID === 11155111 ? (
+            <a href={"https://evm.now/tx/" + r.tx + "?chainId=" + CHAIN_ID}>{short(r.tx)}</a>
           ) : (
             <span title={r.tx}>{short(r.tx)}</span>
           )}
@@ -314,7 +314,9 @@ export function Browse({
                 <p className={s.notice}>
                   {section === "offers"
                     ? "No open offers. Select an Action to make an offer."
-                    : "No matching Actions."}
+                    : section === "listings" && CHAIN_ID === 11155111
+                      ? <>No matching listings. <Link href="/sell">List an NFT</Link> or <Link href="/prints">make a test NFT</Link>.</>
+                      : "No matching Actions."}
                 </p>
               )}
             </>

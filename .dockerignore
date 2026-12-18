@@ -4,7 +4,13 @@
 .git
 contracts
 handoff
-apps/web
+apps/web/*
+!apps/web/public/
+apps/web/public/*
+!apps/web/public/docs/
+apps/web/public/docs/*
+!apps/web/public/docs/sepolia.json
+**/.netlify
 **/out
 **/cache
 **/.env*

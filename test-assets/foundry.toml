@@ -1,0 +1,14 @@
+[profile.default]
+solc = "0.8.30"
+evm_version = "prague"
+optimizer = true
+optimizer_runs = 200
+bytecode_hash = "none"
+cbor_metadata = false
+libs = []
+allow_paths = ["../contracts/market/lib"]
+auto_detect_remappings = false
+remappings = [
+    "@openzeppelin/contracts/=../contracts/market/lib/openzeppelin-contracts/contracts/",
+    "forge-std/=../contracts/market/lib/forge-std/src/",
+]

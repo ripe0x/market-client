@@ -1,6 +1,6 @@
 # Documentation site at https://market.ripe.wtf. Netlify package directory is apps/web.
 [build]
-  command = "pnpm --filter @market/web build"
+  command = 'if [ "$SITE_NAME" = "ripe-market-sepolia" ]; then node scripts/sepolia.mjs pnpm --filter @market/web build; else pnpm --filter @market/web build; fi'
   publish = "apps/web/.next"
 
 [build.environment]

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import { CHAIN_ID } from "@/lib/env";
 import { useAccount } from "wagmi";
 import { isAddress, zeroAddress, maxUint256 } from "viem";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -15,10 +17,14 @@ import { deployment } from "./useMarket";
 import { receiptStart } from "./data";
 import s from "./Market.module.css";
 
+const Prints = dynamic(() => import("./Prints"));
+
 function Screen({ path }: { path: string[] }) {
   const { address } = useAccount();
   const { openConnectModal } = useConnectModal();
   const [route = "", key = "", token = ""] = path;
+  if (CHAIN_ID === 11155111 && route === "prints" && path.length <= 2)
+    return <Prints collection={key} />;
   if (path.length <= 1) {
     switch (route) {
       case "":

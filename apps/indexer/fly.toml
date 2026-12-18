@@ -6,8 +6,7 @@ primary_region = "iad"
   dockerfile = "../../Dockerfile.indexer"
 
 [env]
-  PONDER_CHAIN_ID = "11155111"
-  PONDER_RPC_URL = "https://sepolia.gateway.tenderly.co"
+  WEB_ORIGIN = "https://sepolia.market.ripe.wtf,https://ripe-market-sepolia.netlify.app"
 
 [http_service]
   internal_port = 42069

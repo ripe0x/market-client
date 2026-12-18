@@ -53,16 +53,18 @@ function Search() {
 }
 
 export function NativeFrame({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const path = usePathname().replace(/^\/v1(?=\/|$)/, "") || "/";
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
   return (
     <div className={s.shell}>
       <header className={s.header}>
         <Logo />
+        {CHAIN_ID === 11155111 && <span className={s.network}>Sepolia</span>}
         {!docsOnly && (
           <>
             <Search />
             <nav className={s.links}>
+              {CHAIN_ID === 11155111 && <Link href="/prints" aria-current={path.startsWith("/prints") ? "page" : undefined}>Test NFTs</Link>}
               {links.map(([label, href]) => (
                 <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
                   {label}
@@ -93,7 +95,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
         {!docsOnly && (
           <>
             <Link href="/native-preview">Transaction inspector</Link>
-            <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 1 ? "Ethereum" : "Chain " + CHAIN_ID}</span>
+            <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 11155111 ? "Sepolia testnet" : CHAIN_ID === 1 ? "Ethereum" : "Chain " + CHAIN_ID}</span>
           </>
         )}
       </footer>

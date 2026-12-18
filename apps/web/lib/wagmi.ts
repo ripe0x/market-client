@@ -11,8 +11,7 @@ import { defineChain, type Chain } from "viem";
 import { deploymentFor } from "@market/protocol";
 import { CHAIN_ID, RELEASE_ID, RPC_URL_OVERRIDE, WALLETCONNECT_PROJECT_ID } from "./env";
 
-const deployment = deploymentFor(CHAIN_ID, RELEASE_ID);
-const rpcUrl = RPC_URL_OVERRIDE ?? deployment.rpcUrl;
+const rpcUrl = RPC_URL_OVERRIDE ?? deploymentFor(CHAIN_ID, RELEASE_ID).rpcUrl;
 
 // Local Anvil has no viem chain preset; build one. Mainnet and Sepolia are the viem presets with the
 // RPC pinned to Tenderly's public gateway (DECISIONS D31 — no other RPC providers).

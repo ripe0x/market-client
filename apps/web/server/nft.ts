@@ -1,15 +1,13 @@
-// Server only: imported by route handlers, never by client components.
-// NFT data the protocol does not hold (DECISIONS D2, D30): token metadata and media, which
-// tokens a wallet holds, and Items / Owners counts. Alchemy's NFT API when ALCHEMY_API_KEY is set
-// (not RPC: chain reads stay on Tenderly's public gateway, D31); otherwise read from the chain
-// (tokenURI, Transfer logs, totalSupply), which is complete on local chains and best-effort
-// elsewhere.
+// Server-only NFT discovery and metadata. Listing review checks current ownership independently.
+import sepolia from "@/public/docs/sepolia.json";
 import { deploymentFor, erc721Abi, MULTICALL3 } from "@market/protocol";
-import { createPublicClient, getAddress, http, parseAbiItem, type Address } from "viem";
+import { ContractFunctionRevertedError, createPublicClient, getAddress, http, parseAbiItem, type Address } from "viem";
 import { safeUrl } from "./media";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
-const rpcUrl = process.env.RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? deploymentFor(chainId, process.env.NEXT_PUBLIC_MARKET_RELEASE).rpcUrl;
+const rpcUrl = chainId === sepolia.chainId
+  ? process.env.NEXT_PUBLIC_RPC_URL || "https://sepolia.gateway.tenderly.co"
+  : process.env.RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? deploymentFor(chainId, process.env.NEXT_PUBLIC_MARKET_RELEASE).rpcUrl;
 export const client = createPublicClient({ transport: http(rpcUrl, { batch: true }) });
 
 const ALCHEMY_NETWORK: Record<number, string> = { 1: "eth-mainnet", 11155111: "eth-sepolia" };
@@ -81,48 +79,83 @@ async function metaFromUri(tokenUri: unknown): Promise<TokenMeta> {
   }
 }
 
-/** On-chain renderers are expensive: one Shapes tokenURI costs about 1.3M gas, and a call over the
- * gateway's gas limit fails every token in it.
- * ponytail: fixed count, split by measured gas if a collection renders far more expensively. */
+// Batch expensive onchain renderers below the RPC gas limit.
 const TOKEN_URIS_PER_CALL = 6;
 
 const transfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)");
 
-/**
- * ERC721 tokens `owner` holds, limited to `collections` when given. Tokens escrowed in a listing
- * belong to their order, so they never appear here (handoff README: listed NFTs are not in the
- * seller's wallet).
- */
+// Discover recent transfers across all known collections in one request per window.
+// On Sepolia also include the launch window so the initial test prints remain discoverable.
+async function transfers(owner: Address, collections: Address[]) {
+  if (!collections.length) throw new Error("Missing collections for onchain discovery");
+  const found = new Map<Address, Set<bigint>>();
+  if (chainId === 31337) {
+    for (const address of collections) {
+      const logs = await client.getLogs({ address, event: transfer, args: { to: owner }, fromBlock: 0n, strict: true });
+      if (logs.length) found.set(address, new Set(logs.map((log) => log.args.tokenId)));
+    }
+    return found;
+  }
+  const latest = await client.getBlockNumber();
+  const recent = latest > 1199n ? latest - 1199n : 0n;
+  const ranges = [{ fromBlock: recent, toBlock: latest }];
+  const start = BigInt(sepolia.marketStartBlock);
+  if (chainId === sepolia.chainId && start < recent) {
+    ranges.push({ fromBlock: start, toBlock: start + 1199n < recent ? start + 1199n : recent - 1n });
+  }
+
+  let remaining = 48;
+  for (const range of ranges) {
+    const logs = await client.getLogs({
+      address: collections, event: transfer, args: { to: owner }, strict: true, ...range,
+    });
+    for (const log of logs.reverse()) {
+      const nft = getAddress(log.address);
+      const ids = found.get(nft) ?? new Set<bigint>();
+      if (ids.has(log.args.tokenId)) continue;
+      ids.add(log.args.tokenId);
+      found.set(nft, ids);
+      if (--remaining === 0) return found;
+    }
+  }
+  return found;
+}
+
 export async function ownedTokens(owner: Address, collections: Address[]): Promise<OwnedToken[]> {
   const base = alchemyBase();
   if (base) {
     const q = new URLSearchParams({ owner, withMetadata: "true", pageSize: "100" });
     for (const c of collections) q.append("contractAddresses[]", c);
-    const r = await fetch(`${base}/getNFTsForOwner?${q}`, { next: { revalidate: 30 } });
-    if (r.ok) {
-      const j = (await r.json()) as {
-        ownedNfts: { contract: { address: string; name?: string; tokenType?: string }; tokenId: string; name?: string; image?: { cachedUrl?: string } }[];
-      };
-      return j.ownedNfts
-        .filter((n) => n.contract.tokenType === "ERC721")
-        .map((n) => ({
-          nft: getAddress(n.contract.address),
-          tokenId: n.tokenId,
-          name: text(n.name),
-          collectionName: text(n.contract.name),
-          image: normalizeUri(n.image?.cachedUrl),
-        }));
+    try {
+      const r = await fetch(`${base}/getNFTsForOwner?${q}`, {
+        cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "error",
+      });
+      if (r.ok) {
+        const j = (await r.json()) as {
+          ownedNfts: {
+            contract: { address: string; name?: string; tokenType?: string };
+            tokenType?: string; tokenId: string; name?: string; image?: { cachedUrl?: string; originalUrl?: string };
+          }[];
+        };
+        const items = j.ownedNfts
+          .filter((n) => (n.tokenType ?? n.contract.tokenType) === "ERC721")
+          .map((n) => ({
+            nft: getAddress(n.contract.address),
+            tokenId: BigInt(n.tokenId).toString(),
+            name: text(n.name),
+            collectionName: text(n.contract.name),
+            image: normalizeUri(n.image?.cachedUrl ?? n.image?.originalUrl),
+          }));
+        if (items.length || !collections.length) return items;
+      }
+    } catch {
+      // A timeout or malformed provider response can still be served by bounded chain reads.
     }
   }
-  // Chain fallback: tokens transferred to `owner` in known collections that it still owns.
-  // Ownership is read in one Multicall3 call per collection: Tenderly's public gateway rejects a
-  // JSON-RPC batch of one call per token as a whole ("rate limit exceeded"), and treating those
-  // failures as "not owned" showed an empty wallet. Failures now throw, so the route can say so.
+
   const out: OwnedToken[] = [];
-  for (const nft of collections) {
-    const logs = await client.getLogs({ address: nft, event: transfer, args: { to: owner }, fromBlock: 0n });
-    const ids = [...new Set(logs.map((l) => l.args.tokenId!))];
-    if (ids.length === 0) continue;
+  for (const [nft, candidates] of await transfers(owner, collections)) {
+    const ids = [...candidates];
     const [nameResult, ...owners] = (await client.multicall({
       multicallAddress: MULTICALL3,
       allowFailure: true,
@@ -130,9 +163,14 @@ export async function ownedTokens(owner: Address, collections: Address[]): Promi
         { address: nft, abi: erc721Abi, functionName: "name" },
         ...ids.map((id) => ({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [id] }) as const),
       ] as never,
-    })) as { status: "success" | "failure"; result?: unknown }[];
-    const name = nameResult?.status === "success" ? (nameResult.result as string) : null;
-    // A failed ownerOf here means a burned token, not a transport error (multicall itself threw on those).
+    })) as { status: "success" | "failure"; result?: unknown; error?: Error }[];
+    const name = nameResult?.status === "success" ? text(nameResult.result) : null;
+    // A burn can revert ownerOf. Multicall also reports RPC outages as individual failures.
+    for (const read of owners) {
+      if (read.status === "failure" && !(read.error?.cause instanceof ContractFunctionRevertedError)) {
+        throw new Error("Ownership read failed");
+      }
+    }
     const held = ids.filter((_, i) => owners[i]?.status === "success" && getAddress(owners[i]!.result as string) === getAddress(owner));
     if (held.length === 0) continue;
     // tokenURIs through Multicall3, TOKEN_URIS_PER_CALL per call (one RPC round trip each, not one

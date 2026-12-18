@@ -23,7 +23,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 // Expose just one of Anvil's unlocked accounts per page load. Anvil returns the
 // chain, accounts and transaction results. No private keys or simulated batches.
-async function inject(page: Page, actors: Address[]) {
+async function inject(page: Page, actors: Address[], rpcUrl = rpc) {
   await page.addInitScript(
     ({ rpc, actors }) => {
       if (self !== top || !["localhost", "127.0.0.1"].includes(location.hostname)) return;
@@ -82,7 +82,7 @@ async function inject(page: Page, actors: Address[]) {
       window.addEventListener("eip6963:requestProvider", announce);
       announce();
     },
-    { rpc, actors },
+    { rpc: rpcUrl, actors },
   );
 }
 
@@ -644,4 +644,51 @@ test("Transfer permissions, batch and single transfers, deposits and withdrawal 
     expect(await units(other, id)).toBe(0n);
     expect(await units(owner, id)).toBe(1n);
   }
+});
+
+test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, baseURL, request }) => {
+  test.skip(process.env.SEPOLIA_FORK_UI !== "1", "Requires a private Anvil fork and matching app");
+  expect(baseURL).toBe("http://127.0.0.1:3121");
+  const url = "http://127.0.0.1:18688";
+  const pub = createPublicClient({ transport: http(url), cacheTime: 0 });
+  expect(await pub.getChainId()).toBe(11155111);
+  expect(await pub.request({ method: "web3_clientVersion" })).toMatch(/^anvil\//i);
+  const accounts = await createWalletClient({ transport: http(url) }).getAddresses();
+  const [seller, buyer] = accounts;
+  if (!seller || !buyer || seller === buyer) throw new Error("Two disposable accounts required");
+  for (const address of [seller, buyer]) expect(await pub.getCode({ address })).toBeUndefined();
+  const manifest = await (await request.get("/docs/sepolia.json")).json();
+  const credit = (who: Address) => pub.readContract({
+    address: getAddress(manifest.contracts.Payments.address),
+    abi: native.nativePaymentsAbi, functionName: "creditOf", args: [who],
+  });
+  const income = getAddress(manifest.contracts.Income.address);
+  const before = await Promise.all([credit(seller), credit(income)]);
+  await inject(page, [seller, buyer], url);
+  await openAs(page, 0, "/prints", "Deploy test collection");
+  await button(page, "Deploy test collection").click();
+  await expect(page).toHaveURL(/\/prints\/0x[\da-f]{40}/i);
+  const nft = getAddress(new URL(page.url()).pathname.split("/").at(-1)!);
+  await button(page, "Mint print").click();
+  const link = page.getByRole("link", { name: "List print #1" });
+  await expect(link).toBeVisible();
+  const owner = () => pub.readContract({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [1n] });
+  expect(await owner()).toBe(seller);
+  await link.click();
+  await page.getByLabel("Price in ETH").fill("0.01");
+  await button(page, "Review listing").click();
+  await expect(page.getByLabel("Minimum proceeds for #1 in ETH")).toHaveValue("0.0094");
+  await expect(page.getByText("0.0099 ETH", { exact: true })).toBeVisible();
+  await page.getByLabel("Use separate transactions").check();
+  await button(page, "List NFT").click();
+  const view = page.getByRole("link", { name: "View listing" });
+  await expect(view).toHaveAttribute("href", /^\/action\/\d+$/);
+  const path = (await view.getAttribute("href"))!;
+  expect(await owner()).toBe(native.actionAddress(BigInt(path.split("/").at(-1)!)));
+  await openAs(page, 1, path, "Buy NFT");
+  await trade(page, "Buy NFT");
+  await expect(page.getByText(/NFT delivery verified/)).toBeVisible();
+  expect(await owner()).toBe(buyer);
+  expect(await credit(seller)).toBe(before[0] + parseEther("0.0099"));
+  expect(await credit(income)).toBe(before[1] + parseEther("0.0001"));
 });

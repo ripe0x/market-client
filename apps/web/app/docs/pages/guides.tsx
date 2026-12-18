@@ -21,7 +21,7 @@ const actions: Doc = {
     {
       id: "solidity", title: "Create, grant and list in Solidity",
       body: <>
-        <p>This code runs in the artist’s contract wallet. Here <C>art</C> is the artwork contract and <C>market</C> is the selected V1 Market. The selector identifies the function. The Number word reserves its only argument for the exercising holder.</p>
+        <p>This code runs in the artist’s contract wallet. Here <C>art</C> is the artwork contract and <C>market</C> is the <A href="/docs/deployments#contracts">V1 Market</A>. The selector identifies the function. The Number word reserves its only argument for the exercising holder.</p>
         <Code>{`
 address issuer = address(this);
 Spec memory s;
@@ -121,7 +121,7 @@ const composing: Doc = {
     {
       id: "discover", title: "Resolve custody and quote",
       body: <>
-        <p>Assume a configured Market, its trusted NFT policy and the intended collection. The buyer contract accepts ERC1155, has a budget in wei and has chosen a recipient. Any trait selection or eligibility check belongs in the buyer. These excerpts assume a caller-funded purchase with no ETH retained by the helper.</p>
+        <p>Configure <A href="/docs/deployments">Market and NFTPolicy</A> for the same chain as the intended collection. The buyer contract accepts ERC1155, has a budget in wei and has chosen a recipient. Any trait selection or eligibility check belongs in the buyer. These excerpts assume a caller-funded purchase with no ETH retained by the helper.</p>
         <Code>{`
 uint256 id = policy.actionForToken(address(collection), 2);
 require(id != 0);
@@ -180,7 +180,7 @@ const clients: Doc = {
     {
       id: "read", title: "Read a consistent position",
       body: <>
-        <p>Pin the chain, Market, expected runtime hashes and applicable NFT contracts. Read each group at one block. Use the ABI for each contract you read.</p>
+        <p>Load the <A href="/docs/deployments">Sepolia deployment and ABIs</A>. Pin the chain, Market, expected runtime hashes, and applicable NFT contracts. Read each group at one block. Use the ABI for each contract you read.</p>
         <Table head={["Question", "Contract reads"]} rows={[
           ["Which Action controls this NFT?", "NFTPolicy.actionForToken, collection.ownerOf, Market.actionOf"],
           ["What can I exercise?", "Action.spec, preview, executionValue, requireAvailable and Market.live, balanceOf"],
@@ -219,7 +219,7 @@ const indexing: Doc = {
     {
       id: "events", title: "Apply logs in order",
       body: <>
-        <p>Scope records by chain and emitting contract. Keep block hash, transaction position and log index so replaced blocks can be rolled back. Only accept the selected Market and its Payments vault as sources for these events.</p>
+        <p>On Sepolia, start at block <C>12363364</C> for <A href="/docs/deployments#contracts">Market and Payments</A>. Include the <A href="/docs/deployments#roles">Income and Rate</A> issuances at block <C>12363366</C>. Scope records by chain and emitting contract. Keep block hash, transaction position and log index so replaced blocks can be rolled back. Only accept the selected Market and its Payments vault as sources for these events.</p>
         <Table head={["Event", "Update"]} rows={[
           ["Created", "Record ID, issuer, initial owner and commitment. Read spec() from actionOf(id)."],
           ["TransferSingle / TransferBatch", "Update ERC1155 holdings and supply, including issuance, burns and receipt claims. Avoid counting Traded as another transfer."],

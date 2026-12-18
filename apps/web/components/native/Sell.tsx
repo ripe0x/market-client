@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -35,9 +35,18 @@ function parseSelection(collection: string, tokenId: string): Selection | undefi
 
 function useHoldings(account: Address, deployment: native.NativeDeployment) {
   const known = useCollections();
-  const collections = holdingCollections(
-    known.data?.pages.flatMap((p) => p.items.map((i) => ({ address: i.collection }))) ?? [],
-  ).slice(0, 50);
+  const [prints, setPrints] = useState("");
+  useEffect(() => {
+    if (deployment.chainId !== 11155111) return;
+    try {
+      const address = localStorage.getItem("market:11155111:prints");
+      if (address && isAddress(address)) setPrints(address);
+    } catch { /* Manual NFT entry remains available. */ }
+  }, [deployment.chainId]);
+  const collections = holdingCollections([
+    ...(prints ? [{ address: prints }] : []),
+    ...(known.data?.pages.flatMap((p) => p.items.map((i) => ({ address: i.collection }))) ?? []),
+  ]).slice(0, 50);
   const query = new URLSearchParams({ owner: account });
   for (const address of collections) query.append("collection", address);
   return useQuery({
@@ -259,6 +268,12 @@ function Listing({
           <p className={styles.hint}>Couldn’t load holdings. Enter the contract and NFT ID above.</p>
         )}
         {holdings.isLoading && <p className={styles.hint}>Loading holdings…</p>}
+        {d.chainId === 11155111 && holdings.isSuccess && (
+          <p className={styles.hint}>
+            {holdings.data.length ? "Some Sepolia NFTs may be missing." : "No Sepolia NFTs found in this search."}
+            {" "}Add any ERC721 by contract address and NFT ID.
+          </p>
+        )}
         <div className={form.nftGrid + " " + styles.wallet}>
           {[...wallet].map(([key, nft]) => {
             const selected = chosen.some((n) => keyOf(n) === key);
@@ -330,9 +345,15 @@ function Listing({
                 </div>
                 {row.royalty > 0n && <span className={styles.address}>{row.artist}</span>}
                 <div className={form.srow}>
-                  <strong>Expected net</strong>
+                  <strong>Seller proceeds</strong>
                   <strong>{formatEther(row.net)} ETH</strong>
                 </div>
+                {row.royalty > 0n && row.artist.toLowerCase() === account.toLowerCase() && (
+                  <div className={form.srow}>
+                    <span>Your credit including royalty</span>
+                    <span>{formatEther(row.net + row.royalty)} ETH</span>
+                  </div>
+                )}
                 <label className={styles.field}>
                   Minimum proceeds in ETH
                   <input

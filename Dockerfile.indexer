@@ -7,11 +7,12 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/protocol/package.json packages/protocol/package.json
 COPY apps/indexer/package.json apps/indexer/package.json
 RUN pnpm install --frozen-lockfile --filter @market/indexer...
+COPY deployments deployments
 COPY packages/protocol packages/protocol
 COPY apps/indexer apps/indexer
 WORKDIR /app/apps/indexer
 ENV NODE_ENV=production
 EXPOSE 42069
-# DATABASE_SCHEMA names this deployment's tables; a new value reindexes beside the old one
-# (PLAN.md §4.8). Views in "market" always point at the live deployment.
-CMD ["sh", "-c", "exec npx ponder start --schema \"${DATABASE_SCHEMA:?set DATABASE_SCHEMA}\" --views-schema market --port 42069"]
+COPY scripts/sepolia.mjs /app/scripts/sepolia.mjs
+COPY apps/web/public/docs/sepolia.json /app/apps/web/public/docs/sepolia.json
+CMD ["node", "/app/scripts/sepolia.mjs", "./node_modules/.bin/ponder", "--root", "v1", "start", "--schema", "market_sep_12363364", "--views-schema", "sep_12363364_views", "--hostname", "0.0.0.0", "--port", "42069"]

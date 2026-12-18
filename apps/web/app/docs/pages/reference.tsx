@@ -1,3 +1,4 @@
+import { deployment } from "./deployments";
 import { A, C, Code, Fn, Note, Table, type Doc } from "../ui";
 import { Diagram } from "./diagram";
 import routing from "../diagrams/eth-routing.svg";
@@ -5,11 +6,12 @@ import fees from "../diagrams/fee-policy.svg";
 
 const market: Doc = {
   slug: "reference/market", group: "Contract reference", title: "Market",
-  lead: "Market is the ERC1155 ledger and entry point for issuance, orders, execution and collectible claims. Every Action has its own address.",
+  lead: "Market is the ERC1155 ledger and entry point for issuance, orders, execution, and collectible claims. Every Action has its own address.",
   sections: [
     {
       id: "create", title: "Issue a right",
       body: <>
+        <p>Use the <A href="/docs/deployments#contracts">Sepolia Market address and ABI</A> for all calls on this page.</p>
         <Fn sig="create(Spec spec, address owner) returns (uint256 id)" who="Issuer">
           <p>Deploy an Action and issue the entire supply to the initial holder. The issuer is the caller. No ETH accompanies creation. The target supplies authority separately. See the <A href="/docs/reference/actions">15 Spec fields</A>.</p>
         </Fn>
@@ -230,7 +232,7 @@ const policy: Doc = {
           <p>After approval, the helper deposits to the predicted address, calls <C>createAndAsk</C> and verifies discovery. The helper issues the Action. The NFT owner receives the unit and proceeds of the initial sale, and remains the fixed surplus recipient.</p>
         </Fn>
         <p>A direct seller can instead create the matching Action, transfer the NFT to it, then call <C>ask</C>. Separate transactions can stop partway. For the standard policy the Action is perpetual, consumes one unit, costs zero to execute and calls <C>transferFrom(Self, Beneficiary, Fixed(tokenId))</C>.</p>
-        <p>For direct issuance, set <C>policy</C> to the trusted NFTPolicy, pin its runtime hash and set <C>policyConfig</C> to <C>abi.encode(expectedFeeBps)</C>. This is a 32-byte encoding of the current uint16 rate from <C>feePolicy.currentFee()</C>. Set both supply and maxUnits to one.</p>
+        <p>For direct issuance, set <C>policy</C> to the trusted NFTPolicy, pin its runtime hash and set <C>policyConfig</C> to <C>abi.encode(expectedFeeBps)</C>. This is a 32-byte encoding of the current uint16 rate returned first by <C>feePolicy.currentFee()</C>. Set both supply and maxUnits to one.</p>
         <p><C>actionForToken(collection, tokenId)</C> resolves the current owner to a matching live Action. A successful owner read without a match returns zero. A failed owner read reverts. The policy checks ownership before and after delivery. The result depends on the collection’s behavior.</p>
       </>,
     },
@@ -268,41 +270,6 @@ interface IPolicy {
         <p>The reusable Rate Action sets 0 to 100 basis points for new issuances. The fee rounds down to whole wei. Reselling a delivery unit retains its original rate. Delivering the NFT and listing it again creates a new Action. The reusable Income holder can withdraw a chosen amount of the Income Action’s credit, even while listed.</p>
         <p><C>market.royaltyInfo(id, salePrice)</C> reports the policy’s external quote for a live Action. The NFT quote excludes the application fee and is capped at sale price. External payment is voluntary. Unknown IDs, expired or exhausted Actions and receipts return zero.</p>
       </>,
-    },
-  ],
-};
-
-const deployment: Doc = {
-  slug: "deployments", group: "Resources", title: "Contract identities",
-  lead: "Identify a Market by its chain, address and runtime code. An Action ID or an NFT name alone cannot identify a deployment.",
-  sections: [
-    {
-      id: "contracts", title: "Network and addresses",
-      body: <>
-        <p>This page lists no public V1 addresses. For a local deployment, start with the chain ID, addresses and runtime hashes from your deployment record.</p>
-        <ol>
-          <li>Check <C>eth_chainId</C> on the RPC connection you will use to sign.</li>
-          <li>At one block, read <C>eth_getCode</C> for each contract. Reject empty code. Compare the Keccak-256 hash of the returned bytes to the expected deployed runtime hash, including immutable values.</li>
-          <li>Read the contract links below on the same chain. Stop before approving or paying if any identity differs.</li>
-        </ol>
-      </>,
-    },
-    {
-      id: "links", title: "Trace the contract links",
-      body: <>
-        <Table head={["Start here", "Read", "Check"]} rows={[
-          ["Market", "payments(), implementation()", "Payments.market() and the Action implementation’s market() both identify Market."],
-          ["Market", "metadata(), metadataHash()", "If configured, the metadata runtime matches its hash. Metadata.artwork() and artworkHash() identify the renderer."],
-          ["NFTListings", "market(), policy()", "Approve this helper only for the intended Market and NFTPolicy."],
-          ["NFTPolicy", "market(), feePolicy(), income()", "The FeePolicy uses the same Market. Its currentFee() reports the application rate and the same Income address."],
-          ["FeePolicy", "initialized(), incomeId(), rateId()", "Both roles are issued. Read current unit balances to determine who controls them."],
-        ]} />
-        <p>Market creates Payments and the shared Action implementation in its constructor. Each issuance creates its own Action with embedded terms. Resolve the instance with <C>market.actionOf(id)</C>, then check <C>spec()</C> and <C>commitment()</C>. Send assets only to the intended instance.</p>
-      </>,
-    },
-    {
-      id: "authority", title: "Check the specific right",
-      body: <p>Matching code cannot establish current custody, a grant, or an order. For an NFT, check <C>ownerOf</C> and <C>actionForToken</C>. For another target, read its authority and current state. <A href="/docs/guides/clients">Simulate the exact transaction</A> and verify the resulting state.</p>,
     },
   ],
 };
