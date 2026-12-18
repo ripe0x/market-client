@@ -84,30 +84,31 @@ const TOKEN_URIS_PER_CALL = 6;
 
 const transfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)");
 
-// Discover recent transfers across all known collections in one request per window.
-// On Sepolia also include the launch window so the initial test prints remain discoverable.
-async function transfers(owner: Address, collections: Address[]) {
-  if (!collections.length) throw new Error("Missing collections for onchain discovery");
+// A wallet-wide scan uses the indexed recipient across ERC721 contracts. Explicit
+// collection filters keep their original meaning for collection-specific callers.
+export async function transfers(owner: Address, collections: Address[], before?: bigint) {
+  if (!collections.length && chainId !== sepolia.chainId) throw new Error("Missing collections for onchain discovery");
   const found = new Map<Address, Set<bigint>>();
   if (chainId === 31337) {
     for (const address of collections) {
       const logs = await client.getLogs({ address, event: transfer, args: { to: owner }, fromBlock: 0n, strict: true });
       if (logs.length) found.set(address, new Set(logs.map((log) => log.args.tokenId)));
     }
-    return found;
+    return { found, next: undefined };
   }
-  const latest = await client.getBlockNumber();
+  const latest = before === undefined ? await client.getBlockNumber() : before - 1n;
   const recent = latest > 1199n ? latest - 1199n : 0n;
   const ranges = [{ fromBlock: recent, toBlock: latest }];
   const start = BigInt(sepolia.marketStartBlock);
-  if (chainId === sepolia.chainId && start < recent) {
+  if (before === undefined && chainId === sepolia.chainId && start < recent) {
     ranges.push({ fromBlock: start, toBlock: start + 1199n < recent ? start + 1199n : recent - 1n });
   }
 
   let remaining = 48;
+  const next = recent || undefined;
   for (const range of ranges) {
     const logs = await client.getLogs({
-      address: collections, event: transfer, args: { to: owner }, strict: true, ...range,
+      address: collections.length ? collections : undefined, event: transfer, args: { to: owner }, strict: true, ...range,
     });
     for (const log of logs.reverse()) {
       const nft = getAddress(log.address);
@@ -115,10 +116,10 @@ async function transfers(owner: Address, collections: Address[]) {
       if (ids.has(log.args.tokenId)) continue;
       ids.add(log.args.tokenId);
       found.set(nft, ids);
-      if (--remaining === 0) return found;
+      if (--remaining === 0) return { found, next: range.fromBlock === recent ? log.blockNumber || undefined : next };
     }
   }
-  return found;
+  return { found, next };
 }
 
 export async function ownedTokens(owner: Address, collections: Address[]): Promise<OwnedToken[]> {
@@ -153,8 +154,12 @@ export async function ownedTokens(owner: Address, collections: Address[]): Promi
     }
   }
 
+  return ownedFromTransfers(owner, (await transfers(owner, collections)).found);
+}
+
+export async function ownedFromTransfers(owner: Address, found: Map<Address, Set<bigint>>): Promise<OwnedToken[]> {
   const out: OwnedToken[] = [];
-  for (const [nft, candidates] of await transfers(owner, collections)) {
+  for (const [nft, candidates] of found) {
     const ids = [...candidates];
     const [nameResult, ...owners] = (await client.multicall({
       multicallAddress: MULTICALL3,

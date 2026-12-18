@@ -1,15 +1,14 @@
 .shell {
+  font-size: var(--t-body);
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
-.header,
 .links,
 .tools,
 .line,
 .row,
 .actions,
-.search,
 .controls,
 .cardInfo,
 .title,
@@ -25,8 +24,25 @@
   border-bottom: 1px solid var(--line);
 }
 .header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 520px) max-content max-content;
+  align-items: center;
   min-height: var(--topbar-h);
+  padding-block: var(--s-8);
   gap: var(--s-32);
+}
+.brand {
+  display: flex;
+  position: relative;
+}
+.network {
+  position: absolute;
+  left: 34px;
+  top: calc(100% + var(--s-4));
+  font: 500 var(--t-label) / 1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+  color: var(--ink-2);
 }
 .links,
 .bottom,
@@ -38,15 +54,41 @@
   font-weight: 500;
   gap: var(--s-24);
 }
+@media (min-width: 1121px) {
+  .links {
+    min-width: 440px;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+}
 .links a[aria-current] {
   text-decoration: underline;
   text-underline-offset: 6px;
 }
 .search {
-  flex: 1;
-  max-width: 520px;
+  position: relative;
+  min-width: 0;
 }
-.search input,
+.search input {
+  padding-right: var(--s-48);
+}
+.search button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  width: 42px;
+  place-items: center;
+}
+.search small {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  z-index: 2;
+  background: var(--bg);
+  border: 1px solid var(--line-control);
+  padding: var(--s-12) var(--s-16);
+  font-size: var(--t-small);
+}
 .fields input,
 .fields select,
 .controls select {
@@ -57,12 +99,6 @@
   max-width: 100%;
   min-width: 0;
 }
-.search input {
-  flex: 1;
-  border-width: 0 0 1px;
-  padding-left: 0;
-}
-.search button,
 .minor,
 .notice a,
 .history a,
@@ -142,7 +178,13 @@
 }
 .controls {
   flex-wrap: wrap;
-  font-size: var(--t-small);
+  font-size: var(--t-body);
+  gap: var(--s-12);
+}
+.controls select {
+  height: 36px;
+  padding: 0 var(--s-8);
+  border-color: var(--line-control);
 }
 .row,
 .history,
@@ -266,8 +308,28 @@
 .history b {
   color: var(--ink);
 }
-.row .signal {
-  color: var(--signal);
+.history {
+  font-size: var(--t-body);
+}
+.notice + .history {
+  border-top: 1px solid var(--line);
+}
+.empty {
+  padding: var(--s-40) var(--gutter);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.empty p {
+  margin: 0 0 var(--s-8);
+}
+.empty a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.inactive {
+  color: var(--ink-2);
 }
 .more {
   text-align: center;
@@ -290,36 +352,51 @@
   font-size: var(--t-label);
   color: var(--ink-2);
 }
-.network {
-  font: 500 var(--t-label) / 1 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: var(--track-label);
-}
 @media (max-width: 1120px) {
   .header {
-    flex-wrap: wrap;
-    gap: var(--s-12);
-  }
-  .search {
-    order: 3;
-    flex: 1 0 100%;
-    max-width: none;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--s-16) var(--s-24);
+    padding-block: var(--s-16);
   }
   .links {
-    order: 2;
-    flex: 1 0 100%;
-    gap: var(--s-16);
-    font-size: var(--t-small);
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: var(--s-20);
   }
-  .title {
-    font-size: var(--t-figure);
+}
+@media (min-width: 768px) and (max-width: 940px) {
+  .shell .tabs {
+    font-size: var(--t-section);
+    gap: var(--s-24);
+  }
+}
+@media (max-width: 767px) {
+  .header {
+    grid-template-columns: 1fr auto;
+    gap: var(--s-16) var(--s-8);
+  }
+  .search {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .search input {
+    height: 44px;
+  }
+  .links {
+    gap: var(--s-12);
+    justify-content: space-between;
+    font-size: var(--t-small);
   }
   .row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    font-size: var(--t-small);
     gap: var(--s-12);
   }
-  .row > span:nth-child(3) {
+  .row .item,
+  .row > span:last-child {
+    grid-column: 1 / -1;
+  }
+  .row > span:nth-child(2),
+  .row > span:last-child {
     text-align: left;
   }
   .history {

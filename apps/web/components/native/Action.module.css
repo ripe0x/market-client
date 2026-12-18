@@ -175,8 +175,4 @@
   .editor {
     margin-top: var(--s-16);
   }
-  .layout > div:first-child > span {
-    max-width: min(320px, 72vw);
-    align-self: center;
-  }
 }

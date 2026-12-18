@@ -8,6 +8,7 @@ import { isAddress, zeroAddress, maxUint256 } from "viem";
 import { Button, Logo } from "@/components/ui";
 import { CHAIN_ID } from "@/lib/env";
 import { short, hrefFor } from "./data";
+import field from "@/components/chrome/SearchField.module.css";
 import s from "./Market.module.css";
 
 const links = [
@@ -40,14 +41,23 @@ function Search() {
       }}
     >
       <input
+        type="search"
+        className={field.input}
         name="query"
         autoComplete="off"
+        aria-invalid={!!error}
+        aria-describedby={error ? "search-error" : undefined}
         aria-label="Find an Action, receipt, wallet or NFT"
-        placeholder="ID, address or collection #NFT"
+        placeholder="Search ID, address, or NFT"
         onChange={() => setError("")}
       />
-      <button>Find</button>
-      {error && <small role="alert">{error}</small>}
+      <button type="submit" aria-label="Find">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="8" cy="8" r="6" />
+          <path d="M12.5 12.5 18 18" />
+        </svg>
+      </button>
+      {error && <small id="search-error" role="alert">{error}</small>}
     </form>
   );
 }
@@ -58,8 +68,10 @@ export function NativeFrame({ children }: { children: ReactNode }) {
   return (
     <div className={s.shell}>
       <header className={s.header}>
-        <Logo />
-        {CHAIN_ID === 11155111 && <span className={s.network}>Sepolia</span>}
+        <div className={s.brand}>
+          <Logo />
+          {CHAIN_ID === 11155111 && <span className={s.network}>Sepolia</span>}
+        </div>
         {!docsOnly && (
           <>
             <Search />

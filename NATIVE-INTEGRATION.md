@@ -25,7 +25,11 @@ Use a clean shell without a database URL for local PGlite. The hosted service us
 3. Use another funded wallet to buy. **Buy NFT** delivers the NFT. **Buy and hold** lets the buyer relist the Action or take delivery later. To undo an unsold listing, cancel the ask and take delivery.
 4. Check **Yours** for credits, receipts, and withdrawals. Use the collection address and token ID in **Sell** if a print is outside the wallet discovery window.
 
-Without the optional NFT API, discovery checks the most recent 1,200 blocks and the first 1,200 blocks from Market creation, up to 48 candidate tokens and 50 collections. It includes the latest local print collection. An empty listing grid means no matching asks were indexed.
+**Sell** searches Tenderly for incoming ERC721 transfers across Sepolia collections and checks current ownership. The first search includes the latest 1,200 blocks and the first 1,200 blocks from Market creation. **Search older transfers** reads another window of up to 1,200 blocks. A search considers at most 48 distinct candidates. A block with more candidates may be incomplete. Manual entry works independently.
+
+**Listings** and **Offers** show current orders. **Actions** includes spent and expired Actions by default. Select **Live only** for outstanding, unexpired Actions. **Activity** reports the number of indexed events and distinct transactions loaded so far. It covers Market and Payments events, so independent NFT approvals and contract deployments without these events do not appear.
+
+Run the read-only browser checks against a running Sepolia build with `SEPOLIA_READ_UI=1 E2E_BASE_URL=http://127.0.0.1:3119 pnpm --filter @market/web exec playwright test e2e/sepolia-read.spec.ts --workers=1`. Set the base URL to the actual server. The checks use the public deployment and its recorded history.
 
 ### Rehearse a sale privately
 
@@ -55,7 +59,7 @@ CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 E2E_BASE_URL=http://127.0.0.1:3121 pnpm --filt
 | Destination | Market behavior |
 | --- | --- |
 | Listings, Offers, Actions | Indexed discovery. Sort listings by best gross ask, switch between table and grid, or filter by asset type. Named orders and positions are read directly on the Action screen. |
-| Sell | Select wallet NFTs or enter the collection and NFT ID. Wallet discovery is bounded to indexed and configured collections. Review each floor and approve only the selected NFTs. |
+| Sell | Select wallet NFTs or enter the collection and NFT ID. Sepolia discovery uses recipient-filtered transfer windows. Review each floor and approve only the selected NFTs. |
 | Action | Buy and use, buy and hold, take delivery, trade a partial quantity, edit or cancel orders, transfer units, or sweep idle ETH. The app verifies NFT ownership after delivery. Generic target effects require independent verification. |
 | Create | Build terms from a Solidity function or a complete specification. A custom policy or zero-price ask needs a separate listing after issuance. |
 | Yours | Check holdings, stale bids, credits, receipt claims and activity. Deposit and withdrawal, transfer permissions and batch transfers are separate operations. |

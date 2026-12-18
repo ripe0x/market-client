@@ -10,6 +10,7 @@ import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
 import { Button, TokenMedia } from "@/components/ui";
 import { Loading, NotFound } from "@/components/screens";
 import { useApi } from "@/data/hooks";
+import { actionLabel } from "./data";
 import { useMarket } from "./useMarket";
 import { eth, expiry, Terms, Trade, type Context, type Selection } from "./Trade";
 import styles from "./Action.module.css";
@@ -64,7 +65,7 @@ async function readDetail({ pub, d, account }: Context, id: bigint) {
   return { ...state, nftId, ownAsk, ownBid, surplus, custody, availableCredit };
 }
 
-export function Artwork({ id }: { id: bigint }) {
+export function Artwork({ id, natural = false }: { id: bigint; natural?: boolean }) {
   const ctx = useMarket();
   const art = useQuery({
     queryKey: ["v1-art", ctx.d.chainId, ctx.d.market, String(id)],
@@ -85,7 +86,7 @@ export function Artwork({ id }: { id: bigint }) {
     retry: false,
     staleTime: Infinity,
   });
-  return art.data ? <TokenMedia src={art.data} alt="Action artwork" /> : null;
+  return art.data ? <TokenMedia natural={natural} src={art.data} alt="Action artwork" /> : null;
 }
 
 function Book({
@@ -228,7 +229,7 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
     choose({ kind: "sell", title: "Accept offer", maker, order });
   const own = !!ownAsk?.orderId;
   const offered = !!ownBid?.orderId;
-  const title = nft ? meta.data?.name || "NFT #" + String(nftId) : "Action " + shortAddress(action);
+  const title = nft ? meta.data?.name || "NFT #" + String(nftId) : actionLabel(action);
   return (
     <article className={styles.wrap}>
       <Link className={styles.back} href="/">
@@ -236,7 +237,7 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
       </Link>
       <div className={styles.layout}>
         <div className={styles.stack}>
-          {nft && meta.data?.image ? <TokenMedia src={meta.data.image} alt={title} /> : <Artwork id={id} />}
+          {nft && meta.data?.image ? <TokenMedia natural src={meta.data.image} alt={title} /> : <Artwork id={id} natural />}
           {nft && !meta.isLoading && !meta.data?.image && (
             <p className={styles.mono}>Action artwork · NFT image unavailable</p>
           )}

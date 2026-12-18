@@ -16,3 +16,13 @@
   height: 100%;
   object-fit: cover;
 }
+.natural {
+  width: 100%;
+  background: transparent;
+}
+.natural .img {
+  position: static;
+  display: block;
+  height: auto;
+  object-fit: contain;
+}

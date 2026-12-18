@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatEther, getAddress, isAddress, type Address } from "viem";
 import { native, shortAddress } from "@market/protocol";
 import { OrderFrame } from "@/components/order";
@@ -34,34 +34,33 @@ function parseSelection(collection: string, tokenId: string): Selection | undefi
 }
 
 function useHoldings(account: Address, deployment: native.NativeDeployment) {
-  const known = useCollections();
-  const [prints, setPrints] = useState("");
-  useEffect(() => {
-    if (deployment.chainId !== 11155111) return;
-    try {
-      const address = localStorage.getItem("market:11155111:prints");
-      if (address && isAddress(address)) setPrints(address);
-    } catch { /* Manual NFT entry remains available. */ }
-  }, [deployment.chainId]);
-  const collections = holdingCollections([
-    ...(prints ? [{ address: prints }] : []),
-    ...(known.data?.pages.flatMap((p) => p.items.map((i) => ({ address: i.collection }))) ?? []),
-  ]).slice(0, 50);
+  const sepolia = deployment.chainId === 11155111;
+  const known = useCollections(!sepolia);
   const query = new URLSearchParams({ owner: account });
-  for (const address of collections) query.append("collection", address);
-  return useQuery({
+  if (!sepolia) {
+    const indexed = known.data?.pages.flatMap(p => p.items.map(i => ({ address: i.collection }))) ?? [];
+    for (const address of holdingCollections(indexed).slice(0, 50)) query.append("collection", address);
+  }
+  return useInfiniteQuery({
     queryKey: ["sell-holdings", deployment.chainId, query.toString()],
-    enabled: !known.isLoading || !!collections.length,
+    enabled: sepolia || !known.isLoading || query.has("collection"),
     staleTime: 15_000,
     retry: false,
-    queryFn: async () => {
-      const response = await fetch("/api/nfts/owned?" + query);
+    initialPageParam: "",
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams(query);
+      if (pageParam) params.set("before", pageParam);
+      const response = await fetch("/api/nfts/owned?" + params, { signal });
       if (!response.ok) throw new Error("Wallet holdings unavailable.");
       const items = (await response.json()) as Array<
         Omit<NFT, "collection" | "tokenId"> & { nft: Address; tokenId: string }
       >;
-      return items.map((item) => ({ ...item, collection: getAddress(item.nft), tokenId: BigInt(item.tokenId) }));
+      return {
+        items: items.map(item => ({ ...item, collection: getAddress(item.nft), tokenId: BigInt(item.tokenId) })),
+        next: response.headers.get("X-Market-Before"),
+      };
     },
+    getNextPageParam: (page) => page.next ?? undefined,
   });
 }
 
@@ -109,7 +108,7 @@ function Listing({
   const [error, setError] = useState("");
   const busy = pending || !!status;
   const wallet = new Map<string, NFT>();
-  for (const nft of [...selection, ...(holdings.data ?? [])]) wallet.set(keyOf(nft), nft);
+  for (const nft of [...selection, ...(holdings.data?.pages.flatMap(page => page.items) ?? [])]) wallet.set(keyOf(nft), nft);
   const remaining = rows.filter((row) => !listed[keyOf(row)]);
   const valid = remaining.every((row) => {
     const minimum = amount(row.minimum);
@@ -270,8 +269,7 @@ function Listing({
         {holdings.isLoading && <p className={styles.hint}>Loading holdings…</p>}
         {d.chainId === 11155111 && holdings.isSuccess && (
           <p className={styles.hint}>
-            {holdings.data.length ? "Some Sepolia NFTs may be missing." : "No Sepolia NFTs found in this search."}
-            {" "}Add any ERC721 by contract address and NFT ID.
+            Showing NFTs from recent transfers and Market’s launch. Add any ERC721 by address and NFT ID.
           </p>
         )}
         <div className={form.nftGrid + " " + styles.wallet}>
@@ -299,6 +297,13 @@ function Listing({
             );
           })}
         </div>
+        {holdings.hasNextPage && (
+          <div className={styles.hint}>
+            <Button variant="secondary" disabled={busy || holdings.isFetching} onClick={() => holdings.fetchNextPage()}>
+              {holdings.isFetchingNextPage ? "Searching…" : "Search older transfers"}
+            </Button>
+          </div>
+        )}
       </section>
       <OrderFrame noun="Listing" draft>
         <section className={form.panel}>

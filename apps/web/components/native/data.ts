@@ -2,7 +2,8 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type Address, type Hex, isAddressEqual, formatEther, zeroAddress } from "viem";
-import { INDEXER_URL } from "@/lib/env";
+import sepolia from "@/public/docs/sepolia.json";
+import { CHAIN_ID, INDEXER_URL } from "@/lib/env";
 import { useMarket } from "./useMarket";
 
 type Order = { maker: Address; quantity: string; price: string; minNetPerUnit: string; orderId: string };
@@ -64,6 +65,13 @@ type Collections = {
 
 export const amount = (n: string | bigint) => formatEther(BigInt(n)) + " ETH";
 export const short = (s: string) => (s === zeroAddress ? "" : s.slice(0, 6) + "…" + s.slice(-4));
+export function actionLabel(address: Address) {
+  if (CHAIN_ID === sepolia.chainId) {
+    for (const role of ["Income", "Rate"] as const)
+      if (sepolia.contracts[role].address.toLowerCase() === address.toLowerCase()) return role;
+  }
+  return "Action " + short(address);
+}
 export const receiptStart = 1n << 160n;
 export const hrefFor = (id: string) => (BigInt(id) >= receiptStart ? "/receipt/" : "/action/") + id;
 export const when = (n: string) =>
@@ -78,27 +86,32 @@ async function read<T>(path: string, signal: AbortSignal): Promise<T> {
     );
   return r.json();
 }
-export function useBook(filter: Record<string, string>) {
+const pageSize = 24;
+export function useBook(filter: Record<string, string>, results: "items" | "activity" | "account") {
   const { d } = useMarket();
   const params = new URLSearchParams(filter).toString();
   return useInfiniteQuery({
-    queryKey: ["market-v1", d.chainId, d.market, params],
+    queryKey: ["market-v1", d.chainId, d.market, params, results],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      const page = await read<V1>("?limit=24&offset=" + pageParam + "&" + params, signal);
+      const page = await read<V1>("?limit=" + pageSize + "&offset=" + pageParam + "&" + params, signal);
       if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
         throw new Error("The indexer is tracking a different Market. Check the deployment.");
       return page;
     },
-    getNextPageParam: (page) => page.next ?? undefined,
+    // The index paginates events, receipts, and Actions together. A full event
+    // history alone must not add empty pages to the Actions tab.
+    getNextPageParam: (page) =>
+      results !== "account" && page[results].length < pageSize ? undefined : page.next ?? undefined,
     refetchInterval: 8000,
     retry: 1,
   });
 }
-export function useCollections() {
+export function useCollections(enabled = true) {
   const { d } = useMarket();
   return useInfiniteQuery({
     queryKey: ["market-v1", d.chainId, d.market, "collections"],
+    enabled,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const page = await read<Collections>("/collections?limit=40&offset=" + pageParam, signal);

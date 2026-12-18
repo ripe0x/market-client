@@ -12,7 +12,7 @@ import { useMarket } from "./useMarket";
 import { Transfers } from "./Transfers";
 import { Claim, Credits } from "./Account";
 import { Artwork } from "./Detail";
-import { useBook, useToken, useCollections, amount, short, hrefFor, when, type Item } from "./data";
+import { actionLabel, useBook, useToken, useCollections, amount, short, hrefFor, when, type Item } from "./data";
 import s from "./Market.module.css";
 
 function Pager({ q }: { q: ReturnType<typeof useBook> | ReturnType<typeof useCollections> }) {
@@ -79,7 +79,14 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
   const maker = (o: { maker: Address }) => owner && isAddressEqual(o.maker, owner);
   const listing = i.asks.find(maker),
     offer = i.bids.find(maker);
-  const label = i.collection ? data?.name || "NFT #" + i.tokenId : "Action " + short(i.address);
+  const label = i.collection ? data?.name || "NFT #" + i.tokenId : actionLabel(i.address);
+  function statusNote() {
+    if (!i.live && offer) return "Cancel offer to release credit";
+    if (!i.live) return i.totalSupply === "0" ? "No units left" : when(i.deadline);
+    if (i.valuePerUnit !== "0") return amount(i.valuePerUnit) + " to use per unit";
+    if (i.deadline !== "0") return "Expires " + when(i.deadline);
+    return i.consumable ? "Consumable" : "Reusable";
+  }
   const prices = (
     <>
       <span>
@@ -118,19 +125,9 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
         </span>
       </span>
       {grid ? <span className={s.cardInfo}>{prices}</span> : prices}
-      <span className={!i.live ? s.signal : undefined}>
+      <span className={!i.live ? s.inactive : undefined}>
         {i.live ? i.totalSupply + " outstanding" : i.totalSupply === "0" ? "Spent" : "Expired"}
-        <small>
-          {!i.live && offer
-            ? "Cancel offer to release credit"
-            : i.valuePerUnit !== "0"
-              ? amount(i.valuePerUnit) + " to use per unit"
-              : i.deadline !== "0"
-                ? when(i.deadline)
-                : i.consumable
-                  ? "Consumable"
-                  : "Reusable"}
-        </small>
+        <small>{statusNote()}</small>
       </span>
     </Link>
   );
@@ -138,9 +135,13 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
 
 function History({ pages }: { pages: NonNullable<ReturnType<typeof useBook>["data"]>["pages"] }) {
   const rows = pages.flatMap((p) => p.activity);
+  const transactions = new Set(rows.map((r) => r.tx)).size;
   return (
     <>
-      {!rows.length && <p className={s.notice}>No activity yet.</p>}
+      <p className={s.notice}>
+        {!rows.length ? "No activity yet." :
+          `Showing ${rows.length} ${rows.length === 1 ? "event" : "events"} across ${transactions} ${transactions === 1 ? "transaction" : "transactions"}.`}
+      </p>
       {rows.map((r, i) => (
         <div className={s.history} key={r.tx + ":" + i}>
           <span>
@@ -204,12 +205,14 @@ export function Browse({
   const [view, setView] = useState<View>("table");
   const [sort, setSort] = useState("newest");
   const [scope, setScope] = useState("all");
+  const [liveOnly, setLiveOnly] = useState(false);
+  const history = section === "activity" || section === "detail";
   const q = useBook({
     ...(section === "listings"
       ? { listed: "1", sort }
       : section === "offers"
         ? { offered: "1" }
-        : section === "actions"
+        : section === "actions" && liveOnly
           ? { live: "1" }
           : {}),
     ...(scope !== "all" ? { type: scope } : {}),
@@ -217,13 +220,12 @@ export function Browse({
     ...(owner ? { account: owner } : {}),
     ...(collection ? { collection } : {}),
     ...(tokenId ? { tokenId } : {}),
-  });
+  }, owner ? "account" : history ? "activity" : "items");
   const { data } = useToken(collection ?? null, tokenId ?? null);
   const pages = q.data?.pages;
   const items = pages?.flatMap((p) => p.items) ?? [];
   const receipts = pages?.flatMap((p) => p.receipts) ?? [];
   const me = owner && address && isAddressEqual(owner, address);
-  const history = section === "activity" || section === "detail";
   const main = section === "listings" || section === "offers" || section === "actions";
 
   return (
@@ -284,6 +286,12 @@ export function Browse({
                   <option value="other">Other Actions</option>
                 </select>
               )}
+              {section === "actions" && (
+                <select aria-label="Action status" value={liveOnly ? "live" : "all"} onChange={(e) => setLiveOnly(e.target.value === "live")}>
+                  <option value="all">All statuses</option>
+                  <option value="live">Live only</option>
+                </select>
+              )}
               {section === "listings" && (
                 <select aria-label="Sort listings" value={sort} onChange={(e) => setSort(e.target.value)}>
                   <option value="newest">Newest Actions</option>
@@ -311,13 +319,21 @@ export function Browse({
                 ))}
               </div>
               {!items.length && (
-                <p className={s.notice}>
-                  {section === "offers"
-                    ? "No open offers. Select an Action to make an offer."
-                    : section === "listings" && CHAIN_ID === 11155111
-                      ? <>No matching listings. <Link href="/sell">List an NFT</Link> or <Link href="/prints">make a test NFT</Link>.</>
+                <div className={s.empty}>
+                  <p>
+                    {scope !== "all" ? "No matches for this filter."
+                      : section === "offers" ? "No open offers. Choose an Action to make an offer."
+                      : section === "listings" ? "No open listings."
                       : "No matching Actions."}
-                </p>
+                  </p>
+                  {main && (
+                    <div className={s.actions}>
+                      <Link href="/activity">View market activity</Link>
+                      {section === "offers" && <Link href="/actions">Browse Actions</Link>}
+                      {section === "listings" && CHAIN_ID === 11155111 && <Link href="/prints">Make a test NFT</Link>}
+                    </div>
+                  )}
+                </div>
               )}
             </>
           )}
