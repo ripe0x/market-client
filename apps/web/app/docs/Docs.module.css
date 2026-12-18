@@ -317,3 +317,63 @@
     grid-column: 1;
   }
 }
+
+.diagram {
+  margin: 0 0 var(--s-20);
+}
+.diagram a {
+  display: block;
+}
+.diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.diagram figcaption {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  padding-top: var(--s-8);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--topbar-h);
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--t-small);
+}
+.contract {
+  padding: var(--s-16) 0;
+  border-top: 1px solid var(--line);
+}
+.contractHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-12);
+  flex-wrap: wrap;
+  font-size: var(--t-small);
+  margin-bottom: var(--s-8);
+}
+.contractHead strong {
+  flex: 1;
+  font-size: var(--t-body);
+}
+.contract code {
+  font: var(--t-small)/1.6 var(--font-mono), ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.copy {
+  background: var(--fill-group);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  padding: var(--s-4) var(--s-8);
+  min-width: 5em;
+  cursor: pointer;
+  font-size: var(--t-small);
+}
+.copy:hover {
+  border-color: var(--ink);
+}

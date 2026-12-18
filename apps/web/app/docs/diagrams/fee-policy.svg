@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 490" width="920" height="490" role="img" aria-labelledby="title desc">
+<title id="title">FeePolicy initialization and payout dependencies</title>
+<desc id="desc">Rate is a reusable grant to set a future rate. Each NFT issuance snapshots the fee. Subsequent sales read the current royalty. Fees accrue as credit to the Income Action. The Income holder selects amount and destination.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<text x="26" y="34" fill="#184f9c" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">ISSUANCE    /    fee snapshot</text>
+<rect x="25" y="63" width="205" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="127.5" y="92" fill="#184f9c" font-size="19" font-weight="bold">Rate Action</text>
+<text x="127.5" y="118" fill="#142b41" font-size="16">Reusable · 0–100 bps</text>
+<rect x="357" y="63" width="195" height="76" rx="6" fill="#fff" stroke="#849cb0"/>
+<text x="454.5" y="92" fill="#142b41" font-size="19" font-weight="bold">FeePolicy</text>
+<text x="454.5" y="118" fill="#142b41" font-size="16">Current rate</text>
+<rect x="685" y="63" width="210" height="76" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="790.0" y="92" fill="#016453" font-size="19" font-weight="bold">NFT Action</text>
+<text x="790.0" y="118" fill="#142b41" font-size="16">Rate in policyConfig</text>
+<path d="M230 101H357" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="295" y="90" fill="#4b6277" font-size="15">setRate</text>
+<path d="M552 101H685" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="619" y="90" fill="#4b6277" font-size="15">new issuance</text>
+<path d="M25 171H895" stroke="#a8b8c8" stroke-width="1.2" fill="none"/>
+<text x="26" y="204" fill="#184f9c" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">NATIVE SALE    /    credit allocation</text>
+<rect x="25" y="232" width="202" height="76" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="126.0" y="261" fill="#894511" font-size="19" font-weight="bold">Collection</text>
+<text x="126.0" y="287" fill="#142b41" font-size="16">Live ERC2981 quote</text>
+<rect x="357" y="232" width="195" height="76" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="454.5" y="261" fill="#016453" font-size="19" font-weight="bold">NFTPolicy</text>
+<text x="454.5" y="287" fill="#142b41" font-size="16">payouts(action, …)</text>
+<rect x="685" y="232" width="210" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="790.0" y="261" fill="#184f9c" font-size="19" font-weight="bold">Market</text>
+<text x="790.0" y="287" fill="#142b41" font-size="16">Settles gross → net</text>
+<path d="M227 270H357" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="292" y="259" fill="#4b6277" font-size="15">royalty</text>
+<path d="M790 139V216H456V232" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="659" y="206" fill="#4b6277" font-size="15">fixed issuance rate</text>
+<path d="M552 270H685" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="618" y="259" fill="#4b6277" font-size="15">two rows</text>
+<rect x="685" y="379" width="210" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="790.0" y="408" fill="#184f9c" font-size="19" font-weight="bold">Payments</text>
+<text x="790.0" y="434" fill="#142b41" font-size="16">ETH credits</text>
+<path d="M791 308V379" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="800" y="349" fill="#4b6277" font-size="15" text-anchor="start">depositFor</text>
+<rect x="25" y="379" width="202" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="126.0" y="408" fill="#184f9c" font-size="19" font-weight="bold">Income Action</text>
+<text x="126.0" y="434" fill="#142b41" font-size="16">Reusable withdrawal</text>
+<path d="M227 417H685" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="453" y="404" fill="#4b6277" font-size="15">withdraw(to, amount) from Income’s own credit</text>
+</g>
+</svg>

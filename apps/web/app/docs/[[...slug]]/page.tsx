@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { DOCS } from "../pages";
 import styles from "../Docs.module.css";
 
@@ -7,6 +7,8 @@ type Params = { params: Promise<{ slug?: string[] }> };
 
 const find = async ({ params }: Params) => {
   const slug = (await params).slug?.join("/") ?? "";
+  if (slug === "reference/exchange-action") permanentRedirect("/docs/reference/periphery");
+  if (slug === "reference/reserved-action") permanentRedirect("/docs/guides/targets");
   const i = DOCS.findIndex((d) => d.slug === slug);
   const doc = DOCS[i];
   if (!doc) notFound();
@@ -19,7 +21,8 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata(p: Params) {
-  return { title: `${(await find(p)).doc.title} · Market docs` };
+  const { doc } = await find(p);
+  return { title: `${doc.title} · Market docs`, description: doc.lead };
 }
 
 export default async function Page(p: Params) {

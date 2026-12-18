@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 760" width="920" height="760" role="img" aria-labelledby="title desc">
+<title id="title">buyAndExecute with a contract buyer</title>
+<desc id="desc">Successful ask fill followed by consumable execution. Market holds the ID lock through the receiver hook and execution. Failures roll back the transaction. Optional policy reads originate at the Action.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<rect x="11" y="17" width="132" height="46" rx="6" fill="#fff" stroke="#849cb0"/>
+<text x="77.0" y="46" fill="#142b41" font-size="19" font-weight="bold">Buyer</text>
+<path d="M77 63V707" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<rect x="186" y="17" width="132" height="46" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="252.0" y="46" fill="#184f9c" font-size="19" font-weight="bold">Market</text>
+<path d="M252 63V707" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<rect x="372" y="17" width="132" height="46" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="438.0" y="46" fill="#184f9c" font-size="19" font-weight="bold">Payments</text>
+<path d="M438 63V707" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<rect x="553" y="17" width="132" height="46" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="619.0" y="46" fill="#016453" font-size="19" font-weight="bold">Action</text>
+<path d="M619 63V707" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<rect x="753" y="17" width="132" height="46" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="819.0" y="46" fill="#894511" font-size="19" font-weight="bold">Target</text>
+<path d="M819 63V707" stroke="#a8b8c8" stroke-width="1.2" fill="none" stroke-dasharray="6 5"/>
+<rect x="20" y="81" width="880" height="32" rx="2" fill="#e6edf5" stroke="none"/>
+<text x="34" y="102" fill="#142b41" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">01   BUY    /    lock ID · check order, availability, limits and exact msg.value</text>
+<path d="M77 159H252" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="164.5" y="150" fill="#142b41" font-size="15" font-weight="bold">buyAndExecute</text>
+<path d="M252 193H619" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="435.5" y="184" fill="#142b41" font-size="15" font-weight="bold">requireAvailable · salePayouts</text>
+<rect x="136" y="198" width="232" height="30" rx="4" fill="#dceaff" stroke="none"/>
+<text x="252" y="218" fill="#184f9c" font-size="15" font-weight="bold">Fill ask</text>
+<path d="M252 261H438" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="345.0" y="252" fill="#142b41" font-size="15" font-weight="bold">depositFor × 0…3</text>
+<rect x="136" y="273" width="232" height="30" rx="4" fill="#dceaff" stroke="none"/>
+<text x="252" y="293" fill="#184f9c" font-size="15" font-weight="bold">Transfer units</text>
+<path d="M252 338H77" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="164.5" y="329" fill="#142b41" font-size="15" font-weight="bold">ERC1155 hook</text>
+<rect x="20" y="361" width="880" height="32" rx="2" fill="#e6edf5" stroke="none"/>
+<text x="34" y="382" fill="#142b41" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">02   EXECUTE    /    check holder and availability again · same ID stays locked</text>
+<path d="M252 435H619" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="435.5" y="426" fill="#142b41" font-size="15" font-weight="bold">requireAvailable</text>
+<rect x="136" y="454" width="232" height="30" rx="4" fill="#dceaff" stroke="none"/>
+<text x="252" y="474" fill="#184f9c" font-size="15" font-weight="bold">Burn units provisionally</text>
+<path d="M252 525H619" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="435.5" y="516" fill="#142b41" font-size="15" font-weight="bold">perform(context) + call value</text>
+<path d="M619 562H819" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="719.0" y="553" fill="#142b41" font-size="15" font-weight="bold">selector + words</text>
+<path d="M819 601H619" stroke="#142b41" stroke-width="1.9" fill="none" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+<text x="719.0" y="592" fill="#142b41" font-size="15" font-weight="bold">return data</text>
+<path d="M619 659H438" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="528.5" y="650" fill="#142b41" font-size="15" font-weight="bold">credit if ETH received</text>
+<rect x="562" y="609" width="307" height="27" rx="6" fill="#dff3ee" stroke="none"/>
+<text x="715" y="628" fill="#016453" font-size="15" font-weight="bold">Action → policy.verify (if set)</text>
+<path d="M619 695H252" stroke="#142b41" stroke-width="1.9" fill="none" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+<text x="435.5" y="686" fill="#142b41" font-size="15" font-weight="bold">resultHash</text>
+<rect x="20" y="711" width="880" height="32" rx="2" fill="#e6edf5" stroke="none"/>
+<text x="34" y="732" fill="#142b41" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">03   RETURN    /    record receipt · emit Executed · unlock ID · return receiptId</text>
+</g>
+</svg>

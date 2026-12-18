@@ -3,7 +3,7 @@ import styles from "./Docs.module.css";
 
 /** One documentation page: sections become the "On this page" list. */
 export type Section = { id: string; title: string; body: React.ReactNode };
-export type Doc = { slug: string; title: string; group: string; lead: React.ReactNode; sections: Section[] };
+export type Doc = { slug: string; title: string; group: string; lead: string; sections: Section[] };
 
 /** Inline code. */
 export const C = ({ children }: { children: React.ReactNode }) => <code className={styles.inline}>{children}</code>;

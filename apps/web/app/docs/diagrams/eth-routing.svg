@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 553" width="920" height="553" role="img" aria-labelledby="title desc">
+<title id="title">ETH routing and settlement</title>
+<desc id="desc">Buyers fund an ask directly or fund bids in Market. Market deposits sale proceeds and canceled bids into Payments. Execution value goes to the target. ETH arriving during the call credits the holder. Other ETH can be swept to surplusTo.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 10 5 0 10Z" fill="#142b41"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<g font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#142b41" text-anchor="middle">
+<text x="26" y="32" fill="#184f9c" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">SALE AND BID ESCROW</text>
+<rect x="26" y="70" width="223" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="137.5" y="99" fill="#184f9c" font-size="19" font-weight="bold">Market</text>
+<text x="137.5" y="125" fill="#142b41" font-size="16">Funded bid or ask fill</text>
+<rect x="648" y="62" width="246" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="771.0" y="91" fill="#184f9c" font-size="19" font-weight="bold">Payments</text>
+<text x="771.0" y="117" fill="#142b41" font-size="16">Settled ETH credits</text>
+<path d="M249 91H648" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="448" y="80" fill="#4b6277" font-size="15">fill · seller net + up to two policy payouts</text>
+<path d="M249 133H648" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="448" y="122" fill="#4b6277" font-size="15">cancelBid · remaining escrow to bidder</text>
+<path d="M773 138V201" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="786" y="174" fill="#4b6277" font-size="15" text-anchor="start">withdraw</text>
+<rect x="648" y="201" width="246" height="46" rx="6" fill="#fff" stroke="#849cb0"/>
+<text x="771.0" y="230" fill="#142b41" font-size="19" font-weight="bold">Chosen recipient</text>
+<path d="M25 267H895" stroke="#a8b8c8" stroke-width="1.2" fill="none"/>
+<text x="26" y="296" fill="#016453" font-size="14" font-weight="bold" text-anchor="start" font-family="Menlo,monospace">EXECUTION VALUE AND ACTION BALANCE</text>
+<rect x="26" y="331" width="220" height="76" rx="6" fill="#dff3ee" stroke="#016453"/>
+<text x="136.0" y="360" fill="#016453" font-size="19" font-weight="bold">Action</text>
+<text x="136.0" y="386" fill="#142b41" font-size="16">Receives exact call value</text>
+<rect x="648" y="321" width="246" height="76" rx="6" fill="#fff0dc" stroke="#894511"/>
+<text x="771.0" y="350" fill="#894511" font-size="19" font-weight="bold">Target</text>
+<text x="771.0" y="376" fill="#142b41" font-size="16">One invocation</text>
+<path d="M246 349H648" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="447" y="338" fill="#4b6277" font-size="15">units used × valuePerUnit</text>
+<path d="M648 389H246" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="447" y="378" fill="#4b6277" font-size="15">e.g. change or proceeds during call</text>
+<rect x="648" y="453" width="246" height="76" rx="6" fill="#e4efff" stroke="#184f9c"/>
+<text x="771.0" y="482" fill="#184f9c" font-size="19" font-weight="bold">Payments</text>
+<text x="771.0" y="508" fill="#142b41" font-size="16">Same vault as above</text>
+<path d="M194 407V470H648" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="439" y="459" fill="#4b6277" font-size="15">balance increase · depositFor(holder)</text>
+<path d="M85 407V516H648" stroke="#142b41" stroke-width="1.9" fill="none" marker-end="url(#arrow)"/>
+<text x="385" y="505" fill="#4b6277" font-size="15">other ETH · sweepSurplus → depositFor(surplusTo)</text>
+</g>
+</svg>
