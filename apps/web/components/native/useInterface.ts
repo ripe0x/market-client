@@ -9,7 +9,8 @@ type ContractInterface = { runtimeHash: Hex; signatures: string[]; source: strin
 
 export function useInterface(target?: string) {
   const address = target && isAddress(target.trim()) ? getAddress(target.trim()) : undefined;
-  const local = address && demo?.target === address ? demo : undefined;
+  const local = address && demo && (demo.fork?.machines.find(m => m.target === address) ??
+    (demo.target === address ? demo : undefined));
   return useQuery({
     queryKey: ["contract-abi", CHAIN_ID, address],
     enabled: !!address && address !== zeroAddress && (!!local || CHAIN_ID === 1 || CHAIN_ID === 11155111),
@@ -18,7 +19,7 @@ export function useInterface(target?: string) {
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }): Promise<ContractInterface> => {
       if (local) return {
-        runtimeHash: local.targetHash, signatures: functionsFromAbi(local.functions), source: "Local ABI",
+        runtimeHash: local.targetHash, signatures: functionsFromAbi(demo!.functions), source: "Local ABI",
       };
       const published =
         CHAIN_ID === sepolia.chainId &&

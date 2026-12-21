@@ -18,6 +18,7 @@ import { deployment } from "./useMarket";
 import { receiptStart } from "./data";
 import s from "./Market.module.css";
 
+const Machines = dynamic(() => import("./Machines"));
 const Studio = dynamic(() => import("./Studio"));
 const Prints = dynamic(() => import("./Prints"));
 
@@ -25,7 +26,8 @@ function Screen({ path }: { path: string[] }) {
   const { address } = useAccount();
   const { openConnectModal } = useConnectModal();
   const [route = "", key = "", token = ""] = path;
-  if (demo && path.length === 1 && route === "studio") return <Studio studio={demo} />;
+  if (demo?.fork && path.length === 1 && route === "machines") return <Machines fork={demo.fork} />;
+  if (demo && !demo.fork && path.length === 1 && route === "studio") return <Studio studio={demo} />;
   if (CHAIN_ID === 11155111 && route === "prints" && path.length <= 2)
     return <Prints collection={key} />;
   if (path.length <= 1) {

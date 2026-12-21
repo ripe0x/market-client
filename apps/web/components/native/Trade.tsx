@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   erc721Abi,
@@ -131,10 +132,24 @@ export function Trade({
   const call = controls(spec, signature);
   const bounds = withdraw
     ? eth(spec.minNumber) + " to " + eth(spec.maxNumber)
+    : spec.maxNumber === maxUint256 ? "Minimum " + spec.minNumber
     : String(spec.minNumber) + " to " + String(spec.maxNumber);
-  const [number, setNumber] = useState(
-    withdraw || spec.minNumber !== spec.maxNumber ? "" : String(spec.minNumber),
-  );
+  const query = useSearchParams();
+  const [number, setNumber] = useState(() => {
+    if (withdraw) return "";
+    if (spec.minNumber === spec.maxNumber) return String(spec.minNumber);
+    // An untrusted link can suggest one editable integer. Never select or submit a trade.
+    const input = query.get("number");
+    if (!using || call.number?.type !== "uint256" || !input || input.length > 78 ||
+        query.get("chain") !== String(d.chainId) || query.get("market")?.toLowerCase() !== d.market.toLowerCase() ||
+        query.get("action") !== String(id)) return "";
+    try {
+      const value = native.uintText(input);
+      return value >= spec.minNumber && value <= spec.maxNumber ? input : "";
+    } catch {
+      return "";
+    }
+  });
   const [units, setUnits] = useState("1");
   const [floor, setFloor] = useState("");
   const [review, setReview] = useState<Review>();
@@ -510,7 +525,7 @@ export function Trade({
               ) : (
                 <input
                   disabled={busy}
-                  inputMode="numeric"
+                  inputMode={number.startsWith("0x") ? "text" : "numeric"}
                   value={number}
                   onChange={(e) => setNumber(e.target.value)}
                 />
@@ -638,6 +653,12 @@ export function Trade({
             <dd>{String(review.plan.call.blockNumber)}</dd>
             <dt>Simulation passed at</dt>
             <dd>Block {String(review.simulationBlock)}</dd>
+            {using && !withdraw && number.startsWith("0x") && (
+              <>
+                <dt>{call.label("Number", "Your choice")} · hex</dt>
+                <dd>{number}</dd>
+              </>
+            )}
             <dt>Estimated gas</dt>
             <dd>{String(review.gas)}</dd>
             <dt>You send before gas</dt>

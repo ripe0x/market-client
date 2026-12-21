@@ -84,6 +84,7 @@ function WalletPicker() {
 
 export function NativeFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/^\/v1(?=\/|$)/, "") || "/";
+  const current = demo?.fork?.machines.find(m => path === "/action/" + BigInt(m.action));
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
   return (
     <div className={s.shell}>
@@ -123,8 +124,12 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       </header>
       {demo && (
         <div className={s.sandbox}>
-          <Link href="/studio">Print studio ↗</Link>
-          <span>Local Anvil · Test ETH only</span>
+          {demo.fork ? (
+            <Link href={current ? "/machines?id=" + current.tokenId : "/machines"}>
+              {current ? "Machine #" + current.tokenId : "Machines"} ↗
+            </Link>
+          ) : <Link href="/studio">Print studio ↗</Link>}
+          <span>{demo.fork ? "Local mainnet fork" : "Local Anvil"} · Test ETH only</span>
         </div>
       )}
       <main className="page">{children}</main>

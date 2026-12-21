@@ -209,5 +209,5 @@ export function useMarket() {
       return receipts ?? staged;
     });
   }
-  return { pub, d, account, run, list, pending, refresh };
+  return { pub, d, account, run, list, transact, pending, refresh };
 }
