@@ -108,6 +108,11 @@ async function trade(page: Page, name: string, price?: string, review?: string) 
   await expect(page.getByRole("status").filter({ hasText: "Transaction confirmed." })).toBeVisible();
 }
 
+async function chooseInjectedWallet(page: Page) {
+  // RainbowKit groups the injected account under Browser Wallet on mobile.
+  await page.getByRole("dialog").getByText(/Local Anvil|Browser Wallet/).first().click({ timeout: 10000 });
+}
+
 async function openAs(page: Page, actor: number, path: string, ready: string) {
   await page.goto(path + "?localActor=" + actor);
   const connected = button(page, ready);
@@ -117,7 +122,7 @@ async function openAs(page: Page, actor: number, path: string, ready: string) {
   if (!(await connected.isVisible())) await connect.waitFor({ state: "hidden", timeout: 2500 }).catch(() => {});
   if ((await connect.isVisible()) && !(await connected.isVisible())) {
     await connect.click();
-    await page.getByRole("dialog").getByText("Local Anvil", { exact: false }).first().click();
+    await chooseInjectedWallet(page);
   }
   await expect(connected).toBeVisible();
 }
@@ -345,7 +350,8 @@ test("V1 discovery, portfolio routes and visual guides", async ({ page, baseURL 
     .toBeGreaterThan(0);
   await capture(page, "guide");
   await page.goto("/docs/economics");
-  await expect(page.getByRole("heading", { name: "Nine economic outcomes" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Economics", exact: true })).toBeVisible();
+  await expect(page.locator("main table tbody tr")).toHaveCount(9);
 });
 
 test("Create an Action, fill one of three units, edit remaining escrow, execute and cancel", async ({
@@ -759,4 +765,133 @@ test("Sepolia wallet inventory · load more ERC721s and preserve selection", asy
   await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   expect(alchemy.size).toBe(0);
+});
+
+test("Build a call without a wallet, grant it permission and buy and use it from a second account", async ({
+  page,
+  baseURL,
+}) => {
+  const colorPath = process.env.MARKET_NATIVE_COLOR_ARTIFACT;
+  test.skip(!manifestPath || !colorPath, "Requires the disposable deployment and ColorField artifact");
+  expect(["localhost", "127.0.0.1"]).toContain(new URL(baseURL!).hostname);
+  const pub = createPublicClient({
+    chain: foundry,
+    transport: http(rpc),
+    cacheTime: 0,
+    pollingInterval: 150,
+  });
+  expect(await pub.getChainId()).toBe(31337);
+  const manifest = JSON.parse(readFileSync(manifestPath!, "utf8"));
+  const market = getAddress(manifest.contracts.Market.address);
+  expect(keccak256((await pub.getCode({ address: market }))!)).toBe(manifest.contracts.Market.runtimeKeccak);
+  const wallet = createWalletClient({ chain: foundry, transport: http(rpc) });
+  const actors = await wallet.getAddresses();
+  const artist = actors[7]!,
+    buyer = actors[8]!;
+  const artifact = JSON.parse(readFileSync(colorPath!, "utf8"));
+  const deployed = await pub.waitForTransactionReceipt({
+    hash: await wallet.deployContract({
+      account: artist,
+      abi: artifact.abi,
+      bytecode: artifact.bytecode.object,
+    }),
+  });
+  expect(deployed.status).toBe("success");
+  const target = getAddress(deployed.contractAddress!);
+  const field = { address: target, abi: artifact.abi };
+  const payments = await pub.readContract({
+    address: market,
+    abi: native.nativeMarketAbi,
+    functionName: "payments",
+  });
+  const credit = () =>
+    pub.readContract({
+      address: payments,
+      abi: native.nativePaymentsAbi,
+      functionName: "creditOf",
+      args: [artist],
+    });
+  const start = await credit();
+  await inject(page, [artist, buyer]);
+  // The injected Anvil account can reconnect as soon as the site hydrates.
+  await openAs(page, 0, "/create", "Build terms");
+  await page.locator("header").getByRole("button", { name: /^0x/i }).click({ timeout: 10000 });
+  await page.getByRole("dialog").getByRole("button", { name: /disconnect/i }).click({ timeout: 10000 });
+  await expect(button(page, "Connect wallet to review")).toBeVisible();
+  await page.getByLabel("Target contract").fill(target);
+  await page.getByText("Paste contract ABI").click();
+  await page.getByLabel("ABI JSON").fill(JSON.stringify(artifact.abi));
+  await page.getByText("Paste contract ABI").click();
+  const functions = page.getByLabel("Contract function");
+  await functions.selectOption({ label: "paint(uint24 next)" });
+  await page.getByLabel("Source").selectOption("Number");
+  await page.getByLabel("Minimum", { exact: true }).fill("0");
+  await page.getByLabel("Maximum", { exact: true }).fill("16777215");
+  await page.getByLabel("List all units at creation").check();
+  await page.getByLabel("Price per unit (ETH)").fill("0.1");
+  await expect(page.getByText("Holder chooses 0 – 16777215")).toBeVisible();
+  await page.getByRole("heading", { name: "Create an Action" }).scrollIntoViewIfNeeded();
+  await capture(page, "draft");
+  await button(page, "Connect wallet to review").click();
+  await chooseInjectedWallet(page);
+  await expect(functions).toHaveValue("function paint(uint24 next)");
+  const price = page.getByLabel("Price per unit (ETH)");
+  await price.fill("0");
+  await button(page, "Build terms").click();
+  const invalidPrice = page.getByRole("alert").filter({ hasText: "Use a positive price" });
+  await expect(invalidPrice).toBeVisible();
+  await price.fill("0.1");
+  await expect(invalidPrice).toBeHidden();
+  await button(page, "Build terms").click();
+  await button(page, "Back").click();
+  await expect(functions).toHaveValue("function paint(uint24 next)");
+  await button(page, "Build terms").click();
+  await button(page, "Create Action").click();
+  const link = page.getByRole("link", { name: "View Action" });
+  await expect(link).toBeVisible();
+  const path = (await link.getAttribute("href"))!;
+  const id = BigInt(path.split("/").at(-1)!);
+  const action = native.actionAddress(id);
+  await expect(page.getByText(action, { exact: true })).toBeVisible();
+  const assigned = await wallet.writeContract({
+    ...field,
+    account: artist,
+    functionName: "assign",
+    args: [action],
+  });
+  expect((await pub.waitForTransactionReceipt({ hash: assigned })).status).toBe("success");
+  expect(await pub.readContract({ ...field, functionName: "editor" })).toBe(action);
+  await openAs(page, 1, path, "Buy and use");
+  await expect(page.getByText("Raw selector")).toBeVisible();
+  await page.getByText("Add a function declaration").click();
+  const signature = page.getByLabel("Solidity declaration (optional)");
+  await signature.fill("function unrelated(bool flag)");
+  await expect(page.getByText(/Declaration does not match/)).toBeVisible();
+  await signature.fill("function paint(uint24 next)");
+  await page.getByText("View or change declaration").click();
+  await button(page, "Buy and use").click();
+  await expect(page.getByLabel("Beneficiary", { exact: true })).toBeHidden();
+  const choice = page.getByLabel(/Your choice · next/);
+  await choice.fill("16777216");
+  await button(page, "Review").click();
+  await expect(page.getByRole("alert").filter({ hasText: "16777215" })).toBeVisible();
+  await choice.fill("1193046");
+  await expect(page.getByRole("alert").filter({ hasText: "16777215" })).toBeHidden();
+  await capture(page, "buy-use");
+  await button(page, "Review").click();
+  await expect(page.getByText("paint(1193046)", { exact: true })).toBeVisible();
+  expect(await pub.readContract({ ...field, functionName: "color" })).toBe(0xffffff);
+  await button(page, "Confirm").click();
+  await expect(page.getByText(/Transaction confirmed/).first()).toBeVisible();
+  expect(await pub.readContract({ ...field, functionName: "color" })).toBe(0x123456);
+  expect(await credit()).toBe(start + parseEther("0.1"));
+  expect(
+    await pub.readContract({
+      address: market,
+      abi: native.nativeMarketAbi,
+      functionName: "totalSupply",
+      args: [id],
+    }),
+  ).toBe(0n);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });

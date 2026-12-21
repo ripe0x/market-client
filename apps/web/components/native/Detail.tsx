@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useAccount } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { parseAbi, toFunctionSelector, isAddressEqual, type Address } from "viem";
@@ -10,6 +11,9 @@ import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
 import { Button, TokenMedia } from "@/components/ui";
 import { Loading, NotFound } from "@/components/screens";
 import { useApi } from "@/data/hooks";
+import { matchingSignature } from "@/lib/actionInterface";
+import { ActionCall } from "./ActionCall";
+import { useInterface } from "./useInterface";
 import { actionLabel } from "./data";
 import { useMarket } from "./useMarket";
 import { eth, expiry, Terms, Trade, type Context, type Selection } from "./Trade";
@@ -164,20 +168,33 @@ function Book({
 
 export function Detail({ id }: { id: bigint }) {
   const ctx = useMarket();
+  const { chainId } = useAccount();
+  const [manual, setManual] = useState("");
   return (
     <ActionPanel
-      key={ctx.d.chainId + ":" + ctx.d.market + ":" + String(id) + ":" + ctx.account}
+      key={ctx.d.chainId + ":" + ctx.d.market + ":" + String(id) + ":" + ctx.account + ":" + chainId}
+      manual={manual}
+      setManual={setManual}
       ctx={ctx}
       id={id}
     />
   );
 }
 
-function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
+function ActionPanel({
+  ctx,
+  id,
+  manual,
+  setManual,
+}: {
+  ctx: Context;
+  id: bigint;
+  manual: string;
+  setManual: (s: string) => void;
+}) {
   const { account, d } = ctx;
   const { openConnectModal } = useConnectModal();
-  const [selected, setSelected] = useState<Selection>();
-  const [signature, setSignature] = useState("");
+  const [selected, setSelected] = useState<Selection & { signature: string }>();
   const [success, setSuccess] = useState("");
   const [expanded, setExpanded] = useState(false);
   const q = useQuery({
@@ -189,6 +206,7 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
   });
   const info = q.data;
   const nftId = info?.nftId;
+  const lookup = useInterface(nftId === undefined ? info?.spec.target : undefined);
   const meta = useApi<{ name: string | null; image: string | null }>(
     nftId === undefined ? null : "/api/nfts/token?nft=" + info!.spec.target + "&id=" + String(nftId),
   );
@@ -209,6 +227,11 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
       />
     );
   const { spec, action, issuer, live, expired, supply, balance, ownAsk, ownBid, custody, surplus } = info;
+  const published =
+    lookup.data?.runtimeHash === spec.targetHash
+      ? matchingSignature(spec, lookup.data.signatures)
+      : undefined;
+  const signature = manual.trim() || published || "";
   const [seller, ask] = info.ask;
   const [bidder, bid] = info.bid;
   const nft = nftId !== undefined;
@@ -218,7 +241,7 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
   const canBuy = ready && !!ask.orderId && seller.toLowerCase() !== account?.toLowerCase();
   const canSell = ready && held && !!bid.orderId && bidder.toLowerCase() !== account?.toLowerCase();
   const choose = (sel: Selection) => {
-    setSelected(sel);
+    setSelected({ ...sel, signature });
     setSuccess("");
   };
   const purchase = (maker: Address, order: native.NativeOrder) =>
@@ -232,18 +255,24 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
   const title = nft ? meta.data?.name || "NFT #" + String(nftId) : actionLabel(action);
   return (
     <article className={styles.wrap}>
-      <Link className={styles.back} href="/">
-        ← Listings
+      <Link className={styles.back} href={nft ? "/" : "/actions"}>
+        {nft ? "← Listings" : "← Actions"}
       </Link>
       <div className={styles.layout}>
-        <div className={styles.stack}>
-          {nft && meta.data?.image ? <TokenMedia natural src={meta.data.image} alt={title} /> : <Artwork id={id} natural />}
+        <div className={styles.stack + (nft ? "" : " " + styles.art)}>
+          {nft && meta.data?.image ? (
+            <TokenMedia natural src={meta.data.image} alt={title} />
+          ) : (
+            <Artwork id={id} natural />
+          )}
           {nft && !meta.isLoading && !meta.data?.image && (
             <p className={styles.mono}>Action artwork · NFT image unavailable</p>
           )}
-          <p className={styles.mono}>
-            {nft ? <Link href={"/c/" + spec.target}>Collection · {spec.target}</Link> : "Target · " + spec.target}
-          </p>
+          {nft && (
+            <p className={styles.mono}>
+              <Link href={"/c/" + spec.target}>Collection · {spec.target}</Link>
+            </p>
+          )}
           {nft && (
             <p className={styles.mono}>
               NFT #{String(nftId)} · {live ? (custody ? "In custody" : "Custody unconfirmed") : "Used"}
@@ -261,9 +290,46 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
                 : spec.consumable
                   ? "Consumable"
                   : "Reusable"}{" "}
-            · {shortAddress(action)}
+            {(nft || !title.startsWith("Action ")) && " · " + shortAddress(action)}
           </div>
           <h1>{title}</h1>
+          {!nft && (
+            <>
+              <p className={styles.mono}>Target · {spec.target}</p>
+              <ActionCall
+                spec={spec}
+                signature={selected?.signature ?? signature}
+                numberUnit={info.availableCredit !== undefined ? " wei" : ""}
+                origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
+              />
+              {!selected && (
+                <details className={styles.disclosure}>
+                  <summary>
+                    {lookup.isFetching
+                      ? "Looking up function…"
+                      : published || manual.trim()
+                        ? "View or change declaration"
+                        : "Add a function declaration"}
+                  </summary>
+                  <label>
+                    Solidity declaration (optional)
+                    <input
+                      value={manual}
+                      spellCheck={false}
+                      maxLength={4096}
+                      placeholder={published || "function mint(address to, uint256 quantity)"}
+                      onChange={(e) => setManual(e.target.value)}
+                    />
+                  </label>
+                  <p className={styles.hint}>
+                    {manual.trim() && !matchingSignature(spec, [manual])
+                      ? "Declaration does not match. Showing raw arguments."
+                      : "Names describe the call. Check permissions on the target."}
+                  </p>
+                </details>
+              )}
+            </>
+          )}
           {success && (
             <p role="status">
               {success} <Link href="/yours">View yours</Link>
@@ -370,7 +436,11 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
                         size="medium"
                         variant="secondary"
                         onClick={() =>
-                          choose({ kind: "ask", title: own ? "Edit listing" : "List for sale", order: ownAsk })
+                          choose({
+                            kind: "ask",
+                            title: own ? "Edit listing" : "List for sale",
+                            order: ownAsk,
+                          })
                         }
                       >
                         {own ? "Edit listing" : "List for sale"}
@@ -447,7 +517,7 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
               ctx={ctx}
               info={info}
               nftId={nftId}
-              signature={signature}
+              signature={selected.signature}
               selected={selected}
               onBack={() => setSelected(undefined)}
               onDone={(msg) => {
@@ -471,24 +541,20 @@ function ActionPanel({ ctx, id }: { ctx: Context; id: bigint }) {
                 choose={account && ready ? purchase : undefined}
                 hold={account && ready ? hold : undefined}
               />
-              <Book id={id} ctx={ctx} side="bid" sellable={held} choose={account && ready ? accept : undefined} />
+              <Book
+                id={id}
+                ctx={ctx}
+                side="bid"
+                sellable={held}
+                choose={account && ready ? accept : undefined}
+              />
             </div>
           )}
         </details>
       )}
-      <details className={styles.fold} open={!nft}>
+      <details className={styles.fold}>
         <summary>Action terms</summary>
-        {!nft && (
-          <label>
-            Solidity declaration (optional)
-            <input
-              value={signature}
-              placeholder="function paint(uint24 color)"
-              onChange={(e) => setSignature(e.target.value)}
-            />
-          </label>
-        )}
-        <Invocation spec={spec} signature={nft ? deliverySignature : signature} />
+        <Invocation spec={spec} signature={nft ? deliverySignature : (selected?.signature ?? signature)} />
         <Terms spec={spec} />
         <dl className={styles.list}>
           <dt>Action</dt>

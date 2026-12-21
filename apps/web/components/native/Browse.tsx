@@ -85,7 +85,7 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
     if (!i.live) return i.totalSupply === "0" ? "No units left" : when(i.deadline);
     if (i.valuePerUnit !== "0") return amount(i.valuePerUnit) + " to use per unit";
     if (i.deadline !== "0") return "Expires " + when(i.deadline);
-    return i.consumable ? "Consumable" : "Reusable";
+    return i.collection ? "Consumable" : "0 ETH to use";
   }
   const prices = (
     <>
@@ -114,8 +114,13 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
           <small>
             {i.collection
               ? short(i.collection) + " · #" + i.tokenId + (!data?.image ? " · Action artwork" : "")
-              : short(i.target) + " · " + i.selector}
+              : i.selector + " → " + short(i.target)}
           </small>
+          {!i.collection && (
+            <small>
+              {i.consumable ? "Consumable" : "Reusable"} · {i.maxUnits} max per call
+            </small>
+          )}
           {owner && (
             <small>
               {i.balance} held{listing ? " · Listed " + listing.quantity + " × " + amount(listing.price) : ""}

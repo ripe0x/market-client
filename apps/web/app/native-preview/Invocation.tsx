@@ -1,27 +1,9 @@
-import {
-  getAddress,
-  isAddress,
-  isHex,
-  keccak256,
-  parseAbiItem,
-  type AbiFunction,
-  type Hex,
-  type PublicClient,
-} from "viem";
+import { getAddress, isAddress, isHex, keccak256, type AbiFunction, type Hex, type PublicClient } from "viem";
 import { actions, native } from "@market/protocol";
+import { declaration, supported } from "@/lib/actionInterface";
 import styles from "./preview.module.css";
 
 export const deliverySignature = "function transferFrom(address from, address to, uint256 tokenId)";
-
-function declaration(text: string): AbiFunction | undefined {
-  if (!text.trim()) return;
-  try {
-    const item = parseAbiItem(text.trim());
-    if (item.type === "function") return item;
-  } catch {
-    // Partial input during editing. Keep the canonical bytes visible.
-  }
-}
 
 export function Invocation({
   spec,
@@ -42,7 +24,8 @@ export function Invocation({
         <p>Interpreted with the supplied ABI. Check target behavior separately.</p>
       ) : (
         <p>
-          {signature.trim() ? "Declaration incompatible or unsupported. " : ""}Showing the selector and raw words.
+          {signature.trim() ? "Declaration incompatible or unsupported. " : ""}Showing the selector and raw
+          words.
         </p>
       )}
       {call.slots.length > 0 && (
@@ -79,12 +62,12 @@ export function Invocation({
   );
 }
 
-type Input = {
+export type Input = {
   source: "Fixed" | "Self" | "Holder" | "Beneficiary" | "Units" | "Number";
   value: string;
   max: string;
 };
-const blank: Input = { source: "Fixed", value: "", max: "" };
+export const blank: Input = { source: "Fixed", value: "", max: "" };
 export type Creation = { target: string; surplus: string; signature: string; inputs: Input[] };
 export const emptyCreation: Creation = { target: "", surplus: "", signature: "", inputs: [] };
 
@@ -118,7 +101,9 @@ export async function buildTerms(
   pub: PublicClient,
   deployment: native.NativeDeployment,
   form: Creation,
-  options?: Partial<Pick<native.NativeSpec, "consumable" | "deadline" | "valuePerUnit" | "supply" | "maxUnits">>,
+  options?: Partial<
+    Pick<native.NativeSpec, "consumable" | "deadline" | "valuePerUnit" | "supply" | "maxUnits">
+  >,
 ) {
   const fn = declaration(form.signature);
   if (!fn) throw new Error("Enter a Solidity function declaration.");
@@ -145,20 +130,18 @@ export function CreationForm({
   build,
   busy,
   available,
-  customTerms,
 }: {
   form: Creation;
   change: (next: Creation) => void;
   build: () => void;
   busy: boolean;
   available: boolean;
-  customTerms?: boolean;
 }) {
   const fn = declaration(form.signature);
-  const supported = fn && fn.inputs.length <= 8 && fn.inputs.every(({ type }) => actions.argumentKind(type));
+
   return (
     <>
-      {!customTerms && <p>One consumable unit · no expiry · no policy · 0 ETH to use</p>}
+      <p>One consumable unit · no expiry · no policy · 0 ETH to use</p>
       <div className={styles.fields}>
         <label>
           Target contract
@@ -187,81 +170,112 @@ export function CreationForm({
           onChange={(e) => change({ ...form, signature: e.target.value, inputs: [] })}
         />
       </label>
-      {form.signature && !supported && (
+      {form.signature && !supported(fn) && (
         <p>
-          Use a function with up to eight address, bool, uint or fixed bytes inputs. For other layouts use the raw
-          specification.
+          Use a function with up to eight address, bool, uint or fixed bytes inputs. For other layouts use the
+          raw specification.
         </p>
       )}
-      {supported &&
-        fn.inputs.map(({ type, name }, i) => {
-          const input = form.inputs[i] ?? blank;
-          const kind = actions.argumentKind(type);
-          const update = (patch: Partial<Input>) => {
-            const inputs = form.inputs.slice();
-            inputs[i] = { ...input, ...patch };
-            change({ ...form, inputs });
-          };
-          return (
-            <fieldset key={i} className={styles.argument} disabled={busy}>
-              <legend>
-                {name || "Argument " + (i + 1)} · {type}
-              </legend>
-              <div className={styles.fields}>
-                <label>
-                  Source
-                  <select
-                    value={input.source}
-                    onChange={(e) => {
-                      const source = e.target.value as Input["source"];
-                      update(
-                        kind === "bool" && source === "Number"
-                          ? { source, value: "0", max: "1" }
-                          : { ...blank, source },
-                      );
-                    }}
-                  >
-                    <option>Fixed</option>
-                    {kind === "address" && (
-                      <>
-                        <option>Self</option>
-                        <option>Holder</option>
-                        <option>Beneficiary</option>
-                      </>
-                    )}
-                    {(kind === "uint" || kind === "bool") && <option>Number</option>}
-                    {kind === "uint" && <option>Units</option>}
-                  </select>
-                </label>
-                {input.source === "Fixed" && (
-                  <label>
-                    Literal value
-                    <input
-                      placeholder={type === "bool" ? "true or false" : type}
-                      value={input.value}
-                      onChange={(e) => update({ value: e.target.value })}
-                    />
-                  </label>
-                )}
-                {input.source === "Number" && (
-                  <>
-                    <label>
-                      Minimum
-                      <input value={input.value} onChange={(e) => update({ value: e.target.value })} />
-                    </label>
-                    <label>
-                      Maximum
-                      <input value={input.max} onChange={(e) => update({ max: e.target.value })} />
-                    </label>
-                  </>
-                )}
-              </div>
-            </fieldset>
-          );
-        })}
-      <button disabled={!available || busy || !supported || !form.target || !form.surplus} onClick={build}>
+      {supported(fn) && <ArgumentFields fn={fn} form={form} change={change} busy={busy} />}
+      <button
+        disabled={!available || busy || !supported(fn) || !form.target || !form.surplus}
+        onClick={build}
+      >
         Build terms
       </button>
     </>
   );
+}
+
+export function ArgumentFields({
+  fn,
+  form,
+  change,
+  busy,
+}: {
+  fn: AbiFunction;
+  form: Creation;
+  change: (next: Creation) => void;
+  busy: boolean;
+}) {
+  return fn.inputs.map(({ type, name }, i) => {
+    const input = form.inputs[i] ?? blank;
+    const kind = actions.argumentKind(type);
+    const update = (patch: Partial<Input>) => {
+      const inputs = form.inputs.slice();
+      inputs[i] = { ...input, ...patch };
+      change({ ...form, inputs });
+    };
+    return (
+      <fieldset key={i} className={styles.argument} disabled={busy}>
+        <legend>
+          {name || "Argument " + (i + 1)} · {type}
+        </legend>
+        <div className={styles.fields}>
+          <label>
+            Source
+            <select
+              value={input.source}
+              onChange={(e) => {
+                const source = e.target.value as Input["source"];
+                update(
+                  kind === "bool" && source === "Number"
+                    ? { source, value: "0", max: "1" }
+                    : { ...blank, source },
+                );
+              }}
+            >
+              <option>Fixed</option>
+              {kind === "address" && (
+                <>
+                  <option value="Self">Action address</option>
+                  <option value="Holder">Holder address</option>
+                  <option value="Beneficiary">Beneficiary</option>
+                </>
+              )}
+              {(kind === "uint" || kind === "bool") && (
+                <option
+                  value="Number"
+                  disabled={form.inputs.some((v, index) => index !== i && v?.source === "Number")}
+                >
+                  Number range
+                </option>
+              )}
+              {kind === "uint" && <option value="Units">Units used</option>}
+            </select>
+          </label>
+          {input.source === "Fixed" && (
+            <label>
+              Literal value
+              {kind === "bool" ? (
+                <select value={input.value} onChange={(e) => update({ value: e.target.value })}>
+                  <option value="">Choose a value</option>
+                  <option>true</option>
+                  <option>false</option>
+                </select>
+              ) : (
+                <input
+                  placeholder={type}
+                  value={input.value}
+                  onChange={(e) => update({ value: e.target.value })}
+                />
+              )}
+            </label>
+          )}
+          {input.source === "Number" && (
+            <>
+              <label>
+                Minimum
+                <input value={input.value} onChange={(e) => update({ value: e.target.value })} />
+              </label>
+              <label>
+                Maximum
+                <input value={input.max} onChange={(e) => update({ max: e.target.value })} />
+              </label>
+            </>
+          )}
+        </div>
+      </fieldset>
+    );
+  });
 }

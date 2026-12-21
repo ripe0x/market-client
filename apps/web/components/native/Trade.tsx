@@ -1,9 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { erc721Abi, formatEther, getAddress, isAddress, parseEventLogs, zeroAddress, type Address } from "viem";
+import {
+  erc721Abi,
+  formatEther,
+  getAddress,
+  isAddress,
+  maxUint256,
+  parseEventLogs,
+  zeroAddress,
+  type Address,
+} from "viem";
 import { native } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
+import { controls } from "@/lib/actionInterface";
 import { Button } from "@/components/ui";
 import type { useMarket } from "./useMarket";
 import { amount as parseAmount, executionAbi } from "./listing";
@@ -118,7 +128,13 @@ export function Trade({
   const [price, setPrice] = useState(pricing && order?.orderId ? formatEther(order.price) : "");
   const [recipient, setRecipient] = useState(kind === "transfer" ? "" : account.toString());
   const withdraw = using && availableCredit !== undefined;
-  const [number, setNumber] = useState(withdraw ? "" : String(spec.minNumber));
+  const call = controls(spec, signature);
+  const bounds = withdraw
+    ? eth(spec.minNumber) + " to " + eth(spec.maxNumber)
+    : String(spec.minNumber) + " to " + String(spec.maxNumber);
+  const [number, setNumber] = useState(
+    withdraw || spec.minNumber !== spec.maxNumber ? "" : String(spec.minNumber),
+  );
   const [units, setUnits] = useState("1");
   const [floor, setFloor] = useState("");
   const [review, setReview] = useState<Review>();
@@ -135,7 +151,14 @@ export function Trade({
     native.positive(quantity);
     const operation = (op: native.NativeOperation) => native.planNativeOperation(pub, d, account, op);
     const destination = recipientNeeded ? validAddress(recipient) : account;
-    const n = withdraw ? amount(number) : native.uintText(number);
+    const n = !using ? 0n : withdraw ? amount(number) : native.uintText(number);
+    if (using && (n < spec.minNumber || n > spec.maxNumber))
+      throw new Error("Enter a value from " + bounds + ".");
+    if (using) {
+      const count = buying ? native.uintText(units) : quantity;
+      if (!count || count > spec.maxUnits || count > quantity || (!buying && count > (info.balance ?? 0n)))
+        throw new Error("Check the units to use against your quantity and the per-call limit.");
+    }
     let proceedsBlock: bigint | undefined;
     let plan: native.NativePlan;
     let minimum: bigint | undefined;
@@ -175,7 +198,16 @@ export function Trade({
       });
       const net = payouts.reduce((acc, p) => acc - p.amount, gross);
       if (net < 0n) throw new Error("Deductions exceed the price.");
-      const deductions = await native.nativeDeductions(pub, d, action, quantity, gross, net, account, blockNumber);
+      const deductions = await native.nativeDeductions(
+        pub,
+        d,
+        action,
+        quantity,
+        gross,
+        net,
+        account,
+        blockNumber,
+      );
       minimum = floor ? amount(floor) : net / quantity;
       if (minimum * quantity > net) throw new Error("Expected proceeds are below your minimum.");
       plan = { ...(await operation({ kind, id, quantity, price: rate, minNet: minimum })), net, deductions };
@@ -255,7 +287,8 @@ export function Trade({
           plan.net !== saved.net ||
           plan.refund !== saved.refund ||
           plan.deductions?.some(
-            (p, i) => p.amount !== saved.deductions?.[i]?.amount || p.recipient !== saved.deductions[i]!.recipient,
+            (p, i) =>
+              p.amount !== saved.deductions?.[i]?.amount || p.recipient !== saved.deductions[i]!.recipient,
           ) ||
           plan.deductions?.length !== saved.deductions?.length
         ) {
@@ -301,8 +334,28 @@ export function Trade({
   }
 
   const plan = review?.plan;
+  let unitCount = 0n;
+  if (using) {
+    try {
+      unitCount = native.uintText(buying ? units : qty);
+    } catch {
+      // The input can be incomplete until review.
+    }
+  }
+  const unitsText = String(unitCount);
+  const beneficiary = (
+    <label>
+      {kind === "transfer" ? "Recipient" : call.label("Beneficiary", "Beneficiary")}
+      <input
+        spellCheck={false}
+        disabled={busy}
+        value={recipient}
+        onChange={(e) => setRecipient(e.target.value)}
+      />
+    </label>
+  );
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} onChangeCapture={!review && error ? () => setError("") : undefined}>
       <h2>{title}</h2>
       {maker && (
         <p>
@@ -315,11 +368,14 @@ export function Trade({
         </p>
       )}
       {kind === "buy" && (
-        <p>You acquire units. Payment can settle while delivery is paused. A later failure gives no refund.</p>
+        <p>
+          You acquire units. Payment can settle while delivery is paused. A later failure gives no refund.
+        </p>
       )}
       {kind === "bid" && (
         <p>
-          Your ETH stays in escrow until the offer fills or you cancel. You acquire units, not immediate delivery.
+          Your ETH stays in escrow until the offer fills or you cancel. You acquire units, not immediate
+          delivery.
         </p>
       )}
       {kind === "replaceBid" && (
@@ -359,9 +415,9 @@ export function Trade({
       )}
       {!review ? (
         <>
-          {showAmount && spec.supply > 1n && (
+          {showAmount && (kind === "use" ? spec.maxUnits : spec.supply) > 1n && (
             <label>
-              Quantity
+              {kind === "use" ? call.label("Units", "Units to use") : "Quantity"}
               <input
                 disabled={busy}
                 inputMode="numeric"
@@ -403,9 +459,9 @@ export function Trade({
               </label>
             </details>
           )}
-          {kind === "useOnBuy" && spec.supply > 1n && (
+          {kind === "useOnBuy" && spec.maxUnits > 1n && (
             <label>
-              Units to use now
+              {call.label("Units", "Units to use now")}
               <input
                 disabled={busy}
                 inputMode="numeric"
@@ -414,20 +470,26 @@ export function Trade({
               />
             </label>
           )}
-          {recipientNeeded && (
-            <label>
-              {kind === "transfer" ? "Recipient" : "Beneficiary"}
-              <input
-                spellCheck={false}
-                disabled={busy}
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-              />
-            </label>
-          )}
+          {recipientNeeded &&
+            (kind === "transfer" || call.beneficiaries.length ? (
+              beneficiary
+            ) : (
+              <details className={styles.disclosure}>
+                <summary>Optional beneficiary</summary>
+                <p className={styles.hint}>
+                  The target call omits this address. A policy or receipt can still use it.
+                </p>
+                {beneficiary}
+              </details>
+            ))}
           {withdraw && (
             <label>
               Withdrawal amount (ETH)
+              {spec.maxNumber < maxUint256 ? (
+                <span>{bounds}</span>
+              ) : (
+                spec.minNumber > 0n && <span>Minimum {eth(spec.minNumber)}</span>
+              )}
               <input
                 disabled={busy}
                 inputMode="decimal"
@@ -436,20 +498,52 @@ export function Trade({
               />
             </label>
           )}
-          {using && !withdraw && spec.words.some((w) => w.source === 5) && (
+          {using && !withdraw && call.number && spec.minNumber !== spec.maxNumber && (
             <label>
-              Number · {String(spec.minNumber)} to {String(spec.maxNumber)}
-              <input disabled={busy} value={number} onChange={(e) => setNumber(e.target.value)} />
+              {call.label("Number", "Your choice")} · {bounds}
+              {call.number.type === "bool" ? (
+                <select value={number} disabled={busy} onChange={(e) => setNumber(e.target.value)}>
+                  <option value="">Choose a value</option>
+                  <option value="0">False (0)</option>
+                  <option value="1">True (1)</option>
+                </select>
+              ) : (
+                <input
+                  disabled={busy}
+                  inputMode="numeric"
+                  value={number}
+                  onChange={(e) => setNumber(e.target.value)}
+                />
+              )}
             </label>
+          )}
+          {using && nftId === undefined && (
+            <div className={styles.row}>
+              <span>
+                {spec.consumable ? "Consumes " : "Reuses "}
+                {unitCount ? unitsText : "—"} of up to {String(spec.maxUnits)} per call
+              </span>
+              <strong>
+                {unitCount > 0n && unitCount <= spec.maxUnits
+                  ? eth(unitCount * spec.valuePerUnit) + " to use"
+                  : "Check quantity"}
+              </strong>
+            </div>
           )}
         </>
       ) : (
         <>
           <dl className={styles.list}>
-            {showAmount && (
+            {showAmount && kind !== "use" && (
               <>
                 <dt>Quantity</dt>
                 <dd>{qty}</dd>
+              </>
+            )}
+            {using && (
+              <>
+                <dt>{spec.consumable ? "Units consumed" : "Units reused"}</dt>
+                <dd>{unitsText}</dd>
               </>
             )}
             {pricing && (
@@ -466,7 +560,7 @@ export function Trade({
             )}
             {recipientNeeded && (
               <>
-                <dt>Recipient</dt>
+                <dt>{kind === "transfer" ? "Recipient" : "Beneficiary"}</dt>
                 <dd>{recipient}</dd>
               </>
             )}
@@ -567,7 +661,12 @@ export function Trade({
           )}
           {needsAcknowledgment && (
             <label className={styles.check}>
-              <input type="checkbox" checked={ack} disabled={busy} onChange={(e) => setAck(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={ack}
+                disabled={busy}
+                onChange={(e) => setAck(e.target.checked)}
+              />
               {expiringPurchase
                 ? "I understand expiry can permanently lock assets without a refund."
                 : "I approve a zero minimum. I may receive nothing."}

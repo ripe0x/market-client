@@ -4,33 +4,38 @@ import { useState } from "react";
 import { parseAbi, parseEventLogs, zeroAddress } from "viem";
 import { native } from "@market/protocol";
 import { Button } from "@/components/ui";
-import { ConnectWallet } from "@/components/screens";
-import { buildTerms, CreationForm, emptyCreation, Invocation } from "@/app/native-preview/Invocation";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { useAccount } from "wagmi";
+import { declaration, supported } from "@/lib/actionInterface";
+import { FunctionPicker, type Draft } from "./FunctionPicker";
+import { DraftCall } from "./ActionCall";
+import { buildTerms, emptyCreation, Invocation } from "@/app/native-preview/Invocation";
 import { useMarket } from "./useMarket";
-import { amount, eth, Terms, validAddress, type Context } from "./Trade";
+import { amount, eth, Terms, validAddress } from "./Trade";
 import styles from "./Action.module.css";
 
 const eventAbi = parseAbi([
   "event Created(uint256 indexed id,address indexed issuer,address indexed owner,bytes32 commitment)",
 ]);
 
-export function Create() {
-  const ctx = useMarket();
-  if (!ctx.account) return <ConnectWallet to="create an Action" />;
-  return <Editor key={ctx.account} ctx={ctx} />;
-}
-
 type Issue = {
   op: Extract<native.NativeOperation, { kind: "create" | "createAndAsk" }>;
+  account: string;
   gas: bigint;
   prepared: bigint;
   simulated: bigint;
 };
 
-function Editor({ ctx }: { ctx: Context }) {
+export function Create() {
+  const ctx = useMarket();
+  const { openConnectModal } = useConnectModal();
+  const { chainId } = useAccount();
   const { account, pub, d, pending } = ctx;
-  const [form, change] = useState({ ...emptyCreation, surplus: String(account) });
-  const [owner, setOwner] = useState<string>(account!);
+  const [draft, change] = useState<Draft>({ ...emptyCreation, abi: "" });
+  const [holder, setOwner] = useState<string>();
+  const [surplus, setSurplus] = useState<string>();
+  const owner = holder ?? account ?? "";
+  const form = { ...draft, surplus: surplus ?? account ?? "" };
   const [raw, setRaw] = useState(false);
   const [json, setJson] = useState("");
   const [supply, setSupply] = useState("1");
@@ -43,12 +48,14 @@ function Editor({ ctx }: { ctx: Context }) {
   const [ack, setAck] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [issue, setIssue] = useState<Issue>();
+  const [review, setIssue] = useState<Issue>();
+  const issue = review && review.account === account && chainId === d.chainId ? review : undefined;
   const [created, setCreated] = useState<{ id?: bigint }>();
   const busy = loading || pending;
+  if (review && !issue) setIssue(undefined);
 
   async function prepare() {
-    if (busy) return;
+    if (busy || !account || chainId !== d.chainId) return;
     setLoading(true);
     setError("");
     try {
@@ -63,6 +70,10 @@ function Editor({ ctx }: { ctx: Context }) {
               deadline: deadline ? BigInt(Math.floor(new Date(deadline).getTime() / 1000)) : 0n,
             })
           ).spec;
+      if (!raw && form.runtimeHash && spec.targetHash !== form.runtimeHash)
+        throw new Error(
+          "The contract code differs from the selected ABI. Check the target and choose the function again.",
+        );
       if (listing && spec.policy !== zeroAddress)
         throw new Error("Create first and read the policy deductions before listing.");
       const floor = listing ? amount(price) : 0n;
@@ -75,11 +86,17 @@ function Editor({ ctx }: { ctx: Context }) {
         price: floor,
         minNet: floor,
       };
-      if (listing && op.owner.toLowerCase() !== account!.toLowerCase())
+      if (listing && op.owner.toLowerCase() !== account.toLowerCase())
         throw new Error("Only list for your own wallet. Issue to another holder without a listing.");
-      const plan = await native.planNativeOperation(pub, d, account!, op);
+      const plan = await native.planNativeOperation(pub, d, account, op);
       const sim = await native.simulateNative(pub, d, plan.call);
-      setIssue({ op, gas: sim.estimatedGas, prepared: plan.call.blockNumber, simulated: sim.blockNumber });
+      setIssue({
+        op,
+        account,
+        gas: sim.estimatedGas,
+        prepared: plan.call.blockNumber,
+        simulated: sim.blockNumber,
+      });
       setAck(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Check the supplied terms.");
@@ -89,15 +106,18 @@ function Editor({ ctx }: { ctx: Context }) {
   }
 
   async function create() {
-    if (!issue || busy) return;
+    if (!issue || busy || !account) return;
     setError("");
     try {
-      const receipt = await ctx.run(() => native.planNativeOperation(pub, d, account!, issue.op), "Create Action");
+      const receipt = await ctx.run(
+        () => native.planNativeOperation(pub, d, account, issue.op),
+        "Create Action",
+      );
       const logs = parseEventLogs({ abi: eventAbi, eventName: "Created", logs: receipt.logs });
       const created = logs.find(
         (l) =>
           l.address.toLowerCase() === d.market.toLowerCase() &&
-          l.args.issuer.toLowerCase() === account!.toLowerCase() &&
+          l.args.issuer.toLowerCase() === account.toLowerCase() &&
           l.args.owner.toLowerCase() === issue.op.owner.toLowerCase(),
       );
       setCreated({ id: created?.args.id });
@@ -106,13 +126,45 @@ function Editor({ ctx }: { ctx: Context }) {
     }
   }
 
+  const editing = !issue && !created;
   return (
-    <section className={styles.editor}>
-      <div className={styles.kicker}>Market · V1</div>
-      <h1>Create an Action</h1>
+    <section className={styles.editor + (editing ? " " + styles.composer : "")}>
+      <header className={styles.heading}>
+        <h1>Create an Action</h1>
+        {editing && (
+          <div className={styles.tabs} role="group" aria-label="Definition">
+            <button
+              disabled={busy}
+              aria-pressed={!raw}
+              onClick={() => {
+                setRaw(false);
+                setError("");
+              }}
+            >
+              Function
+            </button>
+            <button
+              disabled={busy}
+              aria-pressed={raw}
+              onClick={() => {
+                setRaw(true);
+                setError("");
+              }}
+            >
+              Spec JSON
+            </button>
+          </div>
+        )}
+      </header>
       {created ? (
         <>
           <p role="status">Transaction confirmed. Verify the terms before granting the Action permission.</p>
+          {created.id && (
+            <dl className={styles.list}>
+              <dt>Action address</dt>
+              <dd>{native.actionAddress(created.id)}</dd>
+            </dl>
+          )}
           <Button size="medium" href={created.id ? "/action/" + String(created.id) : "/yours"}>
             {created.id ? "View Action" : "View yours"}
           </Button>
@@ -154,9 +206,14 @@ function Editor({ ctx }: { ctx: Context }) {
           </dl>
           {issue.op.spec.deadline > 0n && (
             <label className={styles.check}>
-              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} disabled={busy} />I
-              understand expiry gives no refund. Without independent recovery I accept that assets held by this
-              Action can be locked forever.
+              <input
+                type="checkbox"
+                checked={ack}
+                onChange={(e) => setAck(e.target.checked)}
+                disabled={busy}
+              />
+              I understand expiry gives no refund. Without independent recovery I accept that assets held by
+              this Action can be locked forever.
             </label>
           )}
           <div className={styles.actions}>
@@ -182,72 +239,71 @@ function Editor({ ctx }: { ctx: Context }) {
           </div>
         </>
       ) : (
-        <>
-          <p>
-            Define a single call from a permanent address. Your target must grant permission separately. For NFT
-            custody, <a href="/sell">list an NFT</a>.
-          </p>
-          <label>
-            Definition
-            <select
-              disabled={busy}
-              value={raw ? "json" : "function"}
-              onChange={(e) => {
-                setRaw(e.target.value === "json");
-                setError("");
-              }}
-            >
-              <option value="function">Solidity function</option>
-              <option value="json">Complete specification (JSON)</option>
-            </select>
-          </label>
-          <label>
-            Initial holder
-            <input value={owner} onChange={(e) => setOwner(e.target.value)} disabled={busy} />
-          </label>
-          {!raw && (
-            <>
-              <div className={styles.fields}>
-                <label>
-                  Supply
-                  <input
-                    disabled={busy}
-                    inputMode="numeric"
-                    value={supply}
-                    onChange={(e) => setSupply(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Maximum per call
-                  <input
-                    disabled={busy}
-                    inputMode="numeric"
-                    value={limit}
-                    onChange={(e) => setLimit(e.target.value)}
-                  />
-                </label>
-              </div>
-              <label>
-                Use
-                <select
-                  disabled={busy}
-                  value={consumable ? "once" : "repeat"}
-                  onChange={(e) => setConsumable(e.target.value === "once")}
-                >
-                  <option value="once">Consume units on use</option>
-                  <option value="repeat">Reusable units</option>
-                </select>
-              </label>
-              <div className={styles.fields}>
-                <label>
-                  Cost per unit used (ETH)
-                  <input
-                    disabled={busy}
-                    inputMode="decimal"
-                    value={cost}
-                    onChange={(e) => setCost(e.target.value)}
-                  />
-                </label>
+        <div className={styles.workspace} onChangeCapture={error ? () => setError("") : undefined}>
+          <div className={styles.stack}>
+            <div className={styles.group}>
+              <h2>{raw ? "Specification" : "Contract"}</h2>
+              {raw ? (
+                <>
+                  <label>
+                    V1 specification
+                    <textarea
+                      rows={14}
+                      spellCheck={false}
+                      disabled={busy}
+                      value={json}
+                      onChange={(e) => setJson(e.target.value)}
+                    />
+                  </label>
+                  <p>Use strings for integers except word sources. Include code hashes and policy data.</p>
+                </>
+              ) : (
+                <FunctionPicker form={form} change={change} busy={busy} />
+              )}
+            </div>
+            {!raw && (
+              <div className={styles.group}>
+                <h2>Use</h2>
+                <div className={styles.fields}>
+                  <label>
+                    Supply
+                    <input
+                      disabled={busy}
+                      inputMode="numeric"
+                      value={supply}
+                      onChange={(e) => setSupply(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Maximum per call
+                    <input
+                      disabled={busy}
+                      inputMode="numeric"
+                      value={limit}
+                      onChange={(e) => setLimit(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Unit behavior
+                    <select
+                      disabled={busy}
+                      value={consumable ? "once" : "repeat"}
+                      onChange={(e) => setConsumable(e.target.value === "once")}
+                    >
+                      <option value="once">Consume on use</option>
+                      <option value="repeat">Reusable</option>
+                    </select>
+                  </label>
+                  <label>
+                    Cost per unit used (ETH)
+                    <input
+                      disabled={busy}
+                      inputMode="decimal"
+                      value={cost}
+                      onChange={(e) => setCost(e.target.value)}
+                    />
+                  </label>
+                </div>
                 <label>
                   Expiry (optional, local time)
                   <input
@@ -258,53 +314,104 @@ function Editor({ ctx }: { ctx: Context }) {
                   />
                 </label>
               </div>
-            </>
-          )}
-          <label className={styles.check}>
-            <input
-              disabled={busy}
-              type="checkbox"
-              checked={listing}
-              onChange={(e) => setListing(e.target.checked)}
-            />
-            List all units at creation
-          </label>
-          {listing && (
-            <label>
-              Price per unit (ETH)
-              <input
-                disabled={busy}
-                inputMode="decimal"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
-            </label>
-          )}
-          {raw ? (
-            <>
+            )}
+            <div className={styles.group}>
+              <h2>Ownership</h2>
               <label>
-                V1 specification
-                <textarea
-                  rows={12}
-                  spellCheck={false}
+                Initial holder
+                <input
+                  placeholder="Your wallet"
+                  value={owner}
+                  onChange={(e) => setOwner(e.target.value)}
                   disabled={busy}
-                  value={json}
-                  onChange={(e) => setJson(e.target.value)}
                 />
               </label>
-              <p>
-                Encode integers as strings except word sources. Include all terms, code hashes and policy data.
-              </p>
-              <Button size="medium" disabled={busy} onClick={prepare}>
+              {!raw && (
+                <label>
+                  Surplus recipient
+                  <input
+                    placeholder="Your wallet"
+                    value={form.surplus}
+                    onChange={(e) => setSurplus(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+              )}
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={listing}
+                  onChange={(e) => setListing(e.target.checked)}
+                />
+                List all units at creation
+              </label>
+              {listing && (
+                <label>
+                  Price per unit (ETH)
+                  <input
+                    disabled={busy}
+                    inputMode="decimal"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+          <aside className={styles.preview}>
+            <h2>Preview</h2>
+            {raw ? (
+              <p>Build the terms to inspect the complete call.</p>
+            ) : (
+              <>
+                <DraftCall form={form} />
+                <dl className={styles.list}>
+                  <dt>Supply</dt>
+                  <dd>
+                    {supply || "—"} {consumable ? "consumable" : "reusable"}
+                  </dd>
+                  <dt>Per call</dt>
+                  <dd>Up to {limit || "—"}</dd>
+                  <dt>Use cost</dt>
+                  <dd>{cost || "—"} ETH per unit</dd>
+                  <dt>Expires</dt>
+                  <dd>{deadline ? deadline.replace("T", " ") + " local" : "Never"}</dd>
+                  <dt>Listing</dt>
+                  <dd>{listing ? (price || "—") + " ETH per unit" : "Unlisted"}</dd>
+                </dl>
+              </>
+            )}
+            <p className={styles.hint}>
+              The Action calls the target from its own address. Grant any required permission separately.
+            </p>
+            {listing && <p>Any buyer can use the Action as soon as it has permission.</p>}
+            {!account ? (
+              <Button size="medium" onClick={openConnectModal}>
+                Connect wallet to review
+              </Button>
+            ) : chainId !== d.chainId ? (
+              <p role="alert">Switch to the Market network to review.</p>
+            ) : (
+              <Button
+                size="medium"
+                busy={busy}
+                disabled={
+                  busy || (raw ? !json.trim() : !supported(declaration(form.signature)) || !form.target)
+                }
+                onClick={prepare}
+              >
                 Build terms
               </Button>
-            </>
-          ) : (
-            <CreationForm customTerms form={form} available busy={busy} change={change} build={prepare} />
-          )}
-        </>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <p className={styles.hint}>
+              For NFT custody, <a href="/sell">list an NFT</a>.
+            </p>
+          </aside>
+        </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {!editing && error && <p role="alert">{error}</p>}
     </section>
   );
 }

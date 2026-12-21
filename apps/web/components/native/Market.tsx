@@ -123,7 +123,7 @@ export function Market({ path }: { path: string[] }) {
           Market unavailable. {error}
         </p>
       ) : (
-        <Screen key={address + ":" + path.join("/")} path={path} />
+        <Screen key={(path[0] === "create" || path[0] === "action" ? "" : address) + ":" + path.join("/")} path={path} />
       )}
     </NativeFrame>
   );

@@ -67,8 +67,8 @@ export const amount = (n: string | bigint) => formatEther(BigInt(n)) + " ETH";
 export const short = (s: string) => (s === zeroAddress ? "" : s.slice(0, 6) + "…" + s.slice(-4));
 export function actionLabel(address: Address) {
   if (CHAIN_ID === sepolia.chainId) {
-    for (const role of ["Income", "Rate"] as const)
-      if (sepolia.contracts[role].address.toLowerCase() === address.toLowerCase()) return role;
+    const label = Object.entries(sepolia.contracts).find(([, c]) => c.address.toLowerCase() === address.toLowerCase());
+    if (label) return label[0];
   }
   return "Action " + short(address);
 }

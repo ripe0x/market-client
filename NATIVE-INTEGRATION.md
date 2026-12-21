@@ -81,6 +81,14 @@ Wallet → NFT approval → NFTListings.list → Action holds NFT → seller hol
 
 For multiple calls the wallet must report atomic support and the node must simulate the full bundle. Otherwise choose separate transactions. An approval may survive a failed listing. Reconcile current custody and outstanding orders before resuming. A confirmed batch of listings is separate from a batch of ERC1155 transfers.
 
+## Create and use a generic Action
+
+Open `/create` before connecting a wallet. Enter a target and choose a compatible function, paste an ABI array, or enter a Solidity declaration. Set the source of each argument, supply, use limit, cost and expiry. Connect to review permanent terms and simulate issuance. A target that checks the caller must grant permission to the **Action address**. Creating or listing the Action cannot grant that permission.
+
+On Sepolia the picker uses the published deployment ABIs where available. For other public targets on Sepolia or Ethereum, `/api/contract-abi` sends only the chain and target address to [Sourcify](https://docs.sourcify.dev/docs/api/#contract-lookup). Local chain lookups stay local. Pasted ABIs and declarations stay in the browser. Selecting a fetched function binds the lookup's runtime hash to the code checked at review. A proxy can change behavior while its own code remains identical.
+
+Open `/action/<id>` with any V1 Action. The spec determines the controls. Repeated beneficiary and unit arguments share their inputs. A single allowed number is fixed. The page adds names only when a declaration matches the complete call rule. For missing or ambiguous matches it shows the selector and raw arguments. The holder can supply a declaration. No ABI is needed to use the Action.
+
 ## Read-only inspector
 
 The protocol module is packages/protocol/src/native.ts. It binds reads to explicit chain ID, Market address and deployed runtime hash, anchors reads to a fresh uncached block, reads canonical action provenance and exact terms, and distinguishes unknown external authority from a passing required policy.
@@ -210,7 +218,7 @@ Use a fresh chain 31337 at `http://127.0.0.1:18545` with the canonical private d
 
 ### Signing application checks
 
-After the native lifecycle fixture, run `pnpm --filter @market/indexer exec vitest run test/v1-local.test.ts` with `V1_INDEXER_URL` pointing to the indexer. Run before any other chain writes. For the signed journeys also set `MARKET_NATIVE_ARTIST_PRINT_ARTIFACT` to the ArtistPrint artifact from the frozen repository's `test/market/Collect.t.sol`. Run the browser cases together with `pnpm --filter @market/web exec playwright test e2e/native-preview.spec.ts e2e/v1-market.spec.ts --workers=1` on the private local services. The inspector tests are read-only. The V1 application tests use unlocked local accounts on chain 31337. No private keys are needed in the browser. The provider does not claim atomic batching support.
+After the native lifecycle fixture, run `pnpm --filter @market/indexer exec vitest run test/v1-local.test.ts` with `V1_INDEXER_URL` pointing to the indexer. Run before any other chain writes. For the signed journeys also set `MARKET_NATIVE_ARTIST_PRINT_ARTIFACT` to the ArtistPrint artifact from the frozen repository's `test/market/Collect.t.sol`. Set `MARKET_NATIVE_COLOR_ARTIFACT` to the compiled `ColorField.sol/ColorField.json` from `examples/market/ColorField.sol` to include the two-wallet generic purchase and use case. Run the browser cases together with `pnpm --filter @market/web exec playwright test e2e/native-preview.spec.ts e2e/v1-market.spec.ts --workers=1` on the private local services. The inspector tests are read-only. The V1 application tests use unlocked local accounts on chain 31337. No private keys are needed in the browser. The provider does not claim atomic batching support.
 
 ### Things that don't make sense
 
