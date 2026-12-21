@@ -89,6 +89,26 @@ On Sepolia the picker uses the published deployment ABIs where available. For ot
 
 Open `/action/<id>` with any V1 Action. The spec determines the controls. Repeated beneficiary and unit arguments share their inputs. A single allowed number is fixed. The page adds names only when a declaration matches the complete call rule. For missing or ambiguous matches it shows the selector and raw arguments. The holder can supply a declaration. No ABI is needed to use the Action.
 
+## Try the print studio locally
+
+Use the private V1 deployment and indexer described below. Keep the standard V1 web environment, including the local Market address and runtime hash. This demo uses a standalone Anvil node at `http://127.0.0.1:18545` on chain 31337. Run `forge build examples/market/PrintStudio.sol` in the Market contracts repository first.
+
+From the client root, set `LOCAL_MANIFEST` to the absolute path of the private V1 deployment manifest and `STUDIO_ARTIFACT` to the absolute path of `out/PrintStudio.sol/PrintStudio.json`. The seeder needs a new output file. Keep the resulting fixture for the lifetime of that chain.
+
+```sh
+studio_dir=$(mktemp -d)
+export STUDIO_MANIFEST="$studio_dir/studio.json"
+pnpm --filter @market/protocol exec tsx scripts/print-studio.ts "$LOCAL_MANIFEST" "$STUDIO_ARTIFACT" "$STUDIO_MANIFEST"
+export NEXT_PUBLIC_LOCAL_DEMO="$(cat "$STUDIO_MANIFEST")"
+NEXT_DIST_DIR=.next-studio-local pnpm --filter @market/web exec next dev -H 127.0.0.1 -p 3146
+```
+
+Open [Print studio](http://127.0.0.1:3146/studio). The picker uses three disposable accounts from the local node. The local wallet verifies the node and contract code before sending to Market or Payments. Confirmation submits immediately. Keep this server on loopback. The sample wallet does not handle NFT approvals or external contracts.
+
+Buyer A can buy Ink, set a hue, then list Ink for Buyer B. Try Negative and mint a Print before switching wallets. After B changes the hue, compare the live proof with the earlier print. The studio reads its own artwork and links directly to the generic Action pages. The fixture supplies the three verified call declarations and addresses. A duplicate Action created with identical terms has no authority over this press.
+
+For a scripted pass on a **fresh** studio, run `E2E_BASE_URL=http://127.0.0.1:3146 pnpm --filter @market/web exec playwright test e2e/print-studio.spec.ts --project=desktop` with the same `STUDIO_MANIFEST` exported. This spends local units and leaves two prints and an active resale listing. The test switches to a phone viewport for the second buyer.
+
 ## Read-only inspector
 
 The protocol module is packages/protocol/src/native.ts. It binds reads to explicit chain ID, Market address and deployed runtime hash, anchors reads to a fresh uncached block, reads canonical action provenance and exact terms, and distinguishes unknown external authority from a passing required policy.

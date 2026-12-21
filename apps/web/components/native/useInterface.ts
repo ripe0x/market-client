@@ -1,3 +1,4 @@
+import { demo } from "@/lib/localDemo";
 import { useQuery } from "@tanstack/react-query";
 import { getAddress, isAddress, zeroAddress, type Hex } from "viem";
 import { functionsFromAbi } from "@/lib/actionInterface";
@@ -8,13 +9,17 @@ type ContractInterface = { runtimeHash: Hex; signatures: string[]; source: strin
 
 export function useInterface(target?: string) {
   const address = target && isAddress(target.trim()) ? getAddress(target.trim()) : undefined;
+  const local = address && demo?.target === address ? demo : undefined;
   return useQuery({
     queryKey: ["contract-abi", CHAIN_ID, address],
-    enabled: !!address && address !== zeroAddress && (CHAIN_ID === 1 || CHAIN_ID === 11155111),
+    enabled: !!address && address !== zeroAddress && (!!local || CHAIN_ID === 1 || CHAIN_ID === 11155111),
     staleTime: 3_600_000,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }): Promise<ContractInterface> => {
+      if (local) return {
+        runtimeHash: local.targetHash, signatures: functionsFromAbi(local.functions), source: "Local ABI",
+      };
       const published =
         CHAIN_ID === sepolia.chainId &&
         Object.values(sepolia.contracts).find(

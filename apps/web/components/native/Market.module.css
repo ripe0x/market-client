@@ -471,3 +471,28 @@
     padding-inline: var(--gutter);
   }
 }
+
+.wallet {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  padding: var(--s-8);
+  font-size: var(--t-small);
+  min-width: 0;
+  max-width: 100%;
+}
+.sandbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-8);
+  flex-wrap: wrap;
+  padding: var(--s-12) var(--gutter);
+  border-bottom: 1px solid var(--line);
+  font: 500 var(--t-label)/1.2 var(--font-mono), monospace;
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+}
+.sandbox span {
+  color: var(--ink-2);
+}

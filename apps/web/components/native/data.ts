@@ -1,5 +1,6 @@
 "use client";
 
+import { demo } from "@/lib/localDemo";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type Address, type Hex, isAddressEqual, formatEther, zeroAddress } from "viem";
 import sepolia from "@/public/docs/sepolia.json";
@@ -66,6 +67,8 @@ type Collections = {
 export const amount = (n: string | bigint) => formatEther(BigInt(n)) + " ETH";
 export const short = (s: string) => (s === zeroAddress ? "" : s.slice(0, 6) + "…" + s.slice(-4));
 export function actionLabel(address: Address) {
+  const label = demo?.listings.find(item => item.address.toLowerCase() === address.toLowerCase());
+  if (label) return label.label;
   if (CHAIN_ID === sepolia.chainId) {
     const label = Object.entries(sepolia.contracts).find(([, c]) => c.address.toLowerCase() === address.toLowerCase());
     if (label) return label[0];

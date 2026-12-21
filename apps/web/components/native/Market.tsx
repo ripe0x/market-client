@@ -1,5 +1,6 @@
 "use client";
 
+import { demo } from "@/lib/localDemo";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { CHAIN_ID } from "@/lib/env";
@@ -17,12 +18,14 @@ import { deployment } from "./useMarket";
 import { receiptStart } from "./data";
 import s from "./Market.module.css";
 
+const Studio = dynamic(() => import("./Studio"));
 const Prints = dynamic(() => import("./Prints"));
 
 function Screen({ path }: { path: string[] }) {
   const { address } = useAccount();
   const { openConnectModal } = useConnectModal();
   const [route = "", key = "", token = ""] = path;
+  if (demo && path.length === 1 && route === "studio") return <Studio studio={demo} />;
   if (CHAIN_ID === 11155111 && route === "prints" && path.length <= 2)
     return <Prints collection={key} />;
   if (path.length <= 1) {

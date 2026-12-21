@@ -1,5 +1,7 @@
 "use client";
 
+import { useAccount } from "wagmi";
+import { actorKey, demo } from "@/lib/localDemo";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -62,6 +64,24 @@ function Search() {
   );
 }
 
+function WalletPicker() {
+  const { address, isConnecting, isReconnecting } = useAccount();
+  return (
+    <select
+      className={s.wallet}
+      aria-label="Local test wallet"
+      value={address ?? ""}
+      onChange={e => {
+        sessionStorage.setItem(actorKey, e.target.value);
+        location.reload();
+      }}
+    >
+      <option disabled value="">{isConnecting || isReconnecting ? "Connecting…" : "Check Anvil"}</option>
+      {demo!.wallets.map(w => <option key={w.address} value={w.address}>{w.name} · {short(w.address)}</option>)}
+    </select>
+  );
+}
+
 export function NativeFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/^\/v1(?=\/|$)/, "") || "/";
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
@@ -83,7 +103,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <ConnectButton.Custom>
+            {demo ? <WalletPicker /> : <ConnectButton.Custom>
               {({ mounted, account, chain, openChainModal, openAccountModal, openConnectModal }) =>
                 !mounted || !account || !chain ? (
                   <Button disabled={!mounted} onClick={openConnectModal}>
@@ -97,10 +117,16 @@ export function NativeFrame({ children }: { children: ReactNode }) {
                   </Button>
                 )
               }
-            </ConnectButton.Custom>
+            </ConnectButton.Custom>}
           </>
         )}
       </header>
+      {demo && (
+        <div className={s.sandbox}>
+          <Link href="/studio">Print studio ↗</Link>
+          <span>Local Anvil · Test ETH only</span>
+        </div>
+      )}
       <main className="page">{children}</main>
       <footer className={s.bottom}>
         <Link href="/docs">Market V1 docs</Link>

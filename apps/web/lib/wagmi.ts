@@ -1,3 +1,4 @@
+import { demo, localWallet } from "./localDemo";
 import { createConfig, http } from "wagmi";
 import { mainnet, sepolia } from "wagmi/chains";
 import { connectorsForWallets } from "@rainbow-me/rainbowkit";
@@ -44,7 +45,8 @@ const connectors = connectorsForWallets(
 
 export const wagmiConfig = createConfig({
   chains: [chain],
-  connectors,
+  connectors: demo ? [localWallet(demo)] : connectors,
+  multiInjectedProviderDiscovery: !demo,
   transports: { [chain.id]: http(rpcUrl, { batch: true }) },
   ssr: true,
 });
