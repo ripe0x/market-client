@@ -82,12 +82,20 @@ export const when = (n: string) =>
 
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   if (!INDEXER_URL) throw new Error("Configure the V1 indexer to browse Market.");
-  const r = await fetch(INDEXER_URL.replace(/\/$/, "") + "/v1" + path, { signal, cache: "no-store" });
-  if (!r.ok)
-    throw new Error(
-      r.status === 503 ? "Market is indexing the latest blocks." : "Unable to load the Market index.",
-    );
-  return r.json();
+  // A pending fetch also blocks React Query's next poll. Bound the body read as well.
+  const timeout = AbortSignal.timeout(6_000);
+  const request = AbortSignal.any([signal, timeout]);
+  try {
+    const r = await fetch(INDEXER_URL.replace(/\/$/, "") + "/v1" + path, { signal: request, cache: "no-store" });
+    if (!r.ok)
+      throw new Error(
+        r.status === 503 ? "Market is indexing the latest blocks." : "Unable to load the Market index.",
+      );
+    return await r.json();
+  } catch (error) {
+    if (timeout.aborted && !signal.aborted) throw new Error("The Market index took too long to respond.");
+    throw error;
+  }
 }
 const pageSize = 24;
 export function useBook(filter: Record<string, string>, results: "items" | "activity" | "account") {

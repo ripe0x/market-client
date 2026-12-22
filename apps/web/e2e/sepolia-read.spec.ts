@@ -3,6 +3,29 @@ import sepolia from "../public/docs/sepolia.json" with { type: "json" };
 
 test.skip(process.env.SEPOLIA_READ_UI !== "1", "Needs the Sepolia marketplace and a synced index");
 
+test("listings recover from a hung index request and keep the last snapshot on refresh failure", async ({ page }) => {
+  const listings = /\/v1\?.*\blisted=1\b/;
+  const alert = page.getByRole("alert").filter({ hasText: "Market index" });
+  const snapshot = page.getByText(/Indexed through block \d+/);
+  // Hold the connection open until the client cancels. All successful reads use the live index.
+  await page.route(listings, () => {});
+  await page.goto("/");
+  await expect(alert).toContainText("took too long", { timeout: 18_000 });
+  await expect(page.getByText("No open listings.")).toHaveCount(0);
+  await page.unroute(listings);
+  // The listings poll must recover without reloading the page or pressing Retry.
+  await expect(snapshot).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  const previous = await snapshot.innerText();
+  await page.route(listings, (route) => route.abort("connectionfailed"));
+  await expect(page.getByRole("alert").filter({ hasText: "last successful update" })).toBeVisible();
+  await expect(snapshot).toHaveText(previous);
+  await page.unroute(listings);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "last successful update" })).toHaveCount(0);
+  await expect(snapshot).toBeVisible();
+});
+
 test("Sepolia discovery, Action art, and market history", async ({ page }) => {
   await page.goto("/actions");
   const search = page.getByRole("searchbox");

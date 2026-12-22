@@ -15,17 +15,24 @@ import { Artwork } from "./Detail";
 import { actionLabel, useBook, useToken, useCollections, amount, short, hrefFor, when, type Item } from "./data";
 import s from "./Market.module.css";
 
-function Pager({ q }: { q: ReturnType<typeof useBook> | ReturnType<typeof useCollections> }) {
+type IndexQuery = ReturnType<typeof useBook> | ReturnType<typeof useCollections>;
+
+function IndexError({ q }: { q: IndexQuery }) {
+  if (!q.error || q.isFetchNextPageError) return null;
+  return (
+    <div className={s.notice} role="alert">
+      {q.error.message} {q.data && "Showing the last successful update. "}
+      <button className={s.minor} disabled={q.isFetching} onClick={() => q.refetch()}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
+function Pager({ q }: { q: IndexQuery }) {
   return (
     <>
-      {q.error && (
-        <div className={s.notice} role="alert">
-          {q.error.message}{" "}
-          <button className={s.minor} onClick={() => q.refetch()}>
-            Retry
-          </button>
-        </div>
-      )}
+      {q.isFetchNextPageError && <p className={s.notice} role="alert">{q.error.message}</p>}
       {q.hasNextPage && (
         <div className={s.more}>
           <Button disabled={q.isFetching} variant="secondary" onClick={() => q.fetchNextPage()}>
@@ -61,6 +68,7 @@ export function Collections() {
         <Button href="/sell">Sell an NFT</Button>
       </Hero>
       {q.isPending && <p className={s.notice}>Reading collections…</p>}
+      <IndexError q={q} />
       {q.data?.pages[0]?.items.length === 0 && <p className={s.notice}>No NFT Actions indexed yet.</p>}
       {q.data?.pages
         .flatMap((p) => p.items)
@@ -314,6 +322,7 @@ export function Browse({
           Reading the index…
         </p>
       )}
+      <IndexError q={q} />
       {pages && (
         <>
           {!history && (
