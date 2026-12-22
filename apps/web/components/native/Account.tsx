@@ -7,7 +7,7 @@ import { isAddressEqual, isAddress, zeroAddress, type Address, parseEther, forma
 import { native } from "@market/protocol";
 import { Button, Hero } from "@/components/ui";
 import { useMarket } from "./useMarket";
-import { amount, hrefFor } from "./data";
+import { amount, hrefFor, useActionText } from "./data";
 import s from "./Market.module.css";
 
 function destination(text: string, owner: Address) {
@@ -173,6 +173,7 @@ export function Receipt({ id }: { id: bigint }) {
     refetchInterval: 8000,
     retry: false,
   });
+  const text = useActionText({ pub, d }, r?.source, r?.blockNumber);
   if (!r) return <p className={s.notice}>{error?.message || "Reading receipt…"}</p>;
   return (
     <>
@@ -182,7 +183,9 @@ export function Receipt({ id }: { id: bigint }) {
       <section className={s.info}>
         <p>Receipt #{String(id)}</p>
         <p>
-          Source <Link href={hrefFor(String(r.source))}>Action #{String(r.source)}</Link>
+          Source <Link href={hrefFor(String(r.source))}>
+            {text && <><bdi>{text.name}</bdi> · </>}Action #{String(r.source)}
+          </Link>
         </p>
         <p>Holder at execution · {r.holder}</p>
         <p>Beneficiary · {r.beneficiary}</p>

@@ -47,6 +47,19 @@
   text-transform: uppercase;
   letter-spacing: var(--track-label);
 }
+.issuerText {
+  display: grid;
+  gap: var(--s-8);
+  overflow-wrap: anywhere;
+}
+.issuerText p[dir] {
+  white-space: pre-wrap;
+  max-height: 12em;
+  overflow: auto;
+}
+.editor textarea.prose {
+  font-family: inherit;
+}
 .wrap h1,
 .editor h1,
 .wrap h2,

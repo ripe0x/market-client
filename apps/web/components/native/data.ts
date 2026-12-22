@@ -2,7 +2,11 @@
 
 import { demo } from "@/lib/localDemo";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { type Address, type Hex, isAddressEqual, formatEther, zeroAddress } from "viem";
+import { native } from "@market/protocol";
+import {
+  type Address, type Hex, ContractFunctionRevertedError, ContractFunctionZeroDataError,
+  isAddressEqual, formatEther, zeroAddress,
+} from "viem";
 import sepolia from "@/public/docs/sepolia.json";
 import { CHAIN_ID, INDEXER_URL } from "@/lib/env";
 import { useMarket } from "./useMarket";
@@ -12,6 +16,8 @@ export type Item = {
   id: string;
   address: Address;
   issuer: Address;
+  name?: string | null;
+  description?: string | null;
   target: Address;
   selector: Hex;
   collection: Address | null;
@@ -74,6 +80,53 @@ export function actionLabel(address: Address) {
     if (label) return label[0];
   }
   return "Action " + short(address);
+}
+
+type Reader = Pick<ReturnType<typeof useMarket>, "pub" | "d">;
+
+// Older Markets have neither the named creation methods nor the Action text reader.
+// Probe once per verified deployment, independently of order and wallet refreshes.
+export function useActionTextSupport({ pub, d }: Reader) {
+  return useQuery({
+    queryKey: ["action-text-support", d.chainId, d.market, d.runtimeHash],
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const blockNumber = await native.nativeBlock(pub, d);
+      try {
+        const [name, description] = await pub.readContract({
+          address: d.market, abi: native.nativeMarketAbi, functionName: "actionTextLimits", blockNumber,
+        });
+        return name === BigInt(native.actionTextLimits.name) && description === BigInt(native.actionTextLimits.description);
+      } catch (error) {
+        // A missing method is permanent. Leave transient RPC errors eligible for a later probe.
+        if (error instanceof Error && (error.cause instanceof ContractFunctionRevertedError ||
+          error.cause instanceof ContractFunctionZeroDataError)) return false;
+        throw error;
+      }
+    },
+  });
+}
+
+// Only pass an ID from a verified onchain Action or receipt. Display text is independent
+// of order simulation and can't replace the invocation, issuer or target shown to buyers.
+export function useActionText(ctx: Reader, id?: bigint, blockNumber?: bigint) {
+  const { pub, d } = ctx;
+  const supported = useActionTextSupport(ctx);
+  return useQuery({
+    queryKey: ["action-text", d.chainId, d.market, d.runtimeHash, id?.toString()],
+    enabled: !!supported.data && !!id && blockNumber !== undefined,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const [name, description] = await pub.readContract({
+        address: native.actionAddress(id!), abi: native.nativeActionAbi, functionName: "actionText", blockNumber,
+      });
+      if (!name) return null;
+      native.validateActionText({ name, description });
+      return { name, description };
+    },
+  }).data;
 }
 export const receiptStart = 1n << 160n;
 export const hrefFor = (id: string) => (BigInt(id) >= receiptStart ? "/receipt/" : "/action/") + id;

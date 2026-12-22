@@ -87,7 +87,7 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
   const maker = (o: { maker: Address }) => owner && isAddressEqual(o.maker, owner);
   const listing = i.asks.find(maker),
     offer = i.bids.find(maker);
-  const label = i.collection ? data?.name || "NFT #" + i.tokenId : actionLabel(i.address);
+  const label = i.collection ? data?.name || "NFT #" + i.tokenId : i.name || actionLabel(i.address);
   function statusNote() {
     if (!i.live && offer) return "Cancel offer to release credit";
     if (!i.live) return i.totalSupply === "0" ? "No units left" : when(i.deadline);
@@ -118,7 +118,14 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
           </span>
         )}
         <span>
-          <strong>{label}</strong>
+          <strong><bdi>{label}</bdi></strong>
+          {i.name && (
+            <>
+              {i.collection && <small>Action · <bdi>{i.name}</bdi></small>}
+              {i.description && <small className={s.summary} dir="auto">{i.description}</small>}
+              <small>Issuer {short(i.issuer)} · Action {short(i.address)}</small>
+            </>
+          )}
           <small>
             {i.collection
               ? short(i.collection) + " · #" + i.tokenId + (!data?.image ? " · Action artwork" : "")

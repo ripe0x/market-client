@@ -1,6 +1,6 @@
 import { decodeFunctionResult, encodeFunctionResult, encodeFunctionData, getAddress, isAddress, keccak256, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 
-/** Native Market 1.0.0 subset. Legacy NFT order helpers are deliberately separate. */
+/** Native Market subset. Named issuance is optional on deployments predating actionTextLimits. */
 export const nativeMarketAbi = parseAbi([
   "struct Order { uint256 quantity; uint256 price; uint256 minNetPerUnit; uint256 orderId; }",
   "struct Word { uint8 source; bytes32 value; }",
@@ -29,6 +29,9 @@ export const nativeMarketAbi = parseAbi([
   "function cancelBid(uint256 id)",
   "function create(Spec spec,address owner) returns (uint256 id)",
   "function createAndAsk(Spec spec,address owner,uint256 price,uint256 minNetPerUnit) returns (uint256 id)",
+  "function actionTextLimits() pure returns (uint256,uint256)",
+  "function createNamed(Spec spec,address owner,string name,string description) returns (uint256 id)",
+  "function createNamedAndAsk(Spec spec,address owner,uint256 price,uint256 minNetPerUnit,string name,string description) returns (uint256 id)",
   "function claimReceipt(uint256 id,address recipient)",
   "function receipts(uint256 id) view returns (uint256 actionId,address holder,address beneficiary,uint256 quantity,bytes32 resultHash)",
   "function sweepSurplus(uint256 id)",
@@ -43,6 +46,7 @@ export const nativeActionAbi = parseAbi([
   "struct Context { address holder; address beneficiary; uint256 units; uint256 number; }",
   "struct Payout { address recipient; uint256 amount; }",
   "function issuer() view returns (address)",
+  "function actionText() view returns (string name,string description)",
   "function spec() view returns (Spec)",
   "function commitment() view returns (bytes32)",
   "function executionValue(uint256 q) view returns (uint256)",
@@ -297,7 +301,37 @@ export async function discoverNativeNFT(pub:PublicClient,d:NativeDeployment,coll
   return {id,blockNumber};
 }
 
-type CreateOperation={kind:"create"|"createAndAsk";spec:NativeSpec;owner:Address;price:bigint;minNet:bigint};
+export type ActionText = { name: string; description: string };
+export const actionTextLimits = { name: 96, description: 512 } as const;
+export const textBytes = (text: string) => new TextEncoder().encode(text).length;
+
+/** Preserve the exact reviewed text. Encoding unpaired surrogates would silently replace them. */
+export function validateActionText({ name, description }: ActionText) {
+  if (typeof name !== "string" || !/[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(name))
+    throw new Error("Enter an Action name or leave both fields empty.");
+  const invalid = /^\ufeff|[\p{Cs}\p{Bidi_Control}\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u;
+  if (typeof description !== "string" || invalid.test(name) || name.includes("\n") || invalid.test(description))
+    throw new Error("Use plain text without control characters. Only descriptions can contain line breaks.");
+  if (textBytes(name) > actionTextLimits.name || textBytes(description) > actionTextLimits.description)
+    throw new Error("Use at most 96 UTF-8 bytes for the name and 512 for the description.");
+}
+
+type CreateOperation={kind:"create"|"createAndAsk";spec:NativeSpec;owner:Address;price:bigint;minNet:bigint;text?:ActionText};
+export function nativeCreateData({kind, spec, owner, price, minNet, text}: CreateOperation) {
+  requireCurrentTerms(spec);
+  positive(spec.supply);
+  if (minNet > price) throw new Error("Minimum proceeds exceed price.");
+  const abi = nativeMarketAbi;
+  if (text !== undefined) {
+    validateActionText(text);
+    return kind === "create"
+      ? encodeFunctionData({abi, functionName:"createNamed", args:[spec, owner, text.name, text.description]})
+      : encodeFunctionData({abi, functionName:"createNamedAndAsk", args:[spec, owner, price, minNet, text.name, text.description]});
+  }
+  return kind === "create"
+    ? encodeFunctionData({abi, functionName:"create", args:[spec, owner]})
+    : encodeFunctionData({abi, functionName:"createAndAsk", args:[spec, owner, price, minNet]});
+}
 export type NativeOperation=
   |CreateOperation
   |{kind:"ask";id:bigint;quantity:bigint;price:bigint;minNet:bigint}
@@ -319,12 +353,7 @@ export async function planNativeOperation(pub:PublicClient,d:NativeDeployment,ac
   const blockNumber=await nativeBlock(pub,d);
   const call=(data:Hex,value=0n,to=d.market,destination?:NativeCall["destination"]):NativeCall=>({chainId:d.chainId,account,to,data,value,blockNumber,...(destination?{destination}:{})});
   if(op.kind==="create"||op.kind==="createAndAsk"){
-    requireCurrentTerms(op.spec);
-    positive(op.spec.supply);
-    if(op.minNet>op.price)throw new Error("Minimum proceeds exceed price.");
-    const data=op.kind==="create"?
-      encodeFunctionData({abi:nativeMarketAbi,functionName:"create",args:[op.spec,op.owner]}):
-      encodeFunctionData({abi:nativeMarketAbi,functionName:"createAndAsk",args:[op.spec,op.owner,op.price,op.minNet]});
+    const data=nativeCreateData(op);
     return {call:call(data),position:{spec:op.spec,holder:op.owner,unitsUsed:0n},description:"Creation sends no ETH. Verify application permissions separately."};
   }
   if(op.kind==="deposit"||op.kind==="withdraw"){
@@ -389,6 +418,8 @@ export async function planNativeOperation(pub:PublicClient,d:NativeDeployment,ac
   }
 }
 function requireCurrentTerms(spec:object) {
+  if("name" in spec || "description" in spec || "text" in spec)
+    throw new Error("Supply the Action name and description separately from the execution specification.");
   if("cancelable" in spec)
     throw new Error("Legacy cancelable field is unsupported. Rebuild the terms for the current Market.");
   if("backingPerUnit" in spec || "backingSpentPerUnit" in spec || "refundTo" in spec)

@@ -4,6 +4,8 @@ export const action = onchainTable("action", (t) => ({
   id: t.bigint().primaryKey(),
   address: t.hex().notNull(),
   issuer: t.hex().notNull(),
+  name: t.text(),
+  description: t.text(),
   target: t.hex().notNull(),
   selector: t.hex().notNull(),
   collection: t.hex(),

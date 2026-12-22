@@ -49,6 +49,12 @@ ponder.on("Market:Created", async ({ context, event }) => {
   await log(context, event, "Created", id, issuer, owner, supply);
 });
 
+// Named issuance emits this immediately after Created. Old and unnamed Actions leave both columns null.
+ponder.on("Market:ActionNamed", async ({ context, event }) => {
+  const { id, name, description } = event.args;
+  await context.db.update(action, { id }).set({ name, description });
+});
+
 // Initial mints precede Created. Balance reconstruction uses only ERC1155 events,
 // including repeated IDs in a batch. Only burns change supply after issuance.
 async function move(context: Context, event: LogEvent, kind: string, from: Address, to: Address,

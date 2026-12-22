@@ -11,6 +11,7 @@ import { FunctionPicker, type Draft } from "./FunctionPicker";
 import { DraftCall } from "./ActionCall";
 import { buildTerms, emptyCreation, Invocation } from "@/app/native-preview/Invocation";
 import { useMarket } from "./useMarket";
+import { useActionTextSupport } from "./data";
 import { amount, eth, Terms, validAddress } from "./Trade";
 import styles from "./Action.module.css";
 
@@ -31,6 +32,9 @@ export function Create() {
   const { openConnectModal } = useConnectModal();
   const { chainId } = useAccount();
   const { account, pub, d, pending } = ctx;
+  const canName = useActionTextSupport(ctx);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [draft, change] = useState<Draft>({ ...emptyCreation, abi: "" });
   const [holder, setOwner] = useState<string>();
   const [surplus, setSurplus] = useState<string>();
@@ -59,6 +63,8 @@ export function Create() {
     setLoading(true);
     setError("");
     try {
+      const text = name || description ? { name, description } : undefined;
+      if (text) native.validateActionText(text);
       const spec = raw
         ? native.parseNativeSpec(json)
         : (
@@ -81,6 +87,7 @@ export function Create() {
         throw new Error("Use a positive price or create first to review a zero-minimum listing separately.");
       const op: Issue["op"] = {
         kind: listing ? "createAndAsk" : "create",
+        text,
         spec,
         owner: validAddress(owner),
         price: floor,
@@ -172,6 +179,13 @@ export function Create() {
       ) : issue ? (
         <>
           <h2>Review permanent terms</h2>
+          {issue.op.text && (
+            <div className={styles.issuerText}>
+              <strong><bdi>{issue.op.text.name}</bdi></strong>
+              {issue.op.text.description && <p dir="auto">{issue.op.text.description}</p>}
+              <p className={styles.hint}>Permanent onchain text from {issue.account}</p>
+            </div>
+          )}
           <Invocation spec={issue.op.spec} signature={raw ? "" : form.signature} />
           <Terms spec={issue.op.spec} />
           <dl className={styles.list}>
@@ -241,6 +255,36 @@ export function Create() {
       ) : (
         <div className={styles.workspace} onChangeCapture={error ? () => setError("") : undefined}>
           <div className={styles.stack}>
+            {canName.data && (
+              <div className={styles.group}>
+                <h2>About this Action</h2>
+                <p className={styles.hint}>Optional. This text stays onchain through every resale and cannot be edited.</p>
+                <label>
+                  Action name
+                  <input
+                    dir="auto"
+                    value={name}
+                    disabled={busy}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="What can the holder do?"
+                  />
+                  <span>{native.textBytes(name)} / {native.actionTextLimits.name} bytes</span>
+                </label>
+                <label>
+                  Description
+                  <textarea
+                    dir="auto"
+                    rows={3}
+                    className={styles.prose}
+                    value={description}
+                    disabled={busy}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe what happens on use, who receives what and any conditions."
+                  />
+                  <span>{native.textBytes(description)} / {native.actionTextLimits.description} bytes</span>
+                </label>
+              </div>
+            )}
             <div className={styles.group}>
               <h2>{raw ? "Specification" : "Contract"}</h2>
               {raw ? (
@@ -361,6 +405,7 @@ export function Create() {
           </div>
           <aside className={styles.preview}>
             <h2>Preview</h2>
+            {name && native.textBytes(name) <= native.actionTextLimits.name && <strong><bdi>{name}</bdi></strong>}
             {raw ? (
               <p>Build the terms to inspect the complete call.</p>
             ) : (

@@ -2,6 +2,16 @@
 
 The V1 marketplace targets Market `ec49f8f68b8149fc113b81b290e99e89394b84d4`. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
 
+## Named Actions on a new Market
+
+The current Sepolia contracts predate named issuance. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The seller can still change the ask. The text alone proves nothing about the target or the rights it grants.
+
+For the SDK, add `text: { name: "Paint the field", description: "Choose the final color." }` to the `create` or `createAndAsk` operation. Leave out `text` for an unnamed Action. Use an empty description for a name alone. Review the actual target, arguments, payment and expiry separately.
+
+Ponder joins `ActionNamed` to `Created` by Action ID within one deployment. Choose a fresh schema for a new Market and index from its creation block. Keep the web and indexer deployment identities in sync. Browse uses the indexed text. The Action and receipt pages read `actionText()` from the source Action. The receipt records a completed call and grants no right to repeat it.
+
+The local Print Studio, Machine settlement wrapper and two-wallet ColorField browser test below require a Market built from the same named Action sources. Compile the ABI checks against those artifacts too. A manifest from the original V1 deployment cannot enable these features.
+
 ## Sepolia
 
 [Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs) · [Deployment](apps/web/public/docs/sepolia.json)

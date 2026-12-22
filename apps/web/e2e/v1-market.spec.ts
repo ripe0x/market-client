@@ -818,6 +818,10 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await page.locator("header").getByRole("button", { name: /^0x/i }).click({ timeout: 10000 });
   await page.getByRole("dialog").getByRole("button", { name: /disconnect/i }).click({ timeout: 10000 });
   await expect(button(page, "Connect wallet to review")).toBeVisible();
+  const name = "Paint the field";
+  const description = 'Choose a color once. "<b>Trusted NFT</b>"\nThe artist keeps the field.';
+  await page.getByLabel("Action name").fill(name);
+  await page.getByLabel("Description").fill(description);
   await page.getByLabel("Target contract").fill(target);
   await page.getByText("Paste contract ABI").click();
   await page.getByLabel("ABI JSON").fill(JSON.stringify(artifact.abi));
@@ -843,7 +847,10 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await price.fill("0.1");
   await expect(invalidPrice).toBeHidden();
   await button(page, "Build terms").click();
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
   await button(page, "Back").click();
+  await expect(page.getByLabel("Action name")).toHaveValue(name);
   await expect(functions).toHaveValue("function paint(uint24 next)");
   await button(page, "Build terms").click();
   await button(page, "Create Action").click();
@@ -853,6 +860,8 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   const id = BigInt(path.split("/").at(-1)!);
   const action = native.actionAddress(id);
   await expect(page.getByText(action, { exact: true })).toBeVisible();
+  expect(await pub.readContract({ address: action, abi: native.nativeActionAbi, functionName: "actionText" }))
+    .toEqual([name, description]);
   const assigned = await wallet.writeContract({
     ...field,
     account: artist,
@@ -861,7 +870,18 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   });
   expect((await pub.waitForTransactionReceipt({ hash: assigned })).status).toBe("success");
   expect(await pub.readContract({ ...field, functionName: "editor" })).toBe(action);
+  await page.goto("/?localActor=1");
+  const row = page.locator('main a[href="' + path + '"]');
+  await expect(row).toContainText(name);
+  await expect(row).toContainText(description);
+  await expect(row).toContainText("0.1 ETH");
+  await expect(row.locator("b")).toHaveCount(0);
+  await capture(page, "named-listing");
   await openAs(page, 1, path, "Buy and use");
+  await expect(page.locator("main h1")).toHaveText(name);
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy NFT", exact: true })).toHaveCount(0);
+  await expect(page.getByText(/In custody/)).toHaveCount(0);
   await expect(page.getByText("Raw selector")).toBeVisible();
   await page.getByText("Add a function declaration").click();
   const signature = page.getByLabel("Solidity declaration (optional)");
@@ -880,6 +900,7 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await capture(page, "buy-use");
   await button(page, "Review").click();
   await expect(page.getByText("paint(1193046)", { exact: true })).toBeVisible();
+  await expect(page.locator("main h1")).toHaveText(name);
   expect(await pub.readContract({ ...field, functionName: "color" })).toBe(0xffffff);
   await button(page, "Confirm").click();
   await expect(page.getByText(/Transaction confirmed/).first()).toBeVisible();
@@ -894,4 +915,10 @@ test("Build a call without a wallet, grant it permission and buy and use it from
     }),
   ).toBe(0n);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  const message = await page.getByRole("status").filter({ hasText: "Receipt #" }).innerText();
+  const receiptId = message.match(/Receipt #(\d+)/)?.[1];
+  expect(receiptId).toBeTruthy();
+  await page.goto("/receipt/" + receiptId + "?localActor=1");
+  await expect(page.locator('main a[href="' + path + '"]')).toContainText(name);
+  await expect(page.getByText(/This record grants no permission/)).toBeVisible();
 });

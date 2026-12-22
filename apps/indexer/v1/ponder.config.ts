@@ -4,6 +4,7 @@ import { payments, release, rpc, startBlock } from "./config";
 
 const marketEvents = parseAbi([
   "event Created(uint256 indexed id,address indexed issuer,address indexed owner,bytes32 commitment)",
+  "event ActionNamed(uint256 indexed id,string name,string description)",
   "event TransferSingle(address indexed operator,address indexed from,address indexed to,uint256 id,uint256 value)",
   "event TransferBatch(address indexed operator,address indexed from,address indexed to,uint256[] ids,uint256[] values)",
   "event AskSet(uint256 indexed id,address indexed seller,uint256 quantity,uint256 price,uint256 orderId)",

@@ -14,7 +14,7 @@ import { useApi } from "@/data/hooks";
 import { matchingSignature } from "@/lib/actionInterface";
 import { ActionCall } from "./ActionCall";
 import { useInterface } from "./useInterface";
-import { actionLabel } from "./data";
+import { actionLabel, useActionText } from "./data";
 import { useMarket } from "./useMarket";
 import { eth, expiry, Terms, Trade, type Context, type Selection } from "./Trade";
 import styles from "./Action.module.css";
@@ -82,7 +82,8 @@ export function Artwork({ id, natural = false }: { id: bigint; natural?: boolean
       });
       const prefix = "data:application/json;base64,";
       if (!uri.startsWith(prefix)) return null;
-      const image = JSON.parse(atob(uri.slice(prefix.length))).image;
+      const bytes = Uint8Array.from(atob(uri.slice(prefix.length)), c => c.charCodeAt(0));
+      const image = JSON.parse(new TextDecoder().decode(bytes)).image;
       return typeof image === "string" && /^data:image\/svg\+xml;base64,[a-zA-Z0-9+/]+=*$/.test(image)
         ? image
         : null;
@@ -205,6 +206,7 @@ function ActionPanel({
     retry: false,
   });
   const info = q.data;
+  const text = useActionText(ctx, info?.id, info?.blockNumber);
   const nftId = info?.nftId;
   const lookup = useInterface(nftId === undefined ? info?.spec.target : undefined);
   const meta = useApi<{ name: string | null; image: string | null }>(
@@ -252,7 +254,7 @@ function ActionPanel({
     choose({ kind: "sell", title: "Accept offer", maker, order });
   const own = !!ownAsk?.orderId;
   const offered = !!ownBid?.orderId;
-  const title = nft ? meta.data?.name || "NFT #" + String(nftId) : actionLabel(action);
+  const title = nft ? meta.data?.name || "NFT #" + String(nftId) : text?.name || actionLabel(action);
   return (
     <article className={styles.wrap}>
       <Link className={styles.back} href={nft ? "/" : "/actions"}>
@@ -290,9 +292,18 @@ function ActionPanel({
                 : spec.consumable
                   ? "Consumable"
                   : "Reusable"}{" "}
-            {(nft || !title.startsWith("Action ")) && " · " + shortAddress(action)}
+            {(nft || text || !title.startsWith("Action ")) && " · " + shortAddress(action)}
           </div>
-          <h1>{title}</h1>
+          <h1><bdi>{title}</bdi></h1>
+          {text && (
+            <div className={styles.issuerText}>
+              <p className={styles.mono}>
+                Text by issuer · <Link href={"/a/" + issuer}>{shortAddress(issuer, 8, 6)}</Link>
+              </p>
+              {nft && <strong>Action · <bdi>{text.name}</bdi></strong>}
+              {text.description && <p dir="auto">{text.description}</p>}
+            </div>
+          )}
           {!nft && (
             <>
               <p className={styles.mono}>Target · {spec.target}</p>
