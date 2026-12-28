@@ -61,6 +61,7 @@ export const nativePaymentsAbi = parseAbi([
   "function totalCredits() view returns(uint256)",
   "function depositFor(address to) payable",
   "function withdraw(address to,uint256 amount)",
+  "function withdrawFor(address account)",
 ]);
 export const nativeListingsAbi = parseAbi([
   "function market() view returns(address)",

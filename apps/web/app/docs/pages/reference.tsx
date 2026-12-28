@@ -203,10 +203,15 @@ const payments: Doc = {
       id: "withdraw", title: "Deposit and withdraw",
       body: <>
         <Fn sig="depositFor(address to) payable">
-          <p>Credit the named recipient with the ETH sent. The recipient controls withdrawal. A deposit grants no execution right and cannot be recalled by the sender.</p>
+          <p>Credit the named recipient with the ETH sent. A deposit grants no execution right and cannot be recalled by the sender.</p>
         </Fn>
         <Fn sig="withdraw(address to, uint256 amount)">
-          <p>Only the credited caller can debit its balance. Check <C>creditOf(account)</C> first. A failed payment reverts, leaving the credit available. Choose a destination that can receive ETH.</p>
+          <p>Only the credited account can choose the destination and amount. Check <C>creditOf(account)</C> first. A failed transfer restores the credit.</p>
+        </Fn>
+        <Fn sig="withdrawFor(address account)">
+          <p>In 1.1.0, anyone can send the full credit to the account owed. The caller pays gas. An empty balance does nothing. If the recipient rejects ETH, the credit stays available. The original Sepolia 1.0.0 deployment lacks this function.</p>
+          <p>This Market’s registered Actions are excluded, even after expiry or exhaustion. Income and voucher holders exercise their units to withdraw. A predicted address has no protection until registration.</p>
+          <p>Someone else can trigger payment before your planned withdrawal. Check the Payments contract’s <C>Withdrawn</C> events and current credit before retrying.</p>
         </Fn>
         <p><C>validRecipient(to)</C> excludes zero, Payments itself and Market. A valid address can still lack a way to withdraw. Check contract recipients carefully.</p>
       </>,
