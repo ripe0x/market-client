@@ -359,6 +359,12 @@ function ActionPanel({
               <dl className={styles.list}>
                 <dt>Asking price</dt>
                 <dd>{ask.orderId ? eth(ask.price) : "Unlisted"}</dd>
+                {!!ask.orderId && (
+                  <>
+                    <dt>Holder at this price</dt>
+                    <dd><Link href={"/a/" + seller}>{shortAddress(seller, 8, 6)}</Link></dd>
+                  </>
+                )}
                 <dt>Highest offer</dt>
                 <dd>{bid.orderId ? eth(bid.price) : "None"}</dd>
                 {!nft && (

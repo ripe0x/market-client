@@ -133,7 +133,7 @@ export default function Studio({ studio }: { studio: Fixture }) {
               <div className={s.line}>
                 <span>
                   {ask.orderId
-                    ? String(ask.quantity) + " listed by " + who(seller)
+                    ? String(ask.quantity) + " listed · Holder " + who(seller)
                     : String(supply) + " left"}
                 </span>
                 <span>You hold {String(balance)}</span>

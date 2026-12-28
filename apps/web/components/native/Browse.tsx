@@ -123,9 +123,9 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
             <>
               {i.collection && <small>Action · <bdi>{i.name}</bdi></small>}
               {i.description && <small className={s.summary} dir="auto">{i.description}</small>}
-              <small>Issuer {short(i.issuer)} · Action {short(i.address)}</small>
             </>
           )}
+          <small>Issuer {short(i.issuer)} · Action {short(i.address)}</small>
           <small>
             {i.collection
               ? short(i.collection) + " · #" + i.tokenId + (!data?.image ? " · Action artwork" : "")
@@ -138,7 +138,7 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
           )}
           {owner && (
             <small>
-              {i.balance} held{listing ? " · Listed " + listing.quantity + " × " + amount(listing.price) : ""}
+              {i.balance} held{listing ? " · Ask " + listing.quantity + " × " + amount(listing.price) : ""}
               {offer ? " · Bid " + offer.quantity + " × " + amount(offer.price) : ""}
             </small>
           )}
@@ -162,6 +162,11 @@ function History({ pages }: { pages: NonNullable<ReturnType<typeof useBook>["dat
         {!rows.length ? "No activity yet." :
           `Showing ${rows.length} ${rows.length === 1 ? "event" : "events"} across ${transactions} ${transactions === 1 ? "transaction" : "transactions"}.`}
       </p>
+      {rows.some((r) => r.kind === "AskSet" || r.kind === "Traded") && (
+        <p className={s.notice}>
+          An issuer can list new units for another holder. The holder shown here may not have set the price.
+        </p>
+      )}
       {rows.map((r, i) => (
         <div className={s.history} key={r.tx + ":" + i}>
           <span>
@@ -169,6 +174,8 @@ function History({ pages }: { pages: NonNullable<ReturnType<typeof useBook>["dat
             <small>{when(r.timestamp)}</small>
           </span>
           <span>
+            {r.kind === "Created" && "Issuer "}
+            {(r.kind === "AskSet" || r.kind === "Traded") && "Holder "}
             {r.from !== zeroAddress && <Link href={"/a/" + r.from}>{short(r.from)}</Link>}
             {r.to !== zeroAddress && (
               <>

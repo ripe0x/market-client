@@ -218,6 +218,11 @@ export function Create() {
             <dt>Estimated gas</dt>
             <dd>{String(issue.gas)}</dd>
           </dl>
+          {issue.op.owner.toLowerCase() !== issue.account.toLowerCase() && (
+            <p className={styles.hint}>
+              This address gets every unit. You can’t take them back as issuer.
+            </p>
+          )}
           {issue.op.spec.deadline > 0n && (
             <label className={styles.check}>
               <input
@@ -370,6 +375,9 @@ export function Create() {
                   disabled={busy}
                 />
               </label>
+              <p className={styles.hint}>
+                The initial holder controls every unit. Here you can only list units issued to your own wallet.
+              </p>
               {!raw && (
                 <label>
                   Surplus recipient

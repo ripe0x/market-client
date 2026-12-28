@@ -335,7 +335,8 @@ function Listing({
                 />
               </label>
               <p className={form.copy}>
-                One Action holds each NFT until delivery. After canceling, retrieve the NFT from Yours.
+                The helper issues the Action. The Action holds the NFT and you hold the unit.
+                Canceling only removes the listing. To get the NFT back, use the unit in Yours.
               </p>
             </>
           )}

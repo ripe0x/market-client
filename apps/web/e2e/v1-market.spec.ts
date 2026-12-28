@@ -846,6 +846,16 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await expect(invalidPrice).toBeVisible();
   await price.fill("0.1");
   await expect(invalidPrice).toBeHidden();
+  const holder = page.getByLabel("Initial holder");
+  await holder.fill(actors[9]!);
+  await button(page, "Build terms").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Only list for your own wallet" })).toBeVisible();
+  await page.getByLabel("List all units at creation").uncheck();
+  await button(page, "Build terms").click();
+  await expect(page.getByText(/This address gets every unit/)).toBeVisible();
+  await button(page, "Back").click();
+  await holder.fill(artist);
+  await page.getByLabel("List all units at creation").check();
   await button(page, "Build terms").click();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
   await expect(page.getByText(description, { exact: true })).toBeVisible();
@@ -921,4 +931,32 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await page.goto("/receipt/" + receiptId + "?localActor=1");
   await expect(page.locator('main a[href="' + path + '"]')).toContainText(name);
   await expect(page.getByText(/This record grants no permission/)).toBeVisible();
+
+  // A different client can issue and list for another holder in a single transaction.
+  const spec = await pub.readContract({ address: action, abi: native.nativeActionAbi, functionName: "spec" });
+  const recipient = actors[9]!;
+  const { result, request } = await pub.simulateContract({
+    address: market,
+    abi: native.nativeMarketAbi,
+    account: artist,
+    functionName: "createNamedAndAsk",
+    args: [spec, recipient, parseEther("0.1"), 0n, "Another holder", ""],
+  });
+  const listed = await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request) });
+  expect(listed.status).toBe("success");
+  await openAs(page, 1, "/action/" + result, "Buy and use");
+  await expect(page.getByText("Holder at this price")).toBeVisible();
+  await button(page, "Buy and use").click();
+  for (const [label, address] of [["Selling holder", recipient], ["Issuer", artist]] as const) {
+    const line = page.locator("p").filter({ hasText: label }).getByText(getAddress(address), { exact: true });
+    await expect(line).toBeVisible();
+    expect(await line.evaluate((el) => el.getClientRects().length)).toBe(1);
+  }
+  await expect(page.getByText(/The issuer can set the first price/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await capture(page, "distinct-holder");
+  await page.goto("/activity?localActor=1");
+  await expect(page.getByText(/An issuer can list new units for another holder/)).toBeVisible();
+  const event = page.locator('a[href="/action/' + result + '"]').filter({ hasText: "AskSet" });
+  await expect(event.locator("../..")).toContainText("Holder ");
 });

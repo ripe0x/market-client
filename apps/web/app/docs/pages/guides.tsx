@@ -135,6 +135,7 @@ require(seller != address(0) && ask.quantity == 1);
 require(orderId == ask.orderId && gross <= budget);
 require(msg.value == gross);
         `}</Code>
+        <p>When you list through <C>NFTListings</C>, the helper checks that you own the NFT and issues the Action. The NFT moves directly into the Action. You receive the unit. Canceling removes the ask. Use the unit to retrieve the NFT while you still hold it.</p>
         <p>Token ID 2 identifies the NFT. The Action ID identifies its delivery right. The order ID identifies the seller’s specific ask. A price change replaces the order while custody stays at the same address.</p>
       </>,
     },
@@ -223,7 +224,7 @@ const indexing: Doc = {
         <Table head={["Event", "Update"]} rows={[
           ["Created", "Record ID, issuer, initial owner and commitment. Read spec() from actionOf(id)."],
           ["TransferSingle / TransferBatch", "Update ERC1155 holdings and supply, including issuance, burns and receipt claims. Avoid counting Traded as another transfer."],
-          ["AskSet / AskRemoved", "Replace or remove the seller’s ask. Read askOf for its minimum, which AskSet omits."],
+          ["AskSet / AskRemoved", "The seller holds the units. The issuer can set the first ask without the holder’s approval. Read askOf for the minimum, which AskSet omits."],
           ["BidSet / BidCanceled", "Replace the bidder’s full position or clear it. Replacement emits no cancellation. Recompute its escrow contribution."],
           ["Traded", "Reduce the matched bid if againstBid is true, otherwise the ask. Remove a filled order. Partial fills keep their ID."],
           ["Executed / ReceiptClaimed", "Index the call and link a nonzero receipt ID to the holder. Record claim separately from current collectible ownership."],

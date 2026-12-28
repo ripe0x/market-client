@@ -4,7 +4,15 @@ The V1 marketplace targets Market `ec49f8f68b8149fc113b81b290e99e89394b84d4`. An
 
 ## Named Actions on a new Market
 
-The current Sepolia contracts predate named issuance. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The seller can still change the ask. The text alone proves nothing about the target or the rights it grants.
+The current Sepolia contracts predate named issuance. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The text alone proves nothing about the target or the rights it grants.
+
+### Who listed the units?
+
+Create only offers an initial listing for the connected wallet. Other clients can call `createAndAsk` or `createNamedAndAsk` to issue new units to someone else and set the first ask without that holder’s approval. This gives the issuer no authority over the holder’s existing assets. The holder can cancel or replace the ask, transfer the units or use them under the Action’s terms. A sale can happen before they act.
+
+Display the issuer and the selling holder separately. Neither an `AskSet` seller nor a sale proves that the holder endorsed the text or set the price. On resale the holder may have changed.
+
+For an NFT listing through `NFTListings`, the helper is the issuer. It checks that the caller owns the NFT and moves it directly into the Action with approval. The caller gets the unit. Canceling removes the ask. To recover the NFT, the holder must exercise the unit.
 
 For the SDK, add `text: { name: "Paint the field", description: "Choose the final color." }` to the `create` or `createAndAsk` operation. Leave out `text` for an unnamed Action. Use an empty description for a name alone. Review the actual target, arguments, payment and expiry separately.
 

@@ -374,8 +374,19 @@ export function Trade({
       <h2>{title}</h2>
       {maker && (
         <p>
-          {kind === "sell" ? "Bidder" : "Seller"} · {maker}
+          {kind === "sell" ? "Bidder" : "Selling holder"}<br />
+          <span className={styles.mono}>{maker}</span>
         </p>
+      )}
+      {buying && maker && maker.toLowerCase() !== info.issuer.toLowerCase() && (
+        <div>
+          <p>Issuer<br /><span className={styles.mono}>{info.issuer}</span></p>
+          <p className={styles.hint}>
+            {info.issuer.toLowerCase() === d.nftListings?.address.toLowerCase()
+              ? "The listing helper issued this Action for the original NFT owner. The unit can change hands."
+              : "The issuer can set the first price. The holder address alone doesn’t prove who listed the units."}
+          </p>
+        </div>
       )}
       {!!order?.orderId && (
         <p>
