@@ -4,18 +4,19 @@ import Link from "./MarketLink";
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
-import { type Address, isAddressEqual, zeroAddress } from "viem";
+import { type Address, isAddressEqual } from "viem";
 import { native } from "@market/protocol";
 import { Button, GiantTabs, Hero, TokenMedia, Toolbar, ViewToggle, type View } from "@/components/ui";
 import { CHAIN_ID } from "@/lib/env";
 import { useMarket } from "./useMarket";
 import { isV110, marketPath } from "@/lib/marketRelease";
-import { activityLabel, type PositionFilter } from "./portfolio";
+import { History } from "./History";
+import { type PositionFilter } from "./portfolio";
 import { Transfers } from "./Transfers";
 import { Claim, Credits } from "./Account";
 import { Artwork } from "./Detail";
 import { expiry } from "./Trade";
-import { actionLabel, useBook, useToken, useCollections, amount, short, hrefFor, when, type Item } from "./data";
+import { actionLabel, useBook, useToken, useCollections, amount, short, hrefFor, type Item } from "./data";
 import s from "./Market.module.css";
 
 type IndexQuery = ReturnType<typeof useBook> | ReturnType<typeof useCollections>;
@@ -32,14 +33,14 @@ function IndexError({ q }: { q: IndexQuery }) {
   );
 }
 
-function Pager({ q }: { q: IndexQuery }) {
+function Pager({ q, label = "Load more" }: { q: IndexQuery; label?: string }) {
   return (
     <>
       {q.isFetchNextPageError && <p className={s.notice} role="alert">{q.error.message}</p>}
       {q.hasNextPage && (
         <div className={s.more}>
           <Button disabled={q.isFetching} variant="secondary" onClick={() => q.fetchNextPage()}>
-            Load more
+            {label}
           </Button>
         </div>
       )}
@@ -47,7 +48,7 @@ function Pager({ q }: { q: IndexQuery }) {
   );
 }
 
-function Collection({ address, count }: { address: Address; count: number }) {
+function Collection({ address, count, listed }: { address: Address; count: number; listed?: number }) {
   const { data } = useToken(address, null);
   return (
     <Link href={"/c/" + address} className={s.line}>
@@ -56,7 +57,8 @@ function Collection({ address, count }: { address: Address; count: number }) {
         <strong>{data?.name || short(address)}</strong>
       </span>
       <span>
-        {count} {count === 1 ? "Action" : "Actions"}
+        {listed !== undefined && <>{listed} listed now · </>}
+        {count} {count === 1 ? "Action" : "Actions"} total
       </span>
     </Link>
   );
@@ -77,20 +79,23 @@ export function Collections() {
       {q.data?.pages
         .flatMap((p) => p.items)
         .map((i) => (
-          <Collection key={i.collection} address={i.collection} count={i.count} />
+          <Collection key={i.collection} address={i.collection} count={i.count} listed={i.listed} />
         ))}
       <Pager q={q} />
+      {q.data?.pages[0]?.block && <p className={s.notice}>Indexed through block {q.data.pages[0].block}.</p>}
     </>
   );
 }
 
-function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?: Address }) {
+function Position({ item: i, grid, owner, mine }: { item: Item; grid: boolean; owner?: Address; mine?: boolean }) {
   const { data } = useToken(i.collection, i.tokenId);
   const ask = i.asks[0],
     bid = i.bids[0];
   const maker = (o: { maker: Address }) => owner && isAddressEqual(o.maker, owner);
   const listing = i.asks.find(maker),
     offer = i.bids.find(maker);
+  const delivery = mine && i.collection && i.live && BigInt(i.balance) > 0n;
+  const recover = mine && !!offer && !i.live;
   const label = i.collection ? data?.name || "NFT #" + i.tokenId : i.name || actionLabel(i.address);
   function statusNote() {
     if (!i.live && offer) return "Cancel offer to release " + amount(BigInt(offer.quantity) * BigInt(offer.price));
@@ -115,7 +120,7 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
     </>
   );
   return (
-    <Link className={grid ? undefined : s.row} href={hrefFor(i.id)}>
+    <Link className={grid ? undefined : s.row} href={hrefFor(i.id) + (delivery || recover ? "#trade" : "")}>
       <span className={s.item}>
         {i.collection && data?.image ? (
           <TokenMedia size={grid ? undefined : 48} src={data?.image} alt="" />
@@ -136,7 +141,7 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
           <small>
             {i.collection
               ? short(i.collection) + " · #" + i.tokenId + (!data?.image ? " · Action artwork" : "")
-              : i.selector + " → " + short(i.target)}
+              : "Calls " + short(i.target)}
           </small>
           {!i.collection && (
             <small>
@@ -154,71 +159,40 @@ function Position({ item: i, grid, owner }: { item: Item; grid: boolean; owner?:
       {grid ? <span className={s.cardInfo}>{prices}</span> : prices}
       <span className={!i.live ? s.inactive : undefined}>
         {i.live ? i.totalSupply + " outstanding" : i.totalSupply === "0" ? "Spent" : "Expired"}
-        <small>{statusNote()}</small>
+        <small className={recover ? s.minor : undefined}>{statusNote()}</small>
+        {delivery && <small className={s.minor}>Take delivery ↗</small>}
       </span>
     </Link>
   );
 }
 
-function History({ pages }: { pages: NonNullable<ReturnType<typeof useBook>["data"]>["pages"] }) {
-  const rows = pages.flatMap((p) => p.activity);
-  const transactions = new Set(rows.map((r) => r.tx)).size;
+// Each section has its own cursor. A holdings filter must not reset receipt or activity pages.
+function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
+  const claims = useBook({ account: owner }, "receipts");
+  const events = useBook({ account: owner }, "activity");
+  const receipts = claims.data?.pages.flatMap(p => p.receipts) ?? [];
   return (
     <>
-      <p className={s.notice}>
-        {!rows.length ? "No activity yet." :
-          `Showing ${rows.length} ${rows.length === 1 ? "event" : "events"} across ${transactions} ${transactions === 1 ? "transaction" : "transactions"}.`}
-      </p>
-      {rows.some((r) => r.kind === "AskSet" || r.kind === "Traded") && (
-        <p className={s.notice}>
-          An issuer can list new units for another holder. The holder shown here may not have set the price.
-        </p>
-      )}
-      {rows.map((r, i) => (
-        <div className={s.history} key={r.tx + ":" + i}>
-          <span>
-            {r.id !== "0" ? (
-              <Link title={r.kind} href={hrefFor(r.id)}>{activityLabel(r)}</Link>
-            ) : <b title={r.kind}>{activityLabel(r)}</b>}
-            <small>{when(r.timestamp)}</small>
-          </span>
-          <span>
-            {r.kind === "Created" && "Issuer "}
-            {(r.kind === "AskSet" || r.kind === "Traded") && "Holder "}
-            {r.from !== zeroAddress && <Link href={"/a/" + r.from}>{short(r.from)}</Link>}
-            {r.to !== zeroAddress && !isAddressEqual(r.from, r.to) && (
-              <>
-                {" "}
-                {r.from !== zeroAddress && "→ "}<Link href={"/a/" + r.to}>{short(r.to)}</Link>
-              </>
-            )}
-          </span>
-          <span>
-            {r.amount !== "0" && (
-              <>
-                {r.kind === "BidSet"
-                  ? "Offer total"
-                  : r.kind === "AskSet"
-                    ? "Listing total"
-                    : r.kind === "Traded"
-                      ? "Gross sale"
-                      : r.kind === "BidCanceled"
-                        ? "Released"
-                        : r.kind === "Credited"
-                          ? "Credit"
-                          : "Withdrawal"}{" "}
-                · {amount(r.amount)}
-              </>
-            )}
-            {r.quantity !== "0" && <small>Quantity {r.quantity}</small>}
-          </span>
-          {CHAIN_ID === 1 || CHAIN_ID === 11155111 ? (
-            <a href={"https://evm.now/tx/" + r.tx + "?chainId=" + CHAIN_ID}>{short(r.tx)}</a>
-          ) : (
-            <span title={r.tx}>{short(r.tx)}</span>
-          )}
+      <h2 className={s.section}>Receipts</h2>
+      {claims.data && !receipts.length && <p className={s.notice}>No receipts yet.</p>}
+      {receipts.map((r) => (
+        <div key={r.id} className={s.line}>
+          <Link className={s.minor} href={hrefFor(r.id)} title={"Receipt #" + r.id}>
+            <bdi>{r.name || (r.collection ? short(r.collection) + " #" + r.tokenId : "Receipt")}</bdi>
+            {" · #…" + r.id.slice(-8)}
+          </Link>
+          <span>{r.balance === "1" ? "Held" : r.claimed ? "Claimed elsewhere" : "Unclaimed"}</span>
+          {me && !r.claimed && isAddressEqual(r.holder, owner) && <Claim id={BigInt(r.id)} />}
         </div>
       ))}
+      {claims.isPending && <p className={s.notice}>Reading receipts…</p>}
+      <IndexError q={claims} />
+      <Pager q={claims} label="Load more receipts" />
+      <h2 className={s.section}>Activity</h2>
+      {events.isPending && <p className={s.notice}>Reading activity…</p>}
+      <IndexError q={events} />
+      {events.data && <History pages={events.data.pages} owner={owner} />}
+      <Pager q={events} label="Load more activity" />
     </>
   );
 }
@@ -230,12 +204,14 @@ export function Browse({
   collection,
   id,
   tokenId,
+  search,
 }: {
   section: Section;
   owner?: Address;
   collection?: Address;
   id?: string;
   tokenId?: string;
+  search?: string;
 }) {
   const { address } = useAccount();
   const { d } = useMarket();
@@ -243,27 +219,29 @@ export function Browse({
   const [view, setView] = useState<View>("table");
   const [sort, setSort] = useState("newest");
   const [scope, setScope] = useState("all");
-  const [liveOnly, setLiveOnly] = useState(false);
+  const discover = section === "actions" || section === "collection";
+  const [includePast, setIncludePast] = useState(!!search || tokenId !== undefined);
   const history = section === "activity" || section === "detail";
   const q = useBook({
     ...(section === "listings"
-      ? { listed: "1", sort }
+      ? { listed: "1", sort: sort === "newest" && isV110(d) ? "recent" : sort }
       : section === "offers"
         ? { offered: "1" }
-        : section === "actions" && liveOnly
+        : discover && !includePast
           ? { live: "1" }
           : {}),
+    ...(search ? { name: search } : {}),
     ...(scope !== "all" ? { type: scope } : {}),
     ...(owner && position ? { position } : {}),
     ...(id ? { id } : {}),
     ...(owner ? { account: owner } : {}),
     ...(collection ? { collection } : {}),
     ...(tokenId ? { tokenId } : {}),
-  }, owner ? "account" : history ? "activity" : "items");
+  }, history ? "activity" : "items");
   const { data } = useToken(collection ?? null, tokenId ?? null);
   const pages = q.data?.pages;
   const items = pages?.flatMap((p) => p.items) ?? [];
-  const receipts = pages?.flatMap((p) => p.receipts) ?? [];
+
   const me = owner && address && isAddressEqual(owner, address);
   const main = section === "listings" || section === "offers" || section === "actions";
 
@@ -299,6 +277,11 @@ export function Browse({
                 : "Activity"}
           </h1>
         </Hero>
+      )}
+      {search && (
+        <p className={s.notice}>
+          Action names matching “<bdi>{search}</bdi>” · <Link href="/actions">Clear search</Link>
+        </p>
       )}
       {owner && (
         <>
@@ -352,15 +335,15 @@ export function Browse({
                   Clear filter ×
                 </button>
               )}
-              {section === "actions" && (
-                <select aria-label="Action status" value={liveOnly ? "live" : "all"} onChange={(e) => setLiveOnly(e.target.value === "live")}>
-                  <option value="all">All statuses</option>
-                  <option value="live">Live only</option>
-                </select>
+              {discover && (
+                <label className={s.includePast}>
+                  <input type="checkbox" checked={includePast} onChange={e => setIncludePast(e.target.checked)} />
+                  Include past Actions
+                </label>
               )}
               {section === "listings" && (
                 <select aria-label="Sort listings" value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="newest">Newest Actions</option>
+                  <option value="newest">{isV110(d) ? "Newest listings" : "Newest Actions"}</option>
                   <option value="lowest">Price low to high</option>
                   <option value="highest">Price high to low</option>
                 </select>
@@ -382,7 +365,7 @@ export function Browse({
             <>
               <div className={view === "grid" ? s.grid : undefined}>
                 {items.map((i) => (
-                  <Position key={i.id} item={i} owner={owner} grid={view === "grid"} />
+                  <Position key={i.id} item={i} owner={owner} mine={!!me} grid={view === "grid"} />
                 ))}
               </div>
               {!items.length && (
@@ -391,7 +374,8 @@ export function Browse({
                     {scope !== "all" ? "No matches for this filter."
                       : section === "offers" ? "No open offers. Choose an Action to make an offer."
                       : section === "listings" ? "No open listings."
-                      : "No matching Actions."}
+                      : discover && !includePast ? "No live Actions. Include past Actions to see earlier activity."
+                      : owner && !position ? "No holdings or open orders." : "No matching Actions."}
                   </p>
                   {main && (
                     <div className={s.actions}>
@@ -404,27 +388,11 @@ export function Browse({
               )}
             </>
           )}
-          {owner && (
-            <>
-              <h2 className={s.section}>Receipts</h2>
-              {!receipts.length && <p className={s.notice}>No receipts yet.</p>}
-              {receipts.map((r) => (
-                <div key={r.id} className={s.line}>
-                  <Link className={s.minor} href={hrefFor(r.id)} title={"Receipt #" + r.id}>
-                    <bdi>{r.name || (r.collection ? short(r.collection) + " #" + r.tokenId : "Receipt")}</bdi>
-                    {" · #…" + r.id.slice(-8)}
-                  </Link>
-                  <span>{r.balance === "1" ? "Held" : r.claimed ? "Claimed elsewhere" : "Unclaimed"}</span>
-                  {me && !r.claimed && isAddressEqual(r.holder, owner) && <Claim id={BigInt(r.id)} />}
-                </div>
-              ))}
-              <h2 className={s.section}>Activity</h2>
-            </>
-          )}
-          {(history || owner) && <History pages={pages} />}
+          {history && <History pages={pages} id={id} />}
         </>
       )}
-      <Pager q={q} />
+      <Pager q={q} label={owner ? "Load more holdings and orders" : "Load more"} />
+      {owner && <AccountHistory owner={owner} me={!!me} />}
       {pages?.[0] && (
         <p className={s.notice}>
           Indexed through block {pages[0].block}.{" "}

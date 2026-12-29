@@ -32,7 +32,9 @@ MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=http://127.0.0.1:42268 node scr
 SEPOLIA_110_READ=1 E2E_BASE_URL=http://127.0.0.1:3168 pnpm --filter @market/web exec playwright test e2e/sepolia-110.spec.ts
 ```
 
-The root opens 1.1.0. New links include the deployment version. Original bare Action, receipt, collection and account links still resolve on 1.0.0. Receipt IDs start at 2^160 on both deployments. Share the full URL. Each Market keeps its own orders, credits and receipts. The previous indexer must stay available. Before changing a hosted build, provision an independent 1.1.0 index with schema `market_sep_12438600` and set its URL in `SEPOLIA_INDEXER_URL`. The launcher defaults to 1.0.0.
+The root opens 1.1.0. New links include the deployment version. Original bare Action, receipt, collection and account links still resolve on 1.0.0. Receipt IDs start at 2^160 on both deployments. Share the full URL. Each Market keeps its own orders, credits and receipts. The previous indexer must stay available. The launcher defaults to 1.0.0.
+
+The Netlify site `ripe-market-sepolia` builds with `MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=/api/sepolia`. The read-only Next routes replay the two contracts’ logs, verify supply, credit and bid totals against Sepolia, and share a short-lived snapshot. This suits a small test deployment. New instances read from the creation block, so cold starts grow with chain history. For a persistent index, use the independent 1.1.0 Ponder schema `market_sep_12438600` and set its URL in `SEPOLIA_INDEXER_URL`. Keep Fly on 1.0.0 for old links.
 
 **Yours** reads available credit onchain. Its offer and holding totals span all indexed pages. Compare the blocks before relying on a recent change. Cancel an expired or spent offer to release its escrow into credit. Canceling a listing leaves the NFT in custody. Choose **Take delivery** to retrieve it.
 
@@ -47,10 +49,10 @@ The **Income** holder controls accrued and future fees. The **Rate** holder cont
 Use a fresh disposable fork and its own PGlite directory. The tests transfer fee roles temporarily on Anvil, change and restore the rate, exercise Income, advance fork time through expiry, redeem a voucher and run the two-wallet sale. The browser signs only through disposable local accounts. The role fixture uses Anvil impersonation locally. Never expose the fork to a public interface.
 
 ```sh
-anvil --host 127.0.0.1 --port 18751 --chain-id 11155111 --fork-url https://gateway.tenderly.co/public/sepolia --fork-block-number 12438865 --allow-origin http://127.0.0.1:3169 --mnemonic-random --silent
-MARKET_SEPOLIA_VERSION=1.1.0 PGLITE_DIR="$(mktemp -d)" DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs env PONDER_RPC_URL=http://127.0.0.1:18751 pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42269
-MARKET_SEPOLIA_VERSION=1.1.0 NEXT_DIST_DIR=.next-110fork SEPOLIA_INDEXER_URL=http://127.0.0.1:42269 node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18751 RPC_URL=http://127.0.0.1:18751 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3169
-CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 SEPOLIA_110_UI=1 E2E_BASE_URL=http://127.0.0.1:3169 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --workers=1 --grep 'Sepolia (fork|roles|recovery|vouchers|custody)'
+anvil --host 127.0.0.1 --port 18752 --chain-id 11155111 --fork-url https://gateway.tenderly.co/public/sepolia --fork-block-number 12438865 --allow-origin http://127.0.0.1:3167 --mnemonic-random --silent
+MARKET_SEPOLIA_VERSION=1.1.0 PGLITE_DIR="$(mktemp -d)" DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs env PONDER_RPC_URL=http://127.0.0.1:18752 pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42271
+MARKET_SEPOLIA_VERSION=1.1.0 NEXT_DIST_DIR=.next-110fork SEPOLIA_INDEXER_URL=http://127.0.0.1:42271 node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18752 RPC_URL=http://127.0.0.1:18752 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3167
+CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 SEPOLIA_110_UI=1 E2E_BASE_URL=http://127.0.0.1:3167 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --workers=1 --grep 'Sepolia (fork|roles|recovery|vouchers|custody)'
 ```
 
 ### Original Market 1.0.0
@@ -73,7 +75,7 @@ Use a clean shell without a database URL for local PGlite. The original hosted s
 
 1. Connect a browser wallet on Sepolia. In **Test NFTs**, deploy [Market Prints](test-assets/README.md) or open a shared collection link. Mint one print for gas only.
 2. Select **List print**, enter the ask, review the minimum seller proceeds, and approve the NFT and listing. The Action takes custody. At 0.01 ETH, a 1% fee and 5% royalty leave 0.0094 ETH seller proceeds. If the artist is the seller their combined credit is 0.0099 ETH.
-3. Use another funded wallet to buy. **Buy NFT** delivers the NFT. **Buy and hold** lets the buyer relist the Action or take delivery later. To undo an unsold listing, cancel the ask and take delivery.
+3. Use another funded wallet to buy. **Buy NFT** delivers the NFT. **Buy the Action only** lets the buyer relist the Action or take delivery later. To undo an unsold listing, cancel the ask and take delivery.
 4. Check **Yours** for credits, receipts, and withdrawals. Use the collection address and token ID in **Sell** if a print hasn’t appeared yet.
 
 **Sell** uses Alchemy to find wallet NFTs. **Load more NFTs** follows the provider cursor, up to 100 results per page before filtering to ERC721. The first page also includes Tenderly transfer results for fresh mints and launch activity. The wallet deduplicates by contract and token ID. Listing review checks current ownership onchain through Tenderly.

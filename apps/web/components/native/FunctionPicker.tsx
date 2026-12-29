@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { isAddress, type Hex } from "viem";
+import { Button } from "@/components/ui";
 import { ArgumentFields, type Creation } from "@/app/native-preview/Invocation";
 import { declaration, functionsFromAbi, supported } from "@/lib/actionInterface";
 import { useInterface } from "./useInterface";
@@ -20,10 +21,12 @@ export function FunctionPicker({
   form,
   change,
   busy,
+  onRaw,
 }: {
   form: Draft;
   change: (next: Draft) => void;
   busy: boolean;
+  onRaw: () => void;
 }) {
   const { abi } = form;
   const lookup = useInterface(form.target);
@@ -38,7 +41,7 @@ export function FunctionPicker({
         : lookup.isFetching
           ? "Looking up the contract…"
           : (lookup.data?.source ??
-            (lookup.isError ? "No ABI available. Paste an ABI or enter a function below." : ""));
+            (lookup.isError ? "No ABI available. Enter a function or import an ABI under Advanced options." : ""));
   const selected =
     (pasted || form.runtimeHash === lookup.data?.runtimeHash) && signatures?.includes(form.signature)
       ? form.signature
@@ -76,22 +79,6 @@ export function FunctionPicker({
           {signatures?.length === 0 && " · No compatible functions"}
         </p>
       )}
-      <details className={s.disclosure}>
-        <summary>Paste contract ABI</summary>
-        <label>
-          ABI JSON
-          <textarea
-            rows={4}
-            disabled={busy}
-            spellCheck={false}
-            maxLength={500000}
-            value={abi}
-            onChange={(e) => {
-              change({ ...form, abi: e.target.value, signature: "", inputs: [], runtimeHash: undefined });
-            }}
-          />
-        </label>
-      </details>
       {!!signatures?.length && (
         <label>
           Contract function
@@ -122,6 +109,26 @@ export function FunctionPicker({
           />
         </label>
       )}
+      <details className={s.disclosure}>
+        <summary>Advanced options</summary>
+        <details className={s.disclosure}>
+          <summary>Paste contract ABI</summary>
+          <label>
+            ABI JSON
+            <textarea
+              rows={4}
+              disabled={busy}
+              spellCheck={false}
+              maxLength={500000}
+              value={abi}
+              onChange={(e) => {
+                change({ ...form, abi: e.target.value, signature: "", inputs: [], runtimeHash: undefined });
+              }}
+            />
+          </label>
+        </details>
+        <Button variant="text" disabled={busy} onClick={onRaw}>Spec JSON</Button>
+      </details>
       {(fn?.stateMutability === "view" || fn?.stateMutability === "pure") && (
         <p className={s.hint}>
           This is a read-only function. A successful call still consumes any single-use units.

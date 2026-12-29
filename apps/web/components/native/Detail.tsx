@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "./MarketLink";
 import { useAccount } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
@@ -18,31 +18,21 @@ import { ActionCall } from "./ActionCall";
 import { useInterface } from "./useInterface";
 import { actionLabel, useActionText } from "./data";
 import { useMarket } from "./useMarket";
-import { eth, expiry, Terms, Trade, type Context, type Selection } from "./Trade";
+import { deliveryNftId } from "./receiptSource";
+import { eth, Deadline, Terms, Trade, type Context, type Selection } from "./Trade";
 import styles from "./Action.module.css";
 
 async function readDetail({ pub, d, account }: Context, id: bigint) {
   const state = await native.inspectNativeAction(pub, d, id, account);
   const { action, spec, blockNumber } = state;
-  const policy = d.nftPolicy;
-  const canonical =
-    policy &&
-    spec.policy.toLowerCase() === policy.address.toLowerCase() &&
-    spec.policyHash.toLowerCase() === policy.runtimeHash.toLowerCase() &&
-    spec.selector === "0x23b872dd" &&
-    !spec.deadline &&
-    spec.words.length === 3 &&
-    spec.words[0]?.source === 1 &&
-    spec.words[1]?.source === 3 &&
-    spec.words[2]?.source === 0;
-  const nftId = canonical ? BigInt(spec.words[2]!.value) : undefined;
+  const nftId = deliveryNftId(d, spec);
   const withdrawal =
     spec.selector === toFunctionSelector("withdraw(address,uint256)") &&
     spec.words.length === 2 &&
     spec.words[0]?.source === 3 &&
     spec.words[1]?.source === 5 &&
     isAddressEqual(spec.target, await native.paymentsAddress(pub, d, blockNumber));
-  const [ownAsk, ownBid, surplus, custody, availableCredit, role] = await Promise.all([
+  const [ownAsk, ownBid, surplus, custody, availableCredit, role, clockOffset] = await Promise.all([
     account && native.nativeOrderAt(pub, d, id, "ask", account, blockNumber),
     account && native.nativeOrderAt(pub, d, id, "bid", account, blockNumber),
     pub.getBalance({ address: action, blockNumber }),
@@ -68,10 +58,15 @@ async function readDetail({ pub, d, account }: Context, id: bigint) {
         })
       : undefined,
     readFeeRole(pub, state, releaseManifest(d)?.contracts),
+    state.live && spec.deadline
+      ? pub.getBlock({ blockNumber })
+          .then(block => Number(block.timestamp) - Math.floor(Date.now() / 1000))
+          .catch(() => undefined)
+      : undefined,
   ]);
   if (role?.name === "Income" && availableCredit === undefined)
     throw new Error("Income is not bound to the Market payments contract.");
-  return { ...state, nftId, ownAsk, ownBid, surplus, custody, availableCredit, role };
+  return { ...state, nftId, ownAsk, ownBid, surplus, custody, availableCredit, role, clockOffset };
 }
 
 export function Artwork({ id, natural = false }: { id: bigint; natural?: boolean }) {
@@ -107,12 +102,14 @@ function Book({
   hold,
   sellable,
   buyLabel,
+  holdLabel,
 }: {
   ctx: Context;
   id: bigint;
   side: "ask" | "bid";
   sellable: boolean;
   buyLabel?: string;
+  holdLabel?: string;
   choose?: (maker: Address, order: native.NativeOrder) => void;
   hold?: (maker: Address, order: native.NativeOrder) => void;
 }) {
@@ -152,7 +149,7 @@ function Book({
             )}
             {!own && hold && (
               <Button variant="secondary" onClick={() => hold(maker, order)}>
-                Buy and hold
+                {holdLabel}
               </Button>
             )}
           </div>
@@ -213,6 +210,11 @@ function ActionPanel({
     retry: false,
   });
   const info = q.data;
+  const loaded = !!info;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#trade")
+      document.getElementById("trade")?.scrollIntoView({ block: "center" });
+  }, [loaded, account]);
   const text = useActionText(ctx, info?.id, info?.blockNumber);
   const nftId = info?.nftId;
   const lookup = useInterface(nftId === undefined && !info?.role ? info?.spec.target : undefined);
@@ -247,6 +249,7 @@ function ActionPanel({
     entered.stateMutability !== "payable" && toFunctionSelector(entered) === spec.selector;
   const signature = role ? roleSignatures[role.name] : manual.trim() || published || "";
   const buyLabel = nft ? "Buy NFT" : role?.name === "Income" ? "Buy and withdraw" : role ? "Buy and set fee" : "Buy and use";
+  const holdLabel = nft ? "Buy the Action only" : "Buy and hold";
   const useLabel = nft ? "Take delivery" : role?.name === "Income" ? "Withdraw fees" : role ? "Change fee" : "Use Action";
   const emptyIncome = role?.name === "Income" && info.availableCredit === 0n;
   const [seller, ask] = info.ask;
@@ -263,7 +266,7 @@ function ActionPanel({
   const purchase = (maker: Address, order: native.NativeOrder) =>
     choose({ kind: "useOnBuy", title: buyLabel, maker, order });
   const hold = (maker: Address, order: native.NativeOrder) =>
-    choose({ kind: "buy", title: "Buy and hold", maker, order });
+    choose({ kind: "buy", title: holdLabel, maker, order });
   const accept = (maker: Address, order: native.NativeOrder) =>
     choose({ kind: "sell", title: "Accept offer", maker, order });
   const own = !!ownAsk?.orderId;
@@ -309,15 +312,6 @@ function ActionPanel({
             {(nft || text || !title.startsWith("Action ")) && " · " + shortAddress(action)}
           </div>
           <h1><bdi>{title}</bdi></h1>
-          {text && (
-            <div className={styles.issuerText}>
-              <p className={styles.mono}>
-                Text by issuer · <Link href={"/a/" + issuer}>{shortAddress(issuer, 8, 6)}</Link>
-              </p>
-              {nft && <strong>Action · <bdi>{text.name}</bdi></strong>}
-              {text.description && <p dir="auto">{text.description}</p>}
-            </div>
-          )}
           {role && (
             <>
               <p>
@@ -343,42 +337,58 @@ function ActionPanel({
           )}
           {!nft && !role && (
             <>
-              <p className={styles.mono}>The Action calls <bdi>{spec.target}</bdi></p>
+              {!selected && live && (
+                <dl className={styles.list}>
+                  {!!ask.orderId && (
+                    <>
+                      <dt>Buy and use one unit</dt>
+                      <dd><strong>{eth(ask.price + spec.valuePerUnit)}</strong></dd>
+                      <dt>Asking price per unit</dt>
+                      <dd>{eth(ask.price)}</dd>
+                    </>
+                  )}
+                  <dt>Use cost per unit</dt>
+                  <dd>{eth(spec.valuePerUnit)}</dd>
+                </dl>
+              )}
               <ActionCall
                 spec={spec}
                 signature={selected?.signature ?? signature}
                 withdrawal={info.availableCredit !== undefined}
                 origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
-              />
-              {!selected && (
-                <details className={styles.disclosure}>
-                  <summary>
-                    {lookup.isFetching
-                      ? "Looking up function…"
-                      : published || manual.trim()
-                        ? "View or change declaration"
-                        : "Add a function declaration"}
-                  </summary>
-                  <label>
-                    Solidity declaration (optional)
-                    <input
-                      value={manual}
-                      spellCheck={false}
-                      maxLength={4096}
-                      placeholder={published || "function mint(address to, uint256 quantity)"}
-                      onChange={(e) => setManual(e.target.value)}
-                    />
-                  </label>
-                  <p className={styles.hint}>
-                    {missingPayable
-                      ? "This Action sends ETH. Verify that the function is payable before using its declaration."
-                      : manual.trim() && !matchingSignature(spec, [manual])
-                        ? "Declaration does not match. Showing raw arguments."
-                        : "Names describe the call. Check permissions on the target."}
-                  </p>
-                </details>
-              )}
+              >
+                {!selected && (
+                  <>
+                    <label>
+                      Solidity declaration (optional)
+                      <input
+                        value={manual}
+                        spellCheck={false}
+                        maxLength={4096}
+                        placeholder={published || "function mint(address to, uint256 quantity)"}
+                        onChange={(e) => setManual(e.target.value)}
+                      />
+                    </label>
+                    <p className={styles.hint}>
+                      {missingPayable
+                        ? "This Action sends ETH. Verify that the function is payable before using its declaration."
+                        : manual.trim() && !matchingSignature(spec, [manual])
+                          ? "Declaration does not match. Showing raw arguments."
+                          : "Names describe the call. Check permissions on the target."}
+                    </p>
+                  </>
+                )}
+              </ActionCall>
             </>
+          )}
+          {text && (
+            <div className={styles.issuerText}>
+              <p className={styles.mono}>
+                Text by issuer · <Link href={"/a/" + issuer}>{shortAddress(issuer, 8, 6)}</Link>
+              </p>
+              {nft && <strong>Action · <bdi>{text.name}</bdi></strong>}
+              {text.description && <p dir="auto">{text.description}</p>}
+            </div>
           )}
           {success && (
             <p role="status">
@@ -401,8 +411,12 @@ function ActionPanel({
           {!selected && (
             <>
               <dl className={styles.list}>
-                <dt>{nft || role ? "Asking price" : "Asking price per unit"}</dt>
-                <dd>{ask.orderId ? eth(ask.price) : "Unlisted"}</dd>
+                {(nft || role || !live || !ask.orderId) && (
+                  <>
+                    <dt>{nft || role ? "Asking price" : "Asking price per unit"}</dt>
+                    <dd>{ask.orderId ? eth(ask.price) : "Unlisted"}</dd>
+                  </>
+                )}
                 {!!ask.orderId && (
                   <>
                     <dt>Holder at this price</dt>
@@ -417,16 +431,8 @@ function ActionPanel({
                     <dd>
                       {String(supply)} / {String(spec.supply)}
                     </dd>
-                    <dt>Use cost per unit</dt>
-                    <dd>{eth(spec.valuePerUnit)}</dd>
-                    {!!ask.orderId && !!spec.valuePerUnit && live && (
-                      <>
-                        <dt>Buy and use one unit</dt>
-                        <dd>{eth(ask.price + spec.valuePerUnit)}</dd>
-                      </>
-                    )}
                     <dt>Expires</dt>
-                    <dd>{expiry(spec.deadline)}</dd>
+                    <dd><Deadline deadline={spec.deadline} offset={info.clockOffset} /></dd>
                   </>
                 )}
                 {!role && info.availableCredit !== undefined && (
@@ -478,15 +484,18 @@ function ActionPanel({
                   {info.availability === "policy-check-passed" && " The policy check passed, but the call can still fail."}
                 </p>
               )}
+              {nft && canBuy && (
+                <p>Buy NFT delivers it now. If you buy only the Action, the NFT stays in custody. You can resell the Action or take delivery in another transaction.</p>
+              )}
               {account ? (
-                <div className={styles.actions}>
+                <div id="trade" className={styles.actions}>
                   {canBuy && (
                     <>
                       <Button size="medium" disabled={emptyIncome} onClick={() => purchase(seller, ask)}>
                         {buyLabel}
                       </Button>
                       <Button size="medium" variant="secondary" onClick={() => hold(seller, ask)}>
-                        Buy and hold
+                        {holdLabel}
                       </Button>
                     </>
                   )}
@@ -608,6 +617,7 @@ function ActionPanel({
                 sellable={held}
                 choose={account && ready && !emptyIncome ? purchase : undefined}
                 buyLabel={buyLabel}
+                holdLabel={holdLabel}
                 hold={account && ready ? hold : undefined}
               />
               <Book

@@ -1,8 +1,9 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { demo } from "@/lib/localDemo";
 import Link, { MarketContext, useDeployment } from "./MarketLink";
-import { marketPath, marketRoute } from "@/lib/marketRelease";
+import { isV110, marketPath, marketRoute } from "@/lib/marketRelease";
 import dynamic from "next/dynamic";
 import { CHAIN_ID } from "@/lib/env";
 import { useAccount } from "wagmi";
@@ -27,6 +28,7 @@ function Screen({ path }: { path: string[] }) {
   const { address } = useAccount();
   const d = useDeployment();
   const { openConnectModal } = useConnectModal();
+  const search = useSearchParams().get("name")?.trim();
   const [route = "", key = "", token = ""] = path;
   if (demo?.fork && path.length === 1 && route === "machines") return <Machines fork={demo.fork} />;
   if (demo && !demo.fork && path.length === 1 && route === "studio") return <Studio studio={demo} />;
@@ -38,9 +40,12 @@ function Screen({ path }: { path: string[] }) {
       case "listings":
         return <Browse section="listings" />;
       case "offers":
-      case "actions":
       case "activity":
         return <Browse section={route} />;
+      case "actions":
+        if (search && (!d || !isV110(d)))
+          return <Hero><h1 className={s.title}>Name search is unavailable here</h1><Link href="/actions">Browse Actions</Link></Hero>;
+        return <Browse key={search} section="actions" search={search || undefined} />;
       case "collections":
         return <Collections />;
       case "yours":

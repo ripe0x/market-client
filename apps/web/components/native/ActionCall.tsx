@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type native } from "@market/protocol";
 import { formatEther, maxUint256 } from "viem";
 import { blank, type Creation } from "@/app/native-preview/Invocation";
@@ -38,9 +39,6 @@ function Call({ name, rows, origin }: { name: string; rows: Row[]; origin: strin
         {name}
         {!rows.length && origin !== "Raw selector" && "()"}
       </code>
-      {origin === "Raw selector" && (
-        <p>The inputs are known, but we can’t identify this function. Check what it does before you buy or use the Action.</p>
-      )}
       {origin === "Entered declaration" && (
         <p>Your declaration matches the call format. Check the contract to confirm what the function does.</p>
       )}
@@ -80,11 +78,13 @@ export function ActionCall({
   signature,
   origin,
   withdrawal,
+  children,
 }: {
   spec: native.NativeSpec;
   signature: string;
   origin: string;
   withdrawal: boolean;
+  children?: ReactNode;
 }) {
   const call = controls(spec, signature);
   const name = call.matched ? declaration(signature)!.name : spec.selector;
@@ -97,5 +97,19 @@ export function ActionCall({
       : numberRange(show(spec.minNumber), show(spec.maxNumber));
     return { ...row, value: range };
   });
-  return <Call name={name} rows={rows} origin={call.matched ? origin : "Raw selector"} />;
+  return (
+    <>
+      {call.matched ? (
+        <Call name={name} rows={rows} origin={origin} />
+      ) : (
+        <p>Unknown function. Check what this contract does before buying or using the Action.</p>
+      )}
+      <details className={s.disclosure}>
+        <summary>{children ? "Call details and declaration" : "Call details"}</summary>
+        <p className={s.mono}>Target contract · {spec.target}</p>
+        {!call.matched && <Call name={name} rows={rows} origin="Raw selector" />}
+        {children}
+      </details>
+    </>
+  );
 }

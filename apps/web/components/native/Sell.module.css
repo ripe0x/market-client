@@ -1,9 +1,25 @@
+.selected {
+  display: flex;
+  gap: var(--s-16);
+  align-items: center;
+}
+
+.selected > div {
+  min-width: 0;
+}
+
+.manualOptions > summary {
+  padding: var(--s-16) var(--gutter);
+  font-size: var(--t-body);
+  cursor: pointer;
+}
+
 .manual {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--s-12);
-  padding: var(--s-24) var(--gutter);
+  padding: 0 var(--gutter) var(--s-24);
   border-bottom: 1px solid var(--line);
 }
 
@@ -97,6 +113,10 @@
 }
 
 @media (max-width: 767px) {
+  .manualOptions > summary {
+    padding-inline: 0;
+  }
+
   .manual {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: var(--s-16) 0;
@@ -113,6 +133,8 @@
 
 .wallet.wallet {
   background: var(--bg);
+  max-height: 70dvh;
+  overflow-y: auto;
 }
 .wallet > button {
   border-bottom: 1px solid var(--line);
@@ -122,9 +144,12 @@
 }
 
 @media (max-width: 1099px) {
+  .afterSelection {
+    order: 1;
+  }
+
   .wallet.wallet {
     max-height: 50dvh;
-    overflow-y: auto;
   }
 }
 

@@ -21,12 +21,18 @@ app.get("/v1/collections", async c => {
   const page = pagination(c.req.query());
   if (!page) return c.json({ error: "Invalid pagination" }, 400);
   const { limit, offset } = page;
-  const rows = await db.select({ collection: action.collection, count: count() }).from(action)
+  const [snapshot] = await db.select().from(head).where(eq(head.id, 1));
+  if (!snapshot) return c.json({ error: "Waiting for V1 indexer head" }, 503);
+  const asks = db.select({ id: book.id }).from(book).where(eq(book.bid, false));
+  const rows = await db.select({
+    collection: action.collection, count: count(),
+    listed: sql<number>`count(*) filter (where ${activeAt(snapshot.timestamp)} and ${inArray(action.id, asks)})`.mapWith(Number),
+  }).from(action)
     .where(isNotNull(action.collection)).groupBy(action.collection)
     .orderBy(desc(max(action.created)), asc(action.collection)).limit(limit + 1).offset(offset);
   return c.json({
     chainId: release.chainId, market: release.market.toLowerCase(),
-    items: rows.slice(0, limit), next: rows.length > limit ? offset + limit : null,
+    block: String(snapshot.block), items: rows.slice(0, limit), next: rows.length > limit ? offset + limit : null,
   }, 200, { "Cache-Control": "no-store" });
 });
 
@@ -78,15 +84,19 @@ app.get("/v1", async c => {
   const account = q.account;
   const collection = q.collection;
   const position = q.position;
+  const part = q.part;
+  const search = q.name?.trim();
   const params = pagination(q);
-  if ((account !== undefined && (!isAddress(account) || account === zeroAddress)) ||
+  if ((part !== undefined && !["items","activity","receipts"].includes(part)) ||
+      (search !== undefined && (!search || search.includes("\0") || search.length > 128)) ||
+      (account !== undefined && (!isAddress(account) || account === zeroAddress)) ||
       (position !== undefined && (!account || !["nfts","actions","offers","release"].includes(position))) ||
       (collection !== undefined && !isAddress(collection)) ||
       (q.id !== undefined && (!/^\d{1,49}$/.test(q.id) || BigInt(q.id) >= 1n << 160n)) ||
       (q.tokenId !== undefined && (!collection || !/^\d{1,78}$/.test(q.tokenId) || BigInt(q.tokenId) >= 1n << 256n)) ||
       [q.listed, q.offered, q.live].some(value => value !== undefined && !/^[01]$/.test(value)) ||
       (q.type !== undefined && !["nft","other"].includes(q.type)) ||
-      (q.sort !== undefined && !["lowest", "highest", "newest"].includes(q.sort)) || !params) {
+      (q.sort !== undefined && !["lowest", "highest", "newest", "recent"].includes(q.sort)) || !params) {
     return c.json({ error: "Invalid V1 filter or pagination" }, 400);
   }
   const { limit, offset } = params;
@@ -97,6 +107,7 @@ app.get("/v1", async c => {
   const owned = account ? db.select({ id: holding.id }).from(holding)
     .where(and(eq(holding.account, account), gt(holding.balance, 0n))) : null;
   const resource = and(
+    search ? sql`strpos(lower(${action.name}),lower(${search})) > 0` : undefined,
     q.id ? eq(action.id, BigInt(q.id)) : undefined,
     collection ? eq(action.collection, collection) : undefined,
     q.tokenId ? eq(action.tokenId, BigInt(q.tokenId)) : undefined,
@@ -124,30 +135,42 @@ app.get("/v1", async c => {
   const byPrice = listed && (q.sort === "highest" || q.sort === "lowest");
   const best = db.select({ source: book.id, price: min(book.price).as("best") }).from(book)
     .where(eq(book.bid, false)).groupBy(book.id).as("lowest");
-  const actions = byPrice
+  // Order IDs increase for every new order, including relistings of existing units.
+  const recent = db.select({ source: book.id, latest: max(book.orderId).as("latest") })
+    .from(book).where(eq(book.bid, false)).groupBy(book.id).as("recent");
+  const actions = listed && q.sort === "recent"
+    ? db.select({ row: action }).from(action).innerJoin(recent, eq(recent.source, action.id))
+      .where(filter).orderBy(desc(recent.latest), desc(action.created))
+    : byPrice
     ? db.select({ row: action }).from(action).innerJoin(best, eq(best.source, action.id)).where(filter)
       .orderBy(q.sort === "highest" ? desc(best.price) : asc(best.price), desc(action.created))
     : db.select({ row: action }).from(action).where(filter).orderBy(desc(action.created));
 
   // An account's receipts include original claims after transfer and collectibles acquired later.
   const [rows, records, events, credits, summary] = await Promise.all([
-    actions.limit(limit + 1).offset(offset),
-    db.select({ row: receipt, name: action.name, collection: action.collection, tokenId: action.tokenId })
+    !part || part === "items" ? actions.limit(limit + 1).offset(offset) : [],
+    !part || part === "receipts" ? db.select({ row: receipt, name: action.name, collection: action.collection, tokenId: action.tokenId })
       .from(receipt).innerJoin(action, eq(action.id, receipt.actionId)).where(and(
       resourceIds ? inArray(receipt.actionId, resourceIds) : undefined,
       account && owned ? or(eq(receipt.holder, account), inArray(receipt.id, owned)) : undefined,
-    )).orderBy(desc(receipt.id)).limit(limit + 1).offset(offset),
-    db.select().from(activity).where(and(
+    )).orderBy(desc(receipt.id)).limit(limit + 1).offset(offset) : [],
+    !part || part === "activity" ? db.select({ tx: activity.tx }).from(activity).where(and(
       resourceIds ? inArray(activity.id, resourceIds) : undefined,
       account ? or(eq(activity.from, account), eq(activity.to, account)) : undefined,
-    )).orderBy(desc(activity.position)).limit(limit + 1).offset(offset),
+    )).groupBy(activity.tx).orderBy(desc(max(activity.position))).limit(limit + 1).offset(offset) : [],
     account ? db.select().from(credit).where(eq(credit.account, account)) : [],
-    account && offset === 0 ? portfolio(account, timestamp) : undefined,
+    account && (!part || part === "items") && offset === 0 ? portfolio(account, timestamp) : undefined,
   ]);
   const page = rows.slice(0, limit).map(r => r.row);
   const ids = page.map(r => r.id);
   const allIds = [...ids, ...records.map(r => r.row.id)];
-  const [quotes, balances] = await Promise.all([
+  // Fetch complete transactions so a sale cannot be separated from its credits.
+  const [eventRows, quotes, balances] = await Promise.all([
+    events.length ? db.select({ row: activity, name: action.name, collection: action.collection,
+      tokenId: action.tokenId, issuer: action.issuer }).from(activity)
+      .leftJoin(action, eq(action.id, activity.id))
+      .where(inArray(activity.tx, events.slice(0, limit).map(e => e.tx)))
+      .orderBy(desc(activity.position)) : [],
     orders(ids, account),
     account && allIds.length ? db.select().from(holding)
       .where(and(eq(holding.account, account), inArray(holding.id, allIds))) : [],
@@ -167,7 +190,8 @@ app.get("/v1", async c => {
   const more = rows.length > limit || (!liveOnly && (records.length > limit || events.length > limit));
   const body = {
     chainId: release.chainId, market: release.market.toLowerCase(), block, timestamp,
-    credit: credits[0]?.amount ?? 0n, portfolio: summary, items, receipts, activity: events.slice(0, limit),
+    credit: credits[0]?.amount ?? 0n, portfolio: summary, items, receipts, activityComplete: true,
+    activity: eventRows.map(({ row, ...meta }) => ({ ...row, ...meta })),
     next: more ? offset + limit : null,
   };
   return c.body(JSON.stringify(body, (_key, value) => typeof value === "bigint" ? value.toString() : value),

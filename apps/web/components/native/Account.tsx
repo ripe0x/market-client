@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "./MarketLink";
 import { useQuery } from "@tanstack/react-query";
 import { isAddressEqual, isAddress, zeroAddress, type Address, parseEther, formatEther } from "viem";
 import { native } from "@market/protocol";
 import { Button, Hero } from "@/components/ui";
 import { useMarket } from "./useMarket";
-import { amount, hrefFor, short, useActionText, when, type Portfolio } from "./data";
-import { isV110, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
+import { amount, hrefFor, short, useActionText, useToken, when, type Portfolio } from "./data";
+import { isV110, marketPath, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
+import { deliveryNftId } from "./receiptSource";
 import { paidAmount, type PositionFilter } from "./portfolio";
 import styles from "./Portfolio.module.css";
 import s from "./Market.module.css";
@@ -19,6 +21,38 @@ function destination(text: string, owner: Address) {
   return address;
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : "Transaction failed.");
+
+function WalletLookup({ d }: { d: native.NativeDeployment }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [wallet, setWallet] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <div className={styles.options}>
+      <button type="button" className={s.minor} aria-expanded={open} onClick={() => setOpen(!open)}>
+        Look up another wallet
+      </button>
+      {open && (
+        <form className={s.fields} onSubmit={(event) => {
+          event.preventDefault();
+          const address = wallet.trim();
+          if (!isAddress(address) || address === zeroAddress) return setInvalid(true);
+          router.push(marketPath(d, "/a/" + address));
+        }}>
+          <label>
+            Wallet address
+            <input placeholder="0x…" value={wallet} aria-invalid={invalid} onChange={(event) => {
+              setWallet(event.target.value);
+              setInvalid(false);
+            }} />
+          </label>
+          <Button variant="secondary" type="submit">View wallet</Button>
+          {invalid && <span role="alert">Enter a valid wallet address.</span>}
+        </form>
+      )}
+    </div>
+  );
+}
 
 export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter, onFilter, stale }: {
   owner: Address;
@@ -33,6 +67,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
   const mine = account && isAddressEqual(owner, account);
   const identity = isV110(d) ? releaseManifest(d)?.contracts.Payments : undefined;
   const vault = native.optionalNativeIdentity(identity?.address, identity?.runtimeHash);
+  const [options, setOptions] = useState(false);
   const [mode, setMode] = useState<"withdraw" | "deposit">("withdraw");
   const [recipient, setRecipient] = useState("");
   const [size, setSize] = useState("");
@@ -54,9 +89,16 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
   const current = query.error ? undefined : query.data;
   const balance = current?.credit;
   const last = portfolio?.lastWithdrawal;
+  const creditChanged = current && indexedCredit !== undefined && indexedCredit !== String(current.credit);
   const release = portfolio && BigInt(portfolio.releaseWei) > 0n;
   const canPay = !!vault && !!balance && !mine && !current?.action
     && !isAddressEqual(owner, vault.address) && !isAddressEqual(owner, d.market);
+  function clearFields() {
+    setWarning("");
+    setSize("");
+    setRecipient("");
+    setStatus("");
+  }
   async function payOwner() {
     if (!vault || !canPay || !account || !balance) return;
     try {
@@ -79,6 +121,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
   }
   async function submit() {
     if (!account || !current || balance === undefined || !mine) return;
+    let reviewKey = "";
     try {
       if (size && !/^\d+(?:\.\d{1,18})?$/.test(size))
         throw new Error("Enter an ETH amount with up to 18 decimals.");
@@ -86,27 +129,33 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
       const to = destination(recipient, account);
       if (value <= 0n || (mode === "withdraw" && value > balance))
         throw new Error("Check your amount and available credit.");
-      setStatus("Confirm in your wallet…");
+      setStatus("Checking credit…");
       const tx = await run(
         async () => {
           const plan = await native.planNativeOperation(pub, d, account, { kind: mode, amount: value, recipient: to });
-          const redirected = !isAddressEqual(to, account);
-          const localAction = redirected && await native.registeredAction(pub, d, to, plan.call.blockNumber);
-          const externalAction = redirected && !localAction && await otherMarketAction(pub, d, to, plan.call.blockNumber);
-          if (localAction || externalAction) {
-            const key = [mode, to, value, localAction].join("/");
-            if (warning !== key) {
-              setWarning(key);
-              if (mode === "deposit" && externalAction)
-                throw new Error("This Action belongs to a different Market. Its usual withdrawal won’t reach this deposit." +
-                  (vault ? " Anyone can send the balance to the Action, where it can be swept to its surplus recipient." : " This credit may be inaccessible."));
-              throw new Error(mode === "withdraw"
-                ? "This sends ETH directly to an Action. Anyone can sweep it to the Action’s fixed surplus recipient. It won’t become Market credit. Check the address before continuing."
-                : "The Action will own this credit. Its terms control withdrawals. Check that they allow the intended payout before continuing.");
-            }
-          }
           if (mode === "withdraw" && (value > (plan.credit ?? 0n) || (!size && balance !== plan.credit)))
             throw new Error("Credit changed. Check the latest balance and payouts.");
+          if (recipient.trim()) {
+            const redirected = !isAddressEqual(to, account);
+            const local = redirected && await native.registeredAction(pub, d, to, plan.call.blockNumber);
+            const external = redirected && !local && await otherMarketAction(pub, d, to, plan.call.blockNumber);
+            const key = [mode, to, value, local, external].join("/");
+            if (warning !== key) {
+              reviewKey = key;
+              const review = (mode === "withdraw" ? "Withdraw " : "Deposit ") + amount(value) + " to " + to + ". ";
+              if (mode === "deposit" && external)
+                throw new Error(review + "This Action belongs to a different Market. Its usual withdrawal won’t reach this deposit." +
+                  (vault ? " Anyone can send the balance to the Action, where it can be swept to its surplus recipient." : " This credit may be inaccessible."));
+              if (local || external)
+                throw new Error(review + (mode === "withdraw"
+                  ? "Anyone can sweep this ETH to the Action’s fixed surplus recipient. It won’t become Market credit."
+                  : "The Action will own this credit. Check that its terms allow the intended payout."));
+              throw new Error(review + (mode === "withdraw"
+                ? "Check the full address. This payment can’t be recalled."
+                : "Only this recipient can direct the credit. Check the full address."));
+            }
+          }
+          setStatus("Confirm in your wallet…");
           return plan;
         },
         mode === "withdraw" ? "Withdraw credit" : "Deposit ETH",
@@ -118,6 +167,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
       setSize("");
       setRecipient("");
     } catch (e) {
+      setWarning(reviewKey);
       setStatus(message(e));
     } finally {
       await query.refetch();
@@ -147,10 +197,16 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
           </>
         )}
       </div>
-      {portfolio && indexedBlock && current && (
+      {mine && !options && !!balance && (
+        <Button className={styles.withdraw} disabled={pending} onClick={submit}>
+          Withdraw {amount(balance)} to my wallet
+        </Button>
+      )}
+      {current && (
         <p className={styles.note}>
-          Credit at block {String(current.blockNumber)} · Offers and holdings at block {indexedBlock}.
-          {indexedCredit !== String(current.credit) && " Credit changed. Offers may still show funds already released."}
+          Credit at block {String(current.blockNumber)}
+          {portfolio && indexedBlock && " · Offers and holdings at block " + indexedBlock}
+          {creditChanged && " · Credit changed. Indexed payouts and offers may be out of date."}
         </p>
       )}
       {stale && portfolio && <p role="alert">Offer and holding totals may be out of date.</p>}
@@ -168,9 +224,9 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
           </button>
         </p>
       )}
-      {last && !stale && (
+      {last && (
         <p className={styles.note}>
-          Last payout · {amount(last.amount)} to{" "}
+          {(stale || creditChanged) ? "Last indexed payout" : "Last payout"} · {amount(last.amount)} to{" "}
           <Link href={"/a/" + last.to}>{short(last.to)}</Link> ·{" "}
           {d.chainId === 31337 ? when(last.timestamp) : (
             <a href={"https://evm.now/tx/" + last.tx + "?chainId=" + d.chainId}>{when(last.timestamp)}</a>
@@ -194,55 +250,62 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
         </>
       )}
       {mine && (
-        <>
-          <fieldset className={s.fields} disabled={pending} onChangeCapture={() => {
-            setWarning("");
-            setStatus("");
+        <div className={styles.options}>
+          <button type="button" className={s.minor} aria-expanded={options} disabled={pending} onClick={() => {
+            setMode("withdraw");
+            clearFields();
+            setOptions(!options);
           }}>
-            <label>
-              Transaction
-              <select
-                value={mode}
-                onChange={(e) => {
-                  setMode(e.target.value === "deposit" ? "deposit" : "withdraw");
-                  setSize("");
-                  setRecipient("");
-                  setStatus("");
-                }}
-              >
-                <option value="withdraw">Withdraw to wallet</option>
-                <option value="deposit">Deposit into credit</option>
-              </select>
-            </label>
-            <label>
-              Amount (ETH)
-              <input
-                inputMode="decimal"
-                value={size}
-                onChange={(e) => setSize(e.target.value)}
-                placeholder={mode === "withdraw" && balance !== undefined ? formatEther(balance) : "0"}
-              />
-            </label>
-            <label>
-              Recipient
-              <input placeholder={owner} value={recipient} onChange={(e) => setRecipient(e.target.value)} />
-            </label>
-            <Button
-              disabled={balance === undefined || (mode === "withdraw" && !balance) || pending}
-              onClick={submit}
-            >
-              {warning ? "Continue to wallet" : mode === "withdraw" ? "Withdraw" : "Deposit"}
-            </Button>
-          </fieldset>
-          <p>
-            {mode === "withdraw"
-              ? "Leave both fields blank to withdraw all credit to your wallet." +
-                (vault ? " Anyone can send the full balance to your wallet. Only you can choose another recipient." : "")
-              : "Deposits belong to the recipient and can’t be recalled. Offers are funded separately."}
-          </p>
-        </>
+            Withdrawal options and deposits
+          </button>
+          {options && (
+            <>
+              <fieldset className={s.fields} disabled={pending} onChangeCapture={() => {
+                setWarning("");
+                setStatus("");
+              }}>
+                <label>
+                  Transaction
+                  <select value={mode} onChange={(e) => {
+                    setMode(e.target.value === "deposit" ? "deposit" : "withdraw");
+                    clearFields();
+                  }}>
+                    <option value="withdraw">Withdraw to wallet</option>
+                    <option value="deposit">Deposit into credit</option>
+                  </select>
+                </label>
+                <label>
+                  Amount (ETH)
+                  <input
+                    inputMode="decimal"
+                    value={size}
+                    onChange={(e) => setSize(e.target.value)}
+                    placeholder={mode === "withdraw" && balance !== undefined ? formatEther(balance) : "0"}
+                  />
+                </label>
+                <label>
+                  Recipient
+                  <input placeholder={owner} value={recipient} onChange={(e) => setRecipient(e.target.value)} />
+                </label>
+                {warning && <span className={styles.review} role="status">{status}</span>}
+                <Button disabled={balance === undefined || (mode === "withdraw" && !balance) || pending} onClick={submit}>
+                  {warning ? "Continue to wallet" : recipient.trim()
+                    ? mode === "withdraw" ? "Review withdrawal" : "Review deposit"
+                    : mode === "withdraw" ? "Withdraw" : "Deposit"}
+                </Button>
+              </fieldset>
+              <p>
+                {mode === "withdraw"
+                  ? "An empty amount withdraws all credit. An empty recipient sends it to your wallet." +
+                    (vault ? " Anyone can send the full balance to your wallet. Only you can choose another recipient." : "")
+                  : "Deposits belong to the recipient and can’t be recalled. Offers are funded separately."}
+              </p>
+            </>
+          )}
+        </div>
       )}
-      <p role="status">{status}</p>
+      {!warning && <p role="status">{status}</p>}
+      <WalletLookup d={d} />
     </section>
   );
 }
@@ -290,10 +353,14 @@ export function Claim({
   }
   return (
     <div className={s.actions}>
-      {custom && (
-        <label>
-          Recipient{" "}
-          <input value={to} placeholder={transfer ? "0x…" : account} onChange={(e) => setTo(e.target.value)} />
+      {custom && !done && (
+        <label className={styles.recipient}>
+          {transfer ? "Recipient" : "Recipient (defaults to your wallet)"}
+          <input disabled={pending} value={to} placeholder={transfer ? "0x…" : account} onChange={(e) => {
+            setTo(e.target.value);
+            setStatus("");
+          }} />
+          {to.trim() && <span>Send the collectible to {to.trim()}</span>}
         </label>
       )}
       {!done && (
@@ -302,6 +369,25 @@ export function Claim({
         </Button>
       )}
       <span role="status">{status}</span>
+    </div>
+  );
+}
+
+function CopyFact({ label, value, href }: { label: string; value: string; href?: string }) {
+  const [status, setStatus] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setStatus("Copied");
+    } catch {
+      setStatus("Select the value to copy it manually.");
+    }
+  }
+  return (
+    <div className={styles.fact}>
+      {href ? <Link href={href}>{label} #{value}</Link> : <span>{label} · {value}</span>}
+      <button className={s.minor} type="button" aria-label={"Copy " + label} onClick={copy}>Copy</button>
+      {status && <span aria-live="polite">{status}</span>}
     </div>
   );
 }
@@ -315,27 +401,77 @@ export function Receipt({ id }: { id: bigint }) {
     retry: false,
   });
   const text = useActionText({ pub, d }, r?.source, r?.blockNumber);
+  const source = useQuery({
+    queryKey: ["receipt-source", d.chainId, d.market, d.runtimeHash, r?.source.toString()],
+    enabled: !!r,
+    staleTime: Infinity,
+    retry: 1,
+    queryFn: async () => {
+      if (!r) throw new Error("Unknown receipt.");
+      const address = await native.knownAction(pub, d, r.source, r.blockNumber);
+      const spec = await pub.readContract({
+        address, abi: native.nativeActionAbi, functionName: "spec", blockNumber: r.blockNumber,
+      });
+      const nftId = deliveryNftId(d, spec);
+      return nftId === undefined ? null : { collection: spec.target, id: String(nftId) };
+    },
+  });
+  const nft = source.data;
+  const collection = useToken(nft?.collection ?? null, null);
   if (!r) return <p className={s.notice}>{error?.message || "Reading receipt…"}</p>;
+
+  const claimed = r.supply > 0n;
+  const canClaim = !claimed && account && isAddressEqual(account, r.holder);
+  const owns = !!r.balance;
+  const actionHref = hrefFor(String(r.source));
+  const title = nft
+    ? (collection.data?.name || "NFT") + " #" + nft.id
+    : text?.name || "Action " + short(native.actionAddress(r.source));
+  const beneficiary = account && isAddressEqual(account, r.beneficiary)
+    ? "Your wallet" : short(r.beneficiary);
   return (
     <>
       <Hero>
         <h1 className={s.title}>Receipt</h1>
       </Hero>
       <section className={s.info}>
-        <p>Receipt #{String(id)}</p>
+        <h2 className={styles.source}><Link href={actionHref}><bdi>{title}</bdi></Link></h2>
+        {nft && <p>NFT delivery · <Link href={"/c/" + nft.collection}>{short(nft.collection)}</Link></p>}
+        {!nft && text?.name && <p>Issuer-supplied name · Action {short(native.actionAddress(r.source))}</p>}
         <p>
-          Source <Link href={hrefFor(String(r.source))}>
-            {text && <><bdi>{text.name}</bdi> · </>}Action #{String(r.source)}
-          </Link>
+          {String(r.quantity)} {r.quantity === 1n ? "unit" : "units"} used · Beneficiary{" "}
+          {beneficiary ? <Link href={"/a/" + r.beneficiary}>{beneficiary}</Link> : "None"}
         </p>
-        <p>Holder at use · {r.holder}</p>
-        <p>Beneficiary · {r.beneficiary}</p>
-        <p>Units used · {String(r.quantity)}</p>
-        <p>Result hash · {r.resultHash}</p>
-        <p>{r.supply ? "Claimed" : "Unclaimed"} · This record grants no permission to use the Action.</p>
-        {account && ((!r.supply && isAddressEqual(r.holder, account)) || !!r.balance) && (
-          <Claim id={id} custom transfer={!!r.balance} />
+        {error && <p role="alert">Couldn’t refresh this receipt. Showing block {String(r.blockNumber)}.</p>}
+        <p>
+          <strong>{claimed ? "Claimed" : "Unclaimed"}</strong>
+          {claimed
+            ? owns ? " · You own this receipt." : account ? " · Another wallet holds this receipt." : " · Connect a wallet to check ownership."
+            : canClaim ? " · You can claim this receipt."
+              : <> · Only <Link href={"/a/" + r.holder}>{short(r.holder)}</Link>, the holder at use, can claim it.</>}
+        </p>
+        <p>
+          Claiming creates one transferable ERC1155 collectible. It grants no credit or permission to use the Action.
+        </p>
+        {!error && account && (canClaim || owns) && (
+          <Claim key={String(claimed) + account} id={id} custom transfer={owns} />
         )}
+        <p>
+          {nft
+            ? "Market recorded the delivery call. This receipt does not show who owns the NFT now."
+            : "Market recorded a successful call. Its return hash alone can’t prove the intended effect."}
+        </p>
+        <details className={styles.details}>
+          <summary>Receipt details</summary>
+          <p>Receipt checked at block {String(r.blockNumber)}</p>
+          <CopyFact label="Market" value={d.market} />
+          <CopyFact label="Receipt ID" value={String(id)} />
+          <CopyFact label="Action" href={actionHref} value={String(r.source)} />
+          {nft && <CopyFact label="Collection" value={nft.collection} />}
+          <CopyFact label="Holder at use" value={r.holder} />
+          <CopyFact label="Beneficiary" value={r.beneficiary} />
+          <CopyFact label="Result hash" value={r.resultHash} />
+        </details>
       </section>
     </>
   );

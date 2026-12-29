@@ -62,7 +62,14 @@ type V1 = {
     claimed: boolean;
     balance: string;
   }>;
+  activityComplete?: boolean;
   activity: Array<{
+    position?: string;
+    net?: string | null;
+    name?: string | null;
+    issuer?: Address | null;
+    collection?: Address | null;
+    tokenId?: string | null;
     id: string;
     kind: string;
     from: Address;
@@ -77,7 +84,8 @@ type V1 = {
 type Collections = {
   chainId: number;
   market: Address;
-  items: Array<{ collection: Address; count: number }>;
+  block?: string;
+  items: Array<{ collection: Address; count: number; listed?: number }>;
   next: number | null;
 };
 
@@ -164,9 +172,9 @@ async function read<T>(d: native.NativeDeployment, path: string, signal: AbortSi
   }
 }
 const pageSize = 24;
-export function useBook(filter: Record<string, string>, results: "items" | "activity" | "account") {
+export function useBook(filter: Record<string, string>, results: "items" | "activity" | "receipts") {
   const { d } = useMarket();
-  const params = new URLSearchParams(filter).toString();
+  const params = new URLSearchParams({ ...filter, part: results }).toString();
   return useInfiniteQuery({
     queryKey: ["market-v1", d.chainId, d.market, params, results],
     initialPageParam: 0,
@@ -179,7 +187,7 @@ export function useBook(filter: Record<string, string>, results: "items" | "acti
     // The index paginates events, receipts, and Actions together. A full event
     // history alone must not add empty pages to the Actions tab.
     getNextPageParam: (page) =>
-      results !== "account" && page[results].length < pageSize ? undefined : page.next ?? undefined,
+      !page.activityComplete && page[results].length < pageSize ? undefined : page.next ?? undefined,
     refetchInterval: 8000,
     retry: 1,
   });

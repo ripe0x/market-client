@@ -227,61 +227,27 @@ function Listing({
   }
 
   const chosen = selection.filter((n) => !listed[keyOf(n)]);
+  const asset = chosen.length === 1 ? wallet.get(keyOf(chosen[0]!)) : undefined;
   const heading =
-    chosen.length === 1
-      ? chosen[0]!.name || "NFT #" + chosen[0]!.tokenId
+    asset
+      ? asset.name || "NFT #" + asset.tokenId
       : chosen.length
         ? chosen.length + " NFTs"
         : "Select an NFT";
   return (
     <div className={form.layout}>
-      <section className={form.left}>
+      <section className={form.left + (chosen.length || rows.length ? " " + styles.afterSelection : "")}>
         <div className={form.walletHead}>
           <strong>Choose NFTs</strong>
           <span className={form.muted}>{chosen.length} selected</span>
         </div>
-        <form
-          className={styles.manual}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (busy) return;
-            const nft = parseSelection(collection.trim(), token.trim());
-            if (!nft) return setError("Enter a collection address and numeric NFT ID.");
-            if (listed[keyOf(nft)]) return setError("This NFT was already listed.");
-            select(nft, false);
-            setToken("");
-          }}
-        >
-          <label>
-            Contract address
-            <input
-              disabled={busy}
-              placeholder="0x…"
-              value={collection}
-              onChange={(e) => setCollection(e.target.value)}
-            />
-          </label>
-          <label>
-            NFT ID
-            <input
-              disabled={busy}
-              inputMode="numeric"
-              placeholder="2"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-            />
-          </label>
-          <Button variant="secondary" type="submit" disabled={busy}>
-            Add NFT
-          </Button>
-        </form>
         {holdings.isError && !holdings.isFetchNextPageError && (
-          <p className={styles.hint}>Couldn’t load holdings. Enter the contract and NFT ID above.</p>
+          <p className={styles.hint}>Couldn’t load holdings. Enter the contract and NFT ID below.</p>
         )}
         {holdings.isLoading && <p className={styles.hint}>Loading holdings…</p>}
         {transfers && (
           <p className={styles.hint}>
-            Showing NFTs from recent transfers and Market’s launch. Add any ERC721 by address and NFT ID.
+            Showing NFTs from recent transfers. Add missing NFTs by address below.
           </p>
         )}
         <div className={form.nftGrid + " " + styles.wallet} role="group" aria-label="Wallet NFTs">
@@ -317,12 +283,62 @@ function Listing({
             </Button>
           </div>
         )}
+        <details className={styles.manualOptions} open={!initial}>
+          <summary>Enter NFT manually</summary>
+          <form
+            className={styles.manual}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const nft = parseSelection(collection.trim(), token.trim());
+              if (!nft) return setError("Enter a collection address and numeric NFT ID.");
+              if (listed[keyOf(nft)]) return setError("This NFT was already listed.");
+              select(nft, false);
+              setToken("");
+            }}
+          >
+            <label>
+              Contract address
+              <input
+                disabled={busy}
+                placeholder="0x…"
+                value={collection}
+                onChange={(e) => setCollection(e.target.value)}
+              />
+            </label>
+            <label>
+              NFT ID
+              <input
+                disabled={busy}
+                inputMode="numeric"
+                placeholder="2"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </label>
+            <Button variant="secondary" type="submit" disabled={busy}>
+              Add NFT
+            </Button>
+          </form>
+        </details>
       </section>
       <OrderFrame noun="Listing" draft>
         <section className={form.panel}>
-          <h1 className={form.title}>
-            {!chosen.length && remaining.length === 0 && rows.length ? "Listed" : heading}
-          </h1>
+          <div className={styles.selected}>
+            {asset && (
+              <TokenMedia nft={asset.collection} tokenId={String(asset.tokenId)} src={asset.image} size={64} />
+            )}
+            <div>
+              <h1 className={form.title}>
+                {!chosen.length && remaining.length === 0 && rows.length ? "Listed" : <bdi>{heading}</bdi>}
+              </h1>
+              {asset && (
+                <span title={asset.collection} className={styles.address}>
+                  {shortAddress(asset.collection, 8, 6)}{asset.name && " · #" + asset.tokenId}
+                </span>
+              )}
+            </div>
+          </div>
           {!!chosen.length && (
             <>
               <label className={styles.field}>

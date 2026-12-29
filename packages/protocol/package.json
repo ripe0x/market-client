@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./native-events": "./src/nativeEvents.ts",
     "./devchain": "./devchain/index.ts",
     "./devchain/seed": "./devchain/seed.ts"
   },

@@ -16,7 +16,7 @@ import s from "./Market.module.css";
 
 const links = [
   ["Sell", "/sell"],
-  ["Create", "/create"],
+  ["Create Action", "/create"],
   ["Collections", "/collections"],
   ["Activity", "/activity"],
   ["Yours", "/yours"],
@@ -25,7 +25,11 @@ const links = [
 function Search() {
   const router = useRouter();
   const d = useDeployment();
-  const go = (href: string) => router.push(marketPath(d, href));
+  const byName = d && isV110(d);
+  const go = (href: string) => {
+    setError("");
+    router.push(marketPath(d, href));
+  };
   const [error, setError] = useState("");
   return (
     <form
@@ -42,7 +46,9 @@ function Search() {
           if (parts.length === 2 && id && /^\d{1,78}$/.test(id) && BigInt(id) <= maxUint256)
             return go("/c/" + address + "/" + id);
         }
-        setError("Use a numeric ID, address or collection address #NFT.");
+        if (byName && query && query.length <= 128 && !/^(?:0x|[0-9]+$)/i.test(query))
+          return go("/actions?name=" + encodeURIComponent(query));
+        setError(byName ? "Use an Action name, ID, address or collection address #NFT." : "Use a numeric ID, address or collection address #NFT.");
       }}
     >
       <input
@@ -53,7 +59,7 @@ function Search() {
         aria-invalid={!!error}
         aria-describedby={error ? "search-error" : undefined}
         aria-label="Find an Action, receipt, wallet or NFT"
-        placeholder="ID, address or collection #NFT"
+        placeholder={byName ? "Action name, ID or address" : "ID, address or NFT"}
         onChange={() => setError("")}
       />
       <button type="submit" aria-label="Find">
@@ -151,7 +157,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
         {!docsOnly && (
           <>
             {dual && <Link href={"/" + other + (path === "/yours" ? "/yours" : "")}>Market {other} ↗</Link>}
-            {(!dual || version !== "1.0.0") && <Link href="/native-preview">Transaction inspector</Link>}
+
             <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 11155111 ? "Sepolia testnet" : CHAIN_ID === 1 ? "Ethereum" : "Chain " + CHAIN_ID}</span>
           </>
         )}

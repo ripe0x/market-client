@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   erc721Abi,
   formatEther,
@@ -67,6 +67,38 @@ export function expiry(deadline: bigint) {
     : deadline.toString() + " Unix seconds";
 }
 
+// The local estimate is informational. Market state and simulation determine availability.
+export function Deadline({ deadline, offset }: { deadline: bigint; offset?: number }) {
+  const [now, setNow] = useState<number>();
+  useEffect(() => {
+    if (!deadline || deadline > 8640000000000n) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const sync = () => {
+      const seconds = Math.floor(Date.now() / 1000) + (offset ?? 0);
+      setNow(seconds);
+      const left = Number(deadline) - seconds;
+      if (left > 0) timer = setTimeout(sync, left <= 120 ? 1000 : 30000);
+    };
+    sync();
+    return () => clearTimeout(timer);
+  }, [deadline, offset]);
+  const left = Number(deadline) - (now ?? 0);
+  const remaining = left < 120 ? left + "s"
+    : left < 3600 ? Math.floor(left / 60) + "m"
+    : left < 86400 ? Math.floor(left / 3600) + "h " + Math.floor(left / 60 % 60) + "m"
+    : Math.floor(left / 86400) + "d " + Math.floor(left / 3600 % 24) + "h";
+  return (
+    <>
+      {expiry(deadline)}
+      {now && left > 0 && left <= 7 * 86400 && (
+        <span title={offset === undefined ? "Estimated from your device clock" : "Estimated from the observed block time"}>
+          {" · " + remaining + " left"}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function Terms({ spec }: { spec: native.NativeSpec }) {
   return (
     <dl className={styles.list}>
@@ -114,7 +146,7 @@ export function Trade({
   ctx: Context;
   role?: FeeRole;
   availableCredit?: bigint;
-  info: native.NativeInspection;
+  info: native.NativeInspection & { clockOffset?: number };
   selected: Selection;
   nftId?: bigint;
   signature: string;
@@ -435,10 +467,13 @@ export function Trade({
           Order #{String(order.orderId)} · {String(order.quantity)} × {eth(order.price)}
         </p>
       )}
+      {kind === "useOnBuy" && nftId !== undefined && (
+        <p>The NFT goes to the recipient in this transaction. If delivery fails, the purchase fails too.</p>
+      )}
       {kind === "buy" && !role && (
         <p>
           {nftId !== undefined
-            ? "You buy the Action now and take delivery later. Payment can settle while delivery is paused."
+            ? "The NFT stays in custody. You can resell the Action or take delivery in another transaction. Payment can settle while delivery is paused."
             : "You buy units now and use them later."}{" "}
           If the call fails later, you won’t get a refund.
         </p>
@@ -486,9 +521,12 @@ export function Trade({
             : "This order does not reserve any credit."}
         </p>
       )}
+      {kind === "use" && spec.deadline > 0n && (
+        <p>Use before <Deadline deadline={spec.deadline} offset={info.clockOffset} />.</p>
+      )}
       {expiringPurchase && (
         <p>
-          Use purchased units by {expiry(spec.deadline)}. After expiry they become unusable without a refund.
+          Use purchased units before <Deadline deadline={spec.deadline} offset={info.clockOffset} />. After expiry they become unusable without a refund.
           Assets held by the Action can become permanently inaccessible.
           {!buying && " You can still cancel the unfilled part of your offer for credit."}
         </p>

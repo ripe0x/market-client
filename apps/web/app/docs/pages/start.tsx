@@ -16,6 +16,9 @@ const overview: Doc = {
       body: <>
         <p>Start with the <A href="/docs/deployments">Sepolia addresses and ABIs</A> or follow a <A href="/docs/quickstart#sepolia">sale on Sepolia</A>.</p>
         <p>Suppose a seller lists Opepen #2 for 1 ETH. A contract called an <strong>Action</strong> holds #2. It can call the collection to send that NFT to a chosen recipient. Market issues one ERC1155 <strong>unit</strong>. Whoever holds it controls delivery.</p>
+        {process.env.NEXT_PUBLIC_MARKET_V1 === "1" && process.env.NEXT_PUBLIC_DOCS_ONLY !== "1" && (
+          <p><A href="/native-preview">Transaction inspector</A> · Read contract state and simulate calls without signing.</p>
+        )}
         <Diagram src={sale} alt="The seller approves and lists #2. The buyer pays 1 ETH for the unit, then consumes it to receive #2. The seller earns 0.965 ETH at purchase." />
         <p>In this example the NFT application takes 1% and the collection quotes a 2.5% royalty. The seller can withdraw <strong>0.965 ETH</strong> as soon as the sale settles. Delivery and the optional receipt claim require no further seller approval.</p>
         <p>Follow the <A href="/docs/quickstart">seller and buyer walkthrough</A> or trace the <A href="/docs/economics">example outcomes</A>. Prices, royalties and fees here are examples before gas.</p>

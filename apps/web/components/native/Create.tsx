@@ -13,7 +13,7 @@ import { DraftCall } from "./ActionCall";
 import { buildTerms, emptyCreation, Invocation } from "@/app/native-preview/Invocation";
 import { useMarket } from "./useMarket";
 import { useActionTextSupport } from "./data";
-import { amount, eth, Terms, validAddress } from "./Trade";
+import { amount, Deadline, eth, Terms, validAddress } from "./Trade";
 import styles from "./Action.module.css";
 
 const eventAbi = parseAbi([
@@ -47,6 +47,8 @@ export function Create() {
   const [limit, setLimit] = useState("1");
   const [cost, setCost] = useState("0");
   const [deadline, setDeadline] = useState("");
+  const deadlineSeconds = deadline ? new Date(deadline).getTime() / 1000 : 0;
+  const deadlineUTC = Number.isFinite(deadlineSeconds) ? BigInt(Math.floor(deadlineSeconds)) : undefined;
   const [consumable, setConsumable] = useState(true);
   const [listing, setListing] = useState(false);
   const otherHolder = !!account && owner.trim().toLowerCase() !== account.toLowerCase();
@@ -67,6 +69,7 @@ export function Create() {
     try {
       const text = name || description ? { name, description } : undefined;
       if (text) native.validateActionText(text);
+      if (!raw && deadline && (!deadlineUTC || deadlineUTC < 0n)) throw new Error("Check the expiry date.");
       const spec = raw
         ? native.parseNativeSpec(json)
         : (
@@ -75,7 +78,7 @@ export function Create() {
               maxUnits: native.uintText(limit),
               consumable,
               valuePerUnit: amount(cost),
-              deadline: deadline ? BigInt(Math.floor(new Date(deadline).getTime() / 1000)) : 0n,
+              deadline: deadlineUTC ?? 0n,
             })
           ).spec;
       if (!raw && form.runtimeHash && spec.targetHash !== form.runtimeHash)
@@ -140,29 +143,13 @@ export function Create() {
     <section className={styles.editor + (editing ? " " + styles.composer : "")}>
       <header className={styles.heading}>
         <h1>Create an Action</h1>
-        {editing && (
-          <div className={styles.tabs} role="group" aria-label="Definition">
-            <button
-              disabled={busy}
-              aria-pressed={!raw}
-              onClick={() => {
-                setRaw(false);
-                setError("");
-              }}
-            >
-              Function
-            </button>
-            <button
-              disabled={busy}
-              aria-pressed={raw}
-              onClick={() => {
-                setRaw(true);
-                setError("");
-              }}
-            >
-              Spec JSON
-            </button>
-          </div>
+        {editing && raw && (
+          <Button variant="text" disabled={busy} onClick={() => {
+            setRaw(false);
+            setError("");
+          }}>
+            Use function builder
+          </Button>
         )}
       </header>
       {created ? (
@@ -309,7 +296,10 @@ export function Create() {
                   <p>Use strings for integers except word sources. Include code hashes and policy data.</p>
                 </>
               ) : (
-                <FunctionPicker form={form} change={change} busy={busy} />
+                <FunctionPicker form={form} change={change} busy={busy} onRaw={() => {
+                  setRaw(true);
+                  setError("");
+                }} />
               )}
             </div>
             {!raw && (
@@ -364,6 +354,11 @@ export function Create() {
                     onChange={(e) => setDeadline(e.target.value)}
                   />
                 </label>
+                {deadline && (
+                  <p className={styles.hint}>
+                    {deadlineUTC && deadlineUTC > 0n ? <Deadline deadline={deadlineUTC} /> : "Check the expiry date."}
+                  </p>
+                )}
               </div>
             )}
             <div className={styles.group}>
@@ -432,7 +427,9 @@ export function Create() {
                   <dt>Use cost</dt>
                   <dd>{cost || "—"} ETH per unit</dd>
                   <dt>Expires</dt>
-                  <dd>{deadline ? deadline.replace("T", " ") + " local" : "Never"}</dd>
+                  <dd>{deadlineUTC !== undefined && deadlineUTC > 0n
+                    ? <Deadline deadline={deadlineUTC} />
+                    : deadline ? "Check the expiry date" : "Never"}</dd>
                   <dt>Listing</dt>
                   <dd>{listing ? (price || "—") + " ETH per unit" : "Unlisted"}</dd>
                 </dl>

@@ -60,9 +60,10 @@ export const activity = onchainTable("activity", t => ({
   to: t.hex().notNull(),
   quantity: t.bigint().notNull(),
   amount: t.bigint().notNull(),
+  net: t.bigint(),
   tx: t.hex().notNull(),
   timestamp: t.bigint().notNull(),
-}), t => ({ id: index().on(t.id), sender: index().on(t.from), recipient: index().on(t.to) }));
+}), t => ({ tx: index().on(t.tx), id: index().on(t.id), sender: index().on(t.from), recipient: index().on(t.to) }));
 
 export const head = onchainTable("head", t => ({
   id: t.integer().primaryKey(),

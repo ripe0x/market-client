@@ -26,9 +26,9 @@ type LogEvent = { transaction: { hash: Hex }; block: { number: bigint; timestamp
 const position = (event: LogEvent) => (event.block.number << 64n) + (BigInt(event.log.logIndex) << 32n);
 
 async function log(context: Context, event: LogEvent, kind: string, id: bigint, from: Address, to: Address,
-  quantity = 0n, amount = 0n, index = 0) {
+  quantity = 0n, amount = 0n, index = 0, net?: bigint) {
   await context.db.insert(activity).values({
-    position: position(event) + BigInt(index), id, kind, from, to, quantity, amount,
+    position: position(event) + BigInt(index), id, kind, from, to, quantity, amount, net,
     tx: event.transaction.hash, timestamp: event.block.timestamp,
   });
 }
@@ -117,7 +117,7 @@ ponder.on("Market:BidCanceled", async ({ context, event }) => {
 });
 
 ponder.on("Market:Traded", async ({ context, event }) => {
-  const { id, seller, buyer, quantity, againstBid, gross } = event.args;
+  const { id, seller, buyer, quantity, againstBid, gross, net } = event.args;
   const key = { id, maker: againstBid ? buyer : seller, bid: againstBid };
   const order = await context.db.find(book, key);
   if (!order || order.quantity < quantity || order.price * quantity !== gross) {
@@ -125,7 +125,7 @@ ponder.on("Market:Traded", async ({ context, event }) => {
   }
   if (order.quantity === quantity) await context.db.delete(book, key);
   else await context.db.update(book, key).set({ quantity: order.quantity - quantity });
-  await log(context, event, "Traded", id, seller, buyer, quantity, gross);
+  await log(context, event, "Traded", id, seller, buyer, quantity, gross, 0, net);
 });
 
 ponder.on("Market:Executed", async ({ context, event }) => {

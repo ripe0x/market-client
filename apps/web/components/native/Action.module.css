@@ -194,12 +194,9 @@
   max-width: 1060px;
   gap: var(--s-32);
 }
-.heading,
-.tabs {
+.heading {
   display: flex;
   align-items: center;
-}
-.heading {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--s-16);
@@ -207,22 +204,6 @@
 .heading h1 {
   font-size: var(--t-display);
   line-height: 0.96;
-}
-.tabs {
-  border: 1px solid var(--line-strong);
-}
-.tabs button {
-  padding: var(--s-12) var(--s-16);
-  font-size: var(--t-small);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.tabs button:hover {
-  color: var(--ink);
-}
-.tabs button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
 }
 .workspace {
   display: grid;

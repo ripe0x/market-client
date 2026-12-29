@@ -14,6 +14,7 @@ async function fit(page: Page) {
 test("Sepolia 1.1.0 · identical IDs open distinct records", async ({ page }) => {
   for (const [prefix, holder] of [["", originalHolder], ["/1.1.0", account]] as const) {
     await page.goto(prefix + receipt);
+    await page.getByText("Receipt details", { exact: true }).click();
     await expect(page.getByText(new RegExp("Holder at use .*" + holder, "i"))).toBeVisible();
     const source = page.locator("main a").filter({ hasText: "Action #" });
     expect(await source.getAttribute("href")).toMatch(prefix ? /^\/1\.1\.0\/action\// : /^\/1\.0\.0\/action\//);
@@ -23,11 +24,17 @@ test("Sepolia 1.1.0 · identical IDs open distinct records", async ({ page }) =>
 
 test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
   await page.goto("/actions");
+  await expect(page.getByLabel("Include past Actions")).not.toBeChecked();
+  await page.getByLabel("Include past Actions").check();
   await expect(page.getByText("Paint the canvas — 10 units").first()).toBeVisible();
   await page.locator('main a[href="' + timed + '"]').first().click();
+  await page.getByText("Call details and declaration").click();
   await expect(page.getByText(/Holder chooses 0 .*16777215/)).toBeVisible();
   await expect(page.getByText("Text by issuer", { exact: false })).toBeVisible();
   await fit(page);
+  await page.goto("/1.0.0/actions?name=paint");
+  await expect(page.getByText("Name search is unavailable here")).toBeVisible();
+  await page.goto("/");
   const search = page.getByRole("searchbox");
   await search.fill(String(BigInt(current.contracts.Income.address)));
   await search.press("Enter");
@@ -71,4 +78,29 @@ test("Sepolia 1.1.0 · named drafts and explicit function declarations", async (
   await page.goto("/1.0.0/create");
   await expect(page.getByLabel("Initial holder")).toBeVisible();
   await expect(page.getByLabel("Action name")).toHaveCount(0);
+});
+
+test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(/Indexed through block/)).toBeVisible();
+  await expect(page.getByLabel("Sort listings")).toContainText("Newest listings");
+  await page.goto("/1.0.0/actions?name=paint");
+  await expect(page.getByText("Name search is unavailable here")).toBeVisible();
+  await page.goto("/");
+  const search = page.getByRole("searchbox");
+  await search.fill("paint THE canvas");
+  await search.press("Enter");
+  await expect(page.getByText("Paint the canvas — 10 units").first()).toBeVisible();
+  await expect(page.getByText("One timed color change")).toHaveCount(0);
+  await expect(page.getByLabel("Include past Actions")).toBeChecked();
+  await page.getByLabel("Include past Actions").uncheck();
+  await expect(page.getByText(/No live Actions/)).toBeVisible();
+  await page.getByRole("link", { name: "Collections" }).click();
+  await expect(page.getByText(/listed now.*Actions total/).first()).toBeVisible();
+  await fit(page);
+  await page.goto("/1.1.0/a/" + account);
+  await expect(page.locator("article").first()).toBeVisible();
+  await page.locator("article summary").first().click();
+  await expect(page.locator('article a[href^="https://evm.now/tx/"]').first()).toBeVisible();
+  await fit(page);
 });

@@ -31,11 +31,12 @@ test("Sepolia discovery, Action art, and market history", async ({ page }) => {
   const search = page.getByRole("searchbox");
   await expect(search).toHaveCSS("font-size", "15px");
   await expect(page.locator("header").getByText("Sepolia 1.0.0", { exact: true })).toHaveCSS("position", "absolute");
-  await expect(page.getByLabel("Action status")).toHaveValue("all");
+  await expect(page.getByLabel("Include past Actions")).not.toBeChecked();
+  await page.getByLabel("Include past Actions").check();
   await expect(page.getByText("Indexed through", { exact: false })).toBeVisible();
   const total = await page.locator('main a[href^="/1.0.0/action/"]').count();
   expect(total).toBeGreaterThan(0);
-  await page.getByLabel("Action status").selectOption("live");
+  await page.getByLabel("Include past Actions").uncheck();
   await expect(page.locator("main").getByText("Spent", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Indexed through", { exact: false })).toBeVisible();
   await search.fill("invalid");
