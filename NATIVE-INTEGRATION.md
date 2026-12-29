@@ -1,10 +1,10 @@
 # Market V1 client
 
-The V1 marketplace targets Market `ec49f8f68b8149fc113b81b290e99e89394b84d4`. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
+The V1 marketplace supports Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49` and the original Sepolia 1.0.0 deployment. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
 
 ## Named Actions on a new Market
 
-The current Sepolia contracts predate named issuance. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The text alone proves nothing about the target or the rights it grants.
+Sepolia 1.1.0 supports named issuance. Sepolia 1.0.0 predates it. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The text alone proves nothing about the target or the rights it grants.
 
 ### Who listed the units?
 
@@ -22,6 +22,39 @@ The local Print Studio, Machine settlement wrapper and two-wallet ColorField bro
 
 ## Sepolia
 
+### Market 1.1.0
+
+The [1.1.0 manifest](apps/web/public/docs/sepolia-1.1.0.json) pins Market `0xd54D320866F2127f2b59057f7Db09674fe3B5C46` on chain 11155111 from block 12,438,600. Run these commands from the client root in separate shells with `DATABASE_URL` unset. Keep PGlite data separate from previous deployments and forks.
+
+```sh
+MARKET_SEPOLIA_VERSION=1.1.0 DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42268
+MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=http://127.0.0.1:42268 node scripts/sepolia.mjs pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3168
+SEPOLIA_110_READ=1 E2E_BASE_URL=http://127.0.0.1:3168 pnpm --filter @market/web exec playwright test e2e/sepolia-110.spec.ts
+```
+
+The root opens 1.1.0. New links include the deployment version. Original bare Action, receipt, collection and account links still resolve on 1.0.0. Receipt IDs start at 2^160 on both deployments. Share the full URL. Each Market keeps its own orders, credits and receipts. The previous indexer must stay available. Before changing a hosted build, provision an independent 1.1.0 index with schema `market_sep_12438600` and set its URL in `SEPOLIA_INDEXER_URL`. The launcher defaults to 1.0.0.
+
+**Yours** reads available credit onchain. Its offer and holding totals span all indexed pages. Compare the blocks before relying on a recent change. Cancel an expired or spent offer to release its escrow into credit. Canceling a listing leaves the NFT in custody. Choose **Take delivery** to retrieve it.
+
+**Send credit to this wallet** calls `withdrawFor(account)`. You pay gas and the account receives its entire available balance at execution. Only the credited account can redirect a payment or choose a partial amount. Anyone can trigger a full payout before you withdraw. Check **Last payout** if credit has already moved.
+
+Payments excludes Actions registered with its own Market. To fund a voucher, deposit credit for that Action in its own Payments contract. Sending ETH directly to the Action can leave it available to its fixed surplus recipient. An Action on the other deployment has no special protection here. A consumable withdrawal can use a unit even for zero ETH if the terms allow it.
+
+The **Income** holder controls accrued and future fees. The **Rate** holder controls the percentage for new NFT delivery Actions, from 0% through 1% in steps of 0.01%. Selling or transferring the unit passes that authority to the new holder. Existing NFT Actions keep their original fee.
+
+### Private 1.1.0 browser verification
+
+Use a fresh disposable fork and its own PGlite directory. The tests transfer fee roles temporarily on Anvil, change and restore the rate, exercise Income, advance fork time through expiry, redeem a voucher and run the two-wallet sale. The browser signs only through disposable local accounts. The role fixture uses Anvil impersonation locally. Never expose the fork to a public interface.
+
+```sh
+anvil --host 127.0.0.1 --port 18751 --chain-id 11155111 --fork-url https://gateway.tenderly.co/public/sepolia --fork-block-number 12438865 --allow-origin http://127.0.0.1:3169 --mnemonic-random --silent
+MARKET_SEPOLIA_VERSION=1.1.0 PGLITE_DIR="$(mktemp -d)" DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs env PONDER_RPC_URL=http://127.0.0.1:18751 pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42269
+MARKET_SEPOLIA_VERSION=1.1.0 NEXT_DIST_DIR=.next-110fork SEPOLIA_INDEXER_URL=http://127.0.0.1:42269 node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18751 RPC_URL=http://127.0.0.1:18751 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3169
+CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 SEPOLIA_110_UI=1 E2E_BASE_URL=http://127.0.0.1:3169 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --workers=1 --grep 'Sepolia (fork|roles|recovery|vouchers|custody)'
+```
+
+### Original Market 1.0.0
+
 [Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs) · [Deployment](apps/web/public/docs/sepolia.json)
 
 The web app and Ponder use `scripts/sepolia.mjs` to read the same deployment. It sets chain 11155111, the Market creation block, contract identities, and public Sepolia RPC. Run the following commands from the client root in separate terminals to read the live chain locally.
@@ -34,7 +67,7 @@ DATABASE_SCHEMA=market_sep_12363364 node scripts/sepolia.mjs pnpm --filter @mark
 SEPOLIA_INDEXER_URL=http://127.0.0.1:42234 node scripts/sepolia.mjs pnpm --filter @market/web dev
 ```
 
-Use a clean shell without a database URL for local PGlite. The hosted service uses the separate Postgres schema `market_sep_12363364` and serves [the V1 index](https://market-indexer-sepolia.fly.dev/v1). Netlify builds the interactive app for site `ripe-market-sepolia`. The production documentation project `ripe-market-v1` stays docs-only. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. Keep all RPC URLs on Tenderly.
+Use a clean shell without a database URL for local PGlite. The original hosted service uses Postgres schema `market_sep_12363364` and serves [the V1 index](https://market-indexer-sepolia.fly.dev/v1). Netlify builds the interactive app for site `ripe-market-sepolia`. The production documentation project `ripe-market-v1` stays docs-only. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. Keep all RPC URLs on Tenderly.
 
 ### First sale
 
@@ -51,7 +84,7 @@ If the first indexed lookup fails or no key is configured, Sell checks incoming 
 
 Run the read-only browser checks against a running Sepolia build with `SEPOLIA_READ_UI=1 E2E_BASE_URL=http://127.0.0.1:3119 pnpm --filter @market/web exec playwright test e2e/sepolia-read.spec.ts --workers=1`. Set the base URL to the actual server. The checks use the public deployment and its recorded history.
 
-### Rehearse a sale privately
+### Rehearse a 1.0.0 sale privately
 
 Use a fresh Anvil fork with disposable accounts. The following commands use three terminals. The browser and wallet both use the fork for all contract interactions. The hosted indexer supplies historical discovery only. This check opens private orders and receipts by ID.
 

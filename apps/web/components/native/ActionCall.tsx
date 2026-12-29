@@ -1,13 +1,15 @@
 import { type native } from "@market/protocol";
+import { formatEther, maxUint256 } from "viem";
 import { blank, type Creation } from "@/app/native-preview/Invocation";
 import { controls, declaration, supported } from "@/lib/actionInterface";
 import s from "./Action.module.css";
 
 type Row = { name: string; type: string; source: string; value: string };
 
-function numberRange(min: string, max: string, unit = "") {
-  if (min && min === max) return "Always " + min + unit;
-  return "Holder chooses " + (min || "?") + " – " + (max || "?") + unit;
+function numberRange(min: string, max: string) {
+  if (min && min === max) return "Always " + min;
+  if (max === String(maxUint256)) return "Holder chooses " + min + " or more";
+  return "Holder chooses " + (min || "?") + " – " + (max || "?");
 }
 
 function sourceValue(row: Row) {
@@ -17,7 +19,7 @@ function sourceValue(row: Row) {
     case "Holder":
       return "Holder address";
     case "Beneficiary":
-      return "Holder picks an address";
+      return "Holder chooses an address";
     case "Units":
       return "Units used";
     default:
@@ -34,8 +36,14 @@ function Call({ name, rows, origin }: { name: string; rows: Row[]; origin: strin
       </div>
       <code>
         {name}
-        {!rows.length && "()"}
+        {!rows.length && origin !== "Raw selector" && "()"}
       </code>
+      {origin === "Raw selector" && (
+        <p>The inputs are known, but we can’t identify this function. Check what it does before you buy or use the Action.</p>
+      )}
+      {origin === "Entered declaration" && (
+        <p>Your declaration matches the call format. Check the contract to confirm what the function does.</p>
+      )}
       {!!rows.length && (
         <dl>
           {rows.map((row, i) => (
@@ -71,19 +79,23 @@ export function ActionCall({
   spec,
   signature,
   origin,
-  numberUnit,
+  withdrawal,
 }: {
   spec: native.NativeSpec;
   signature: string;
   origin: string;
-  numberUnit: string;
+  withdrawal: boolean;
 }) {
   const call = controls(spec, signature);
   const name = call.matched ? declaration(signature)!.name : spec.selector;
-  const rows = call.slots.map((slot) =>
-    slot.source === "Number"
-      ? { ...slot, value: numberRange(String(spec.minNumber), String(spec.maxNumber), numberUnit) }
-      : slot,
-  );
+  const rows = call.slots.map((slot, i) => {
+    const row = call.matched ? slot : { ...slot, name: "Input " + (i + 1), type: "" };
+    if (slot.source !== "Number") return row;
+    const show = (value: bigint) => withdrawal ? formatEther(value) + " ETH" : String(value);
+    const range = withdrawal && spec.maxNumber === maxUint256
+      ? "Holder chooses at least " + show(spec.minNumber) + ", up to the available credit"
+      : numberRange(show(spec.minNumber), show(spec.maxNumber));
+    return { ...row, value: range };
+  });
   return <Call name={name} rows={rows} origin={call.matched ? origin : "Raw selector"} />;
 }

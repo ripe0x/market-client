@@ -1,6 +1,6 @@
 # Market client
 
-**Market V1 review** · [Run the V1 marketplace](NATIVE-INTEGRATION.md) · [V1 indexer](apps/indexer/README.md) · [Verification](STATUS.md). The V1 app uses the frozen Market revision `ec49f8f`, separate indexer storage and explicit deployment identities. Set `NEXT_PUBLIC_MARKET_V1=1` only for a matched V1 build. Public deployment settings are unchanged.
+**Market V1 review** · [Run the V1 marketplace](NATIVE-INTEGRATION.md) · [V1 indexer](apps/indexer/README.md) · [Verification](STATUS.md). Sepolia 1.1.0 uses contracts `9ede5eb` and a separate index. Choose `MARKET_SEPOLIA_VERSION=1.1.0` explicitly to enable both deployments. The existing 1.0.0 setup stays the default. Set `NEXT_PUBLIC_MARKET_V1=1` only for a matched V1 build. Public deployment settings are unchanged.
 
 ## Earlier marketplace releases
 

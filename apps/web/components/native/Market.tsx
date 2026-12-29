@@ -1,7 +1,8 @@
 "use client";
 
 import { demo } from "@/lib/localDemo";
-import Link from "next/link";
+import Link, { MarketContext, useDeployment } from "./MarketLink";
+import { marketPath, marketRoute } from "@/lib/marketRelease";
 import dynamic from "next/dynamic";
 import { CHAIN_ID } from "@/lib/env";
 import { useAccount } from "wagmi";
@@ -24,6 +25,7 @@ const Prints = dynamic(() => import("./Prints"));
 
 function Screen({ path }: { path: string[] }) {
   const { address } = useAccount();
+  const d = useDeployment();
   const { openConnectModal } = useConnectModal();
   const [route = "", key = "", token = ""] = path;
   if (demo?.fork && path.length === 1 && route === "machines") return <Machines fork={demo.fork} />;
@@ -96,9 +98,9 @@ function Screen({ path }: { path: string[] }) {
             </Hero>
             <p className={s.notice}>{key}</p>
             <div className={"gutter " + s.actions}>
-              <Button href={"/a/" + key}>Account</Button>
-              <Button href={"/c/" + key}>NFT collection</Button>
-              <Button href={"/action/" + BigInt(key)}>Action contract</Button>
+              <Button href={marketPath(d, "/a/" + key)}>Account</Button>
+              <Button href={marketPath(d, "/c/" + key)}>NFT collection</Button>
+              <Button href={marketPath(d, "/action/" + BigInt(key))}>Action contract</Button>
             </div>
           </>
         );
@@ -108,7 +110,7 @@ function Screen({ path }: { path: string[] }) {
   }
   return (
     <p className={s.notice}>
-      No V1 page at this address. <Link href="/">Browse listings</Link>
+      Page not found. <Link href="/">Browse listings</Link>
     </p>
   );
 }
@@ -116,12 +118,14 @@ function Screen({ path }: { path: string[] }) {
 export function Market({ path }: { path: string[] }) {
   const { address } = useAccount();
   let error = "";
+  let d;
   try {
-    deployment();
+    ({ d, path } = marketRoute(deployment(), path));
   } catch (e) {
     error = e instanceof Error ? e.message : "Missing V1 deployment.";
   }
   return (
+    <MarketContext.Provider key={d?.market} value={d}>
     <NativeFrame>
       {error ? (
         <p role="alert" className={s.notice}>
@@ -131,5 +135,6 @@ export function Market({ path }: { path: string[] }) {
         <Screen key={(path[0] === "create" || path[0] === "action" ? "" : address) + ":" + path.join("/")} path={path} />
       )}
     </NativeFrame>
+    </MarketContext.Provider>
   );
 }

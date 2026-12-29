@@ -27,13 +27,13 @@ test("listings recover from a hung index request and keep the last snapshot on r
 });
 
 test("Sepolia discovery, Action art, and market history", async ({ page }) => {
-  await page.goto("/actions");
+  await page.goto("/1.0.0/actions");
   const search = page.getByRole("searchbox");
   await expect(search).toHaveCSS("font-size", "15px");
-  await expect(page.locator("header").getByText("Sepolia", { exact: true })).toHaveCSS("position", "absolute");
+  await expect(page.locator("header").getByText("Sepolia 1.0.0", { exact: true })).toHaveCSS("position", "absolute");
   await expect(page.getByLabel("Action status")).toHaveValue("all");
   await expect(page.getByText("Indexed through", { exact: false })).toBeVisible();
-  const total = await page.locator('main a[href^="/action/"]').count();
+  const total = await page.locator('main a[href^="/1.0.0/action/"]').count();
   expect(total).toBeGreaterThan(0);
   await page.getByLabel("Action status").selectOption("live");
   await expect(page.locator("main").getByText("Spent", { exact: true })).toHaveCount(0);

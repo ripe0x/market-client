@@ -220,7 +220,7 @@ const indexing: Doc = {
     {
       id: "events", title: "Apply logs in order",
       body: <>
-        <p>On Sepolia, start at block <C>12363364</C> for <A href="/docs/deployments#contracts">Market and Payments</A>. Include the <A href="/docs/deployments#roles">Income and Rate</A> issuances at block <C>12363366</C>. Scope records by chain and emitting contract. Keep block hash, transaction position and log index so replaced blocks can be rolled back. Only accept the selected Market and its Payments vault as sources for these events.</p>
+        <p>On Sepolia 1.1.0, start at block <C>12438600</C> for <A href="/docs/deployments#contracts">Market and Payments</A>. Include the <A href="/docs/deployments#roles">Income and Rate</A> issuances at block <C>12438694</C>. Scope records by chain and emitting contract. Keep block hash, transaction position and log index so replaced blocks can be rolled back. Only accept the selected Market and its Payments vault as sources for these events.</p>
         <Table head={["Event", "Update"]} rows={[
           ["Created", "Record ID, issuer, initial owner and commitment. Read spec() from actionOf(id)."],
           ["TransferSingle / TransferBatch", "Update ERC1155 holdings and supply, including issuance, burns and receipt claims. Avoid counting Traded as another transfer."],

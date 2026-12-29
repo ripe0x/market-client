@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
+import Link from "./MarketLink";
 import { useSearchParams } from "next/navigation";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatEther, getAddress, isAddress, type Address } from "viem";
@@ -84,6 +84,7 @@ function Wallet() {
       key={[market.d.chainId, market.d.market, market.account, params].join(":")}
       market={market}
       account={market.account}
+      collectionHint={params.get("nft") ?? ""}
       initial={parseSelection(params.get("nft") ?? "", params.get("id") ?? "")}
     />
   );
@@ -93,15 +94,17 @@ function Listing({
   market,
   account,
   initial,
+  collectionHint,
 }: {
   market: ReturnType<typeof useMarket>;
   account: Address;
   initial?: NFT;
+  collectionHint: string;
 }) {
   const { pub, d, list, pending } = market;
   const holdings = useHoldings(account, d);
   const [selection, setSelection] = useState<NFT[]>(initial ? [initial] : []);
-  const [collection, setCollection] = useState(initial?.collection ?? "");
+  const [collection, setCollection] = useState<string>(initial?.collection ?? (isAddress(collectionHint) ? getAddress(collectionHint) : ""));
   const [token, setToken] = useState("");
   const [price, setPrice] = useState("");
   const [rows, setRows] = useState<Reviewed[]>([]);
@@ -111,9 +114,11 @@ function Listing({
   const [error, setError] = useState("");
   const busy = pending || !!status;
   const transfers = holdings.data?.pages[0]?.transfers;
+  const discovered = new Set<string>();
   const wallet = new Map(selection.map(nft => [keyOf(nft), nft]));
   for (const nft of holdings.data?.pages.flatMap(page => page.items) ?? []) {
     const key = keyOf(nft);
+    discovered.add(key);
     if (!wallet.get(key)?.image) wallet.set(key, nft);
   }
   const remaining = rows.filter((row) => !listed[keyOf(row)]);
@@ -232,7 +237,7 @@ function Listing({
     <div className={form.layout}>
       <section className={form.left}>
         <div className={form.walletHead}>
-          <strong>Your wallet</strong>
+          <strong>Choose NFTs</strong>
           <span className={form.muted}>{chosen.length} selected</span>
         </div>
         <form
@@ -298,7 +303,7 @@ function Listing({
                     {nft.collectionName || shortAddress(nft.collection)}{" "}
                     <span className={form.nftId}>#{nft.tokenId.toString()}</span>
                   </span>
-                  {listed[key] && "Listed"}
+                  {listed[key] ? "Listed" : !discovered.has(key) && !rows.some(r => keyOf(r) === key) && "Check ownership at review"}
                 </span>
               </button>
             );
@@ -335,8 +340,8 @@ function Listing({
                 />
               </label>
               <p className={form.copy}>
-                The helper issues the Action. The Action holds the NFT and you hold the unit.
-                Canceling only removes the listing. To get the NFT back, use the unit in Yours.
+                The listing helper moves the NFT into an Action. You hold the unit until it sells.
+                Canceling removes the price. To get the NFT back, open the Action in <Link className={styles.link} href="/yours">Yours</Link> and choose Take delivery.
               </p>
             </>
           )}
@@ -398,7 +403,7 @@ function Listing({
           })}
           {Object.entries(listed).map(([key, id]) => (
             <div key={key} className={styles.quote}>
-              <strong>Listed #{key.split(":")[1]}</strong>
+              <strong>Listed #{key.split(":")[1]} · {shortAddress(getAddress(key.split(":")[0]!))}</strong>
               <Link className={styles.link} href={"/action/" + id}>
                 View listing
               </Link>
@@ -415,9 +420,12 @@ function Listing({
           {!!remaining.length && (
             <>
               <p className={form.copy}>
-                Approve only the selected NFTs. Approval can remain after a failed listing.
+                Your wallet may ask for up to {remaining.length * 2} confirmations. Each NFT needs a listing and may need an approval.
+                If you stop midway, completed listings and approvals stay active.
               </p>
-              <span className={styles.address}>Listing helper · {d.nftListings?.address}</span>
+              <details className={styles.options}>
+                <summary>Approval and wallet options</summary>
+                <span className={styles.address}>Listing helper · {d.nftListings?.address}</span>
               <label className={styles.check}>
                 <input
                   disabled={busy}
@@ -427,6 +435,8 @@ function Listing({
                 />{" "}
                 Use separate transactions
               </label>
+              <p>Use this if your wallet rejects grouped requests. Wallets without batching already send each transaction separately.</p>
+              </details>
               <Button block size="medium" disabled={busy || !valid} onClick={submit}>
                 {remaining.length === 1 ? "List NFT" : `List ${remaining.length} NFTs`}
               </Button>

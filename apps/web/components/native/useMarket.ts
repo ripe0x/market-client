@@ -16,6 +16,7 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { native, gasWithHeadroom } from "@market/protocol";
+import { useDeployment } from "./MarketLink";
 import { CHAIN_ID } from "@/lib/env";
 
 export function deployment() {
@@ -52,7 +53,7 @@ export function useMarket() {
   const [pending, setPending] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const lock = useRef(false);
-  const [d] = useState(deployment);
+  const d = useDeployment() ?? deployment();
 
   async function transact<T>(
     label: string,

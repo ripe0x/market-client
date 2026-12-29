@@ -5,6 +5,7 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { formatEther, getAddress, type Address, type PublicClient } from "viem";
 import { native } from "@market/protocol";
+import { releaseManifest } from "@/lib/marketRelease";
 import { Invocation, CreationForm, buildTerms, deliverySignature, emptyCreation } from "./Invocation";
 import styles from "./preview.module.css";
 
@@ -462,7 +463,7 @@ function Inspector({ account }: { account?: Address }) {
     <main className={styles.page}>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>Market 1.0.0</p>
+          <p className={styles.eyebrow}>Market {deployment && releaseManifest(deployment)?.version}</p>
           <h1>Native action inspector</h1>
         </div>
         <ConnectButton />

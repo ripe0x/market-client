@@ -7,8 +7,8 @@ import {
   type Address, type Hex, ContractFunctionRevertedError, ContractFunctionZeroDataError,
   isAddressEqual, formatEther, zeroAddress,
 } from "viem";
-import sepolia from "@/public/docs/sepolia.json";
-import { CHAIN_ID, INDEXER_URL } from "@/lib/env";
+import { marketIndex, releases } from "@/lib/marketRelease";
+import { CHAIN_ID } from "@/lib/env";
 import { useMarket } from "./useMarket";
 
 type Order = { maker: Address; quantity: string; price: string; minNetPerUnit: string; orderId: string };
@@ -34,7 +34,15 @@ export type Item = {
   asks: Order[];
   bids: Order[];
 };
+export type Portfolio = {
+  nfts: string;
+  liveActions: string;
+  escrowWei: string;
+  releaseWei: string;
+  lastWithdrawal: { to: Address; amount: string; tx: Hex; timestamp: string } | null;
+};
 type V1 = {
+  portfolio?: Portfolio;
   chainId: number;
   market: Address;
   block: string;
@@ -44,6 +52,9 @@ type V1 = {
   receipts: Array<{
     id: string;
     actionId: string;
+    name?: string | null;
+    collection?: Address | null;
+    tokenId?: string | null;
     holder: Address;
     beneficiary: Address;
     quantity: string;
@@ -75,7 +86,8 @@ export const short = (s: string) => (s === zeroAddress ? "" : s.slice(0, 6) + "â
 export function actionLabel(address: Address) {
   const label = demo?.listings.find(item => item.address.toLowerCase() === address.toLowerCase());
   if (label) return label.label;
-  if (CHAIN_ID === sepolia.chainId) {
+  for (const sepolia of releases) {
+    if (CHAIN_ID !== sepolia.chainId) continue;
     const label = Object.entries(sepolia.contracts).find(([, c]) => c.address.toLowerCase() === address.toLowerCase());
     if (label) return label[0];
   }
@@ -133,7 +145,8 @@ export const hrefFor = (id: string) => (BigInt(id) >= receiptStart ? "/receipt/"
 export const when = (n: string) =>
   BigInt(n) > 8640000000000n ? n + " Unix seconds" : new Date(Number(n) * 1000).toLocaleString();
 
-async function read<T>(path: string, signal: AbortSignal): Promise<T> {
+async function read<T>(d: native.NativeDeployment, path: string, signal: AbortSignal): Promise<T> {
+  const INDEXER_URL = marketIndex(d);
   if (!INDEXER_URL) throw new Error("Configure the V1 indexer to browse Market.");
   // A pending fetch also blocks React Query's next poll. Bound the body read as well.
   const timeout = AbortSignal.timeout(6_000);
@@ -158,7 +171,7 @@ export function useBook(filter: Record<string, string>, results: "items" | "acti
     queryKey: ["market-v1", d.chainId, d.market, params, results],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      const page = await read<V1>("?limit=" + pageSize + "&offset=" + pageParam + "&" + params, signal);
+      const page = await read<V1>(d, "?limit=" + pageSize + "&offset=" + pageParam + "&" + params, signal);
       if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
         throw new Error("The indexer is tracking a different Market. Check the deployment.");
       return page;
@@ -178,7 +191,7 @@ export function useCollections(enabled = true) {
     enabled,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      const page = await read<Collections>("/collections?limit=40&offset=" + pageParam, signal);
+      const page = await read<Collections>(d, "/collections?limit=40&offset=" + pageParam, signal);
       if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
         throw new Error("Wrong Market index.");
       return page;

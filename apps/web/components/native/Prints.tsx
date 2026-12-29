@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useDeployment } from "./MarketLink";
+import { marketPath } from "@/lib/marketRelease";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useConnectModal, useAddRecentTransaction } from "@rainbow-me/rainbowkit";
@@ -25,6 +26,7 @@ async function verify(pub: PublicClient, address: Address) {
 
 export default function Prints({ collection }: { collection: string }) {
   const router = useRouter();
+  const d = useDeployment();
   const { address: account, chainId } = useAccount();
   const { data: wallet } = useWalletClient();
   const pub = usePublicClient() as PublicClient;
@@ -79,7 +81,7 @@ export default function Prints({ collection }: { collection: string }) {
         if (!created || !isAddressEqual(await verify(pub, created), account))
           throw new Error("Deployment confirmed. Check the collection in your wallet before retrying.");
         try { localStorage.setItem(saved, created); } catch { /* Keep the URL usable. */ }
-        router.replace("/prints/" + created);
+        router.replace(marketPath(d, "/prints/" + created));
         return;
       }
       const transfer = parseEventLogs({ abi, eventName: "Transfer", logs: receipt.logs })
@@ -127,7 +129,7 @@ export default function Prints({ collection }: { collection: string }) {
           <Button busy={busy} disabled={busy || !wallet || chainId !== sepolia.id || (!!collection && !royalty.data)} onClick={sign}>
             {collection ? "Mint print" : "Deploy test collection"}
           </Button>}
-        {address && token !== undefined && <Button href={`/sell?nft=${address}&id=${token}`}>List print #{String(token)}</Button>}
+        {address && token !== undefined && <Button href={marketPath(d, `/sell?nft=${address}&id=${token}`)}>List print #{String(token)}</Button>}
       </div>
       {error && <p role="alert">{error}</p>}
       {address && token !== undefined && <p role="status">Print #{String(token)} is in your wallet.</p>}

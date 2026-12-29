@@ -1,4 +1,4 @@
-import sepolia from "@/public/docs/sepolia.json";
+import sepolia from "@/public/docs/sepolia-1.1.0.json";
 import { CopyAddress } from "../CopyAddress";
 import { A, C, Code, Table, type Doc } from "../ui";
 import styles from "../Docs.module.css";
@@ -26,12 +26,13 @@ function Addresses({ names }: { names: Name[] }) {
 
 export const deployment: Doc = {
   slug: "deployments", group: "Resources", title: "Sepolia contracts",
-  lead: "Market V1 runs on Ethereum Sepolia. Use chain ID 11155111 and start indexing Market events at block 12,363,364.",
+  lead: "Market 1.1.0 runs on Ethereum Sepolia. Use chain ID 11155111 and start indexing at block 12,438,600.",
   sections: [
     {
       id: "contracts", title: "Market and Payments",
       body: <>
-        <p>Use Market to issue, trade, and exercise units. Call Payments to withdraw ETH credits. The <a href="/docs/sepolia.json">deployment JSON</a> includes all ten addresses, runtime hashes, creation transactions, and ABI paths.</p>
+        <p>Use Market to issue, trade, and exercise units. Call Payments to withdraw ETH credits. The <a href="/docs/sepolia-1.1.0.json">deployment JSON</a> includes all ten addresses, runtime hashes, creation transactions, and ABI paths.</p>
+        <p>The <a href="/docs/sepolia.json">1.0.0 deployment</a> still holds its own orders, receipts and credit. Use a separate index for each Market. A receipt number can exist in both.</p>
         <Addresses names={["Market", "Payments", "Action"]} />
         <p>Each issuance has its own Action address. Read <C>market.actionOf(id)</C> and use the Action ABI at that address. Never send assets to the shared implementation.</p>
       </>,

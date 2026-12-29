@@ -1,5 +1,20 @@
 # Status
 
+## Sepolia 1.1.0 · December 29, 2026
+
+The [1.1.0 manifest](apps/web/public/docs/sepolia-1.1.0.json) selects the Market at block 12,438,600. [Client setup](NATIVE-INTEGRATION.md#market-110) is opt-in. Existing hosted services and the original deployment are unchanged. These checks cover the local client and indexer.
+
+| Check | Result |
+|---|---|
+| Web, protocol and indexer typechecks, web style checks | Passed |
+| Web and focused native protocol tests | 47 + 8 passed |
+| Live read-only Sepolia in Chromium, desktop and phone | 10 checks passed across 1.1.0 and legacy discovery, including colliding receipt IDs, name fields, payable declarations, both fee roles and account filters |
+| Private Anvil fork of Sepolia 12,438,865, desktop and phone | 10 checks passed. All ten runtimes matched. Browser transactions used disposable accounts. Role setup temporarily transferred the two units locally and returned them. |
+| Custody and settlement | Canceling left the NFT with the Action until delivery. A 0.01 ETH sale credited 0.0099 ETH to the artist who sold it and 0.0001 ETH to Income. Another wallet triggered the exact seller payout. |
+| Fee roles and claims | Rate moved from 1% to 0.25% and back. Income paid 0.00001 ETH. A consumable voucher paid 0.0001 ETH and burned its unit. An expired offer released 0.001 ETH and the wallet withdrew it. |
+
+Results combine the batched runs and focused corrections. The public protocol canary is a separate release check. No browser transaction was submitted to public Sepolia. Wallet batching on a physical device and hosted web or indexer migration remain unverified.
+
 ## Sepolia V1 · December 18, 2026
 
 [Marketplace](https://sepolia.market.ripe.wtf) · [Make a test NFT](https://sepolia.market.ripe.wtf/prints) · [Run locally](NATIVE-INTEGRATION.md) · [Production docs](https://market.ripe.wtf/docs)

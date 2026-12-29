@@ -1,3 +1,14 @@
+.previous {
+  padding: var(--s-12) var(--gutter);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-8);
+  font-size: var(--t-body);
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
+}
+.previous a { color: var(--ink); text-decoration: underline; }
 .shell {
   font-size: var(--t-body);
   min-height: 100dvh;
@@ -36,6 +47,7 @@
   position: relative;
 }
 .network {
+  white-space: nowrap;
   position: absolute;
   left: 34px;
   top: calc(100% + var(--s-4));
@@ -502,3 +514,7 @@
 .sandbox span {
   color: var(--ink-2);
 }
+
+.tabs a:not([aria-current]) { color: var(--ink-3); }
+.tabs a:not([aria-current]):hover,
+.tabs a:not([aria-current]):focus-visible { color: var(--ink-2); }

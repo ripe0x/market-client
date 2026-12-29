@@ -14,6 +14,8 @@ import {
 } from "viem";
 import { native } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
+import { feeAbi, feeInput, feePercent, type FeeRole } from "@/lib/feeRoles";
+import { knownAction } from "@/lib/marketRelease";
 import { controls } from "@/lib/actionInterface";
 import { Button } from "@/components/ui";
 import type { useMarket } from "./useMarket";
@@ -36,6 +38,7 @@ export type Selection = { kind: Kind; title: string; maker?: Address; order?: na
 export type Context = ReturnType<typeof useMarket>;
 type Review = {
   proceedsBlock?: bigint;
+  actionRecipient: boolean;
   plan: native.NativePlan;
   until: bigint;
   minimum?: bigint;
@@ -99,6 +102,7 @@ export function Terms({ spec }: { spec: native.NativeSpec }) {
 
 export function Trade({
   ctx,
+  role,
   availableCredit,
   info,
   selected,
@@ -108,13 +112,14 @@ export function Trade({
   onDone,
 }: {
   ctx: Context;
+  role?: FeeRole;
   availableCredit?: bigint;
   info: native.NativeInspection;
   selected: Selection;
   nftId?: bigint;
   signature: string;
   onBack: () => void;
-  onDone: (msg: string) => void;
+  onDone: (msg: string, receiptId?: bigint) => void;
 }) {
   const { pub, d, pending } = ctx;
   const account = ctx.account!;
@@ -128,6 +133,8 @@ export function Trade({
   const [qty, setQty] = useState(pricing && order?.orderId ? String(order.quantity) : "1");
   const [price, setPrice] = useState(pricing && order?.orderId ? formatEther(order.price) : "");
   const [recipient, setRecipient] = useState(kind === "transfer" ? "" : account.toString());
+  const changingFee = using && role?.name === "Rate";
+  const acquiring = buying || kind === "bid" || kind === "replaceBid";
   const withdraw = using && availableCredit !== undefined;
   const call = controls(spec, signature);
   const bounds = withdraw
@@ -136,7 +143,7 @@ export function Trade({
     : String(spec.minNumber) + " to " + String(spec.maxNumber);
   const query = useSearchParams();
   const [number, setNumber] = useState(() => {
-    if (withdraw) return "";
+    if (withdraw || changingFee) return "";
     if (spec.minNumber === spec.maxNumber) return String(spec.minNumber);
     // An untrusted link can suggest one editable integer. Never select or submit a trade.
     const input = query.get("number");
@@ -157,16 +164,23 @@ export function Trade({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const busy = pending || loading;
-  const expiringPurchase = (buying || kind === "bid" || kind === "replaceBid") && spec.deadline > 0n;
-  const recipientNeeded = using || kind === "transfer";
-  const needsAcknowledgment = expiringPurchase || review?.minimum === 0n;
+  const expiringPurchase = acquiring && spec.deadline > 0n;
+  const recipientNeeded = (using && !changingFee) || kind === "transfer";
+  const zeroRedemption = withdraw && spec.consumable && parseAmount(number.trim()) === 0n;
+  const needsAcknowledgment = expiringPurchase || zeroRedemption || review?.minimum === 0n;
 
   async function prepare(until: bigint): Promise<Omit<Review, "gas" | "simulationBlock">> {
     const quantity = native.uintText(qty);
     native.positive(quantity);
     const operation = (op: native.NativeOperation) => native.planNativeOperation(pub, d, account, op);
     const destination = recipientNeeded ? validAddress(recipient) : account;
-    const n = !using ? 0n : withdraw ? amount(number) : native.uintText(number);
+    const n = !using ? 0n : changingFee ? feeInput(number) : withdraw ? amount(number) : native.uintText(number);
+    if (using && destination.toLowerCase() === action.toLowerCase())
+      throw new Error("Choose a beneficiary other than this Action.");
+    if (withdraw && role && (!n || n > availableCredit))
+      throw new Error("Enter a positive amount up to " + eth(availableCredit) + ".");
+    if (changingFee && !buying && n === BigInt(role.bps))
+      throw new Error("The NFT fee is already " + feePercent(role.bps) + ".");
     if (using && (n < spec.minNumber || n > spec.maxNumber))
       throw new Error("Enter a value from " + bounds + ".");
     if (using) {
@@ -276,7 +290,18 @@ export function Trade({
       if (old.orderId !== (order?.orderId ?? 0n) || old.quantity !== (order?.quantity ?? 0n))
         throw new Error("Your order changed. Close this form and select it again.");
     }
-    return { plan, until, minimum, proceedsBlock };
+    if (changingFee) {
+      const [current] = await pub.readContract({
+        address: spec.target,
+        abi: feeAbi,
+        functionName: "currentFee",
+        blockNumber: plan.call.blockNumber,
+      });
+      if (current !== role.bps) throw new Error("The fee changed. Go back and refresh before setting a new fee.");
+    }
+    const actionRecipient = withdraw && n > 0n &&
+      await knownAction(pub, d, destination, plan.call.blockNumber);
+    return { plan, until, minimum, proceedsBlock, actionRecipient };
   }
 
   async function submit() {
@@ -294,7 +319,9 @@ export function Trade({
         return;
       }
       const receipt = await ctx.run(async () => {
-        const { plan } = await prepare(review.until);
+        const { plan, actionRecipient } = await prepare(review.until);
+        if (actionRecipient !== review.actionRecipient)
+          throw new Error("The recipient changed. Review the withdrawal again.");
         const saved = review.plan;
         if (
           plan.call.data !== saved.call.data ||
@@ -329,7 +356,23 @@ export function Trade({
       }
       if (kind === "cancelAsk" && nftId !== undefined)
         msg += " The NFT remains with the Action. Take delivery to retrieve it.";
-      if (using && nftId === undefined) msg += " Check the outcome on the target contract.";
+      if (using && role) {
+        const confirmed = parseEventLogs({ abi: feeAbi, logs: receipt.logs }).some((log) => {
+          if (log.address.toLowerCase() !== spec.target.toLowerCase()) return false;
+          if (role.name === "Rate")
+            return log.eventName === "RateChanged" && BigInt(log.args.rate) === feeInput(number);
+          return log.eventName === "Withdrawn" &&
+            log.args.owner.toLowerCase() === action.toLowerCase() &&
+            log.args.recipient.toLowerCase() === recipient.trim().toLowerCase() &&
+            log.args.amount === amount(number);
+        });
+        msg += !confirmed
+          ? " Could not verify the result. Check the transaction before trying again."
+          : changingFee
+            ? " Set the NFT fee to " + feePercent(Number(feeInput(number))) + "."
+            : " Withdrew " + eth(amount(number)) + " to " + recipient.trim() + ".";
+      } else if (using && nftId === undefined) msg += " Check the outcome on the target contract.";
+      let receiptId: bigint | undefined;
       if (using && spec.consumable) {
         const execution = parseEventLogs({ abi: executionAbi, logs: receipt.logs }).find(
           (event) =>
@@ -337,10 +380,9 @@ export function Trade({
             event.args.id === id &&
             event.args.holder.toLowerCase() === account.toLowerCase(),
         );
-        if (execution?.args.receiptId)
-          msg += " Receipt #" + execution.args.receiptId + " can be claimed in Yours.";
+        if (execution?.args.receiptId) receiptId = execution.args.receiptId;
       }
-      onDone(msg);
+      onDone(msg, receiptId);
     } catch (e) {
       setError(e instanceof Error ? e.message : "The transaction could not be prepared.");
     } finally {
@@ -360,7 +402,7 @@ export function Trade({
   const unitsText = String(unitCount);
   const beneficiary = (
     <label>
-      {kind === "transfer" ? "Recipient" : call.label("Beneficiary", "Beneficiary")}
+      {kind === "transfer" || role?.name === "Income" ? "Recipient" : call.label("Beneficiary", "Beneficiary")}
       <input
         spellCheck={false}
         disabled={busy}
@@ -378,7 +420,7 @@ export function Trade({
           <span className={styles.mono}>{maker}</span>
         </p>
       )}
-      {buying && maker && maker.toLowerCase() !== info.issuer.toLowerCase() && (
+      {buying && !role && maker && maker.toLowerCase() !== info.issuer.toLowerCase() && (
         <div>
           <p>Issuer<br /><span className={styles.mono}>{info.issuer}</span></p>
           <p className={styles.hint}>
@@ -393,20 +435,23 @@ export function Trade({
           Order #{String(order.orderId)} · {String(order.quantity)} × {eth(order.price)}
         </p>
       )}
-      {kind === "buy" && (
+      {kind === "buy" && !role && (
         <p>
-          You acquire units. Payment can settle while delivery is paused. A later failure gives no refund.
+          {nftId !== undefined
+            ? "You buy the Action now and take delivery later. Payment can settle while delivery is paused."
+            : "You buy units now and use them later."}{" "}
+          If the call fails later, you won’t get a refund.
         </p>
       )}
       {kind === "bid" && (
         <p>
-          Your ETH stays in escrow until the offer fills or you cancel. You acquire units, not immediate
-          delivery.
+          Your ETH stays in escrow until the offer fills or you cancel. If it fills, you receive the units.
+          {nftId !== undefined && " Take delivery separately to receive the NFT."}
         </p>
       )}
       {kind === "replaceBid" && (
         <p>
-          Enter the new unfilled quantity. Replacing your bid resets its priority. Any reduction becomes
+          Enter the new unfilled quantity. Replacing your offer resets its priority. Any reduction becomes
           withdrawable credit.
         </p>
       )}
@@ -421,22 +466,31 @@ export function Trade({
       )}
       {kind === "sweepSurplus" && <p>All surplus goes to {spec.surplusTo}.</p>}
       {kind === "sell" && <p>You sell units to this bidder. Your listing will be removed.</p>}
-      {!spec.consumable && (partial || pricing) && (
+      {role && (kind === "ask" || kind === "sell" || kind === "transfer") && (
+        <p>
+          {role.name === "Income"
+            ? "When the unit changes hands, the new holder controls all remaining credit and future fees."
+            : "When the unit changes hands, only the new holder can change the fee."}
+        </p>
+      )}
+      {changingFee && <p>New NFT delivery Actions will use this fee. Existing Actions keep their original rate.</p>}
+      {role?.name === "Rate" && acquiring && !using && <p>You’ll control the NFT fee. The current rate may change before settlement.</p>}
+      {!role && !spec.consumable && (partial || pricing) && (
         <p>Reusable permissions can be used while listed. No balance or future income is reserved.</p>
       )}
-      {availableCredit !== undefined && (
+      {availableCredit !== undefined && acquiring && (
         <p>
-          Action credit at block {String(info.blockNumber)} · {eth(availableCredit)}. The holder can withdraw
-          before settlement.{" "}
+          {eth(availableCredit)} available now. The holder can withdraw before settlement.{" "}
           {withdraw
-            ? "The transaction requires your exact withdrawal to succeed."
+            ? "The purchase and withdrawal must both succeed. Check the amount and recipient."
             : "This order does not reserve any credit."}
         </p>
       )}
       {expiringPurchase && (
         <p>
-          Expires {expiry(spec.deadline)}. No refund. Assets held by this Action can become permanently
-          inaccessible. Verify an independent recovery path or accept permanent commitment.
+          Use purchased units by {expiry(spec.deadline)}. After expiry they become unusable without a refund.
+          Assets held by the Action can become permanently inaccessible.
+          {!buying && " You can still cancel the unfilled part of your offer for credit."}
         </p>
       )}
       {!review ? (
@@ -524,7 +578,26 @@ export function Trade({
               />
             </label>
           )}
-          {using && !withdraw && call.number && spec.minNumber !== spec.maxNumber && (
+          {withdraw && role && (
+            <Button variant="text" disabled={busy} onClick={() => setNumber(formatEther(availableCredit))}>
+              Use full balance
+            </Button>
+          )}
+          {changingFee && (
+            <>
+              <label>
+                New NFT fee (%)
+                <input
+                  disabled={busy}
+                  inputMode="decimal"
+                  value={number}
+                  onChange={(e) => setNumber(e.target.value)}
+                />
+              </label>
+              <p className={styles.hint}>From 0% to 1% in steps of 0.01%. Enter 0 to turn off fees for new Actions.</p>
+            </>
+          )}
+          {using && !withdraw && !changingFee && call.number && spec.minNumber !== spec.maxNumber && (
             <label>
               {call.label("Number", "Your choice")} · {bounds}
               {call.number.type === "bool" ? (
@@ -543,7 +616,7 @@ export function Trade({
               )}
             </label>
           )}
-          {using && nftId === undefined && (
+          {using && !role && nftId === undefined && (
             <div className={styles.row}>
               <span>
                 {spec.consumable ? "Consumes " : "Reuses "}
@@ -560,13 +633,19 @@ export function Trade({
       ) : (
         <>
           <dl className={styles.list}>
-            {showAmount && kind !== "use" && (
+            {showAmount && kind !== "use" && spec.supply > 1n && (
               <>
                 <dt>Quantity</dt>
                 <dd>{qty}</dd>
               </>
             )}
-            {using && (
+            {changingFee && (
+              <>
+                <dt>New NFT fee</dt>
+                <dd>{feePercent(Number(feeInput(number)))}</dd>
+              </>
+            )}
+            {using && !role && (
               <>
                 <dt>{spec.consumable ? "Units consumed" : "Units reused"}</dt>
                 <dd>{unitsText}</dd>
@@ -586,7 +665,7 @@ export function Trade({
             )}
             {recipientNeeded && (
               <>
-                <dt>{kind === "transfer" ? "Recipient" : "Beneficiary"}</dt>
+                <dt>{kind === "transfer" || role?.name === "Income" ? "Recipient" : "Beneficiary"}</dt>
                 <dd>{recipient}</dd>
               </>
             )}
@@ -628,7 +707,7 @@ export function Trade({
                 <dd>{eth(plan.executionValue)}</dd>
               </>
             )}
-            {plan?.position?.unitsRetained !== undefined && (
+            {!role && plan?.position?.unitsRetained !== undefined && (
               <>
                 <dt>New units kept</dt>
                 <dd>{String(plan.position.unitsRetained)}</dd>
@@ -654,42 +733,55 @@ export function Trade({
                 <dd>{expiry(review.until)}</dd>
               </>
             )}
-            {review.proceedsBlock !== undefined && (
-              <>
-                <dt>Proceeds quoted at block</dt>
-                <dd>{String(review.proceedsBlock)}</dd>
-              </>
-            )}
-            <dt>Prepared at block</dt>
-            <dd>{String(review.plan.call.blockNumber)}</dd>
-            <dt>Simulation passed at</dt>
-            <dd>Block {String(review.simulationBlock)}</dd>
             {using && !withdraw && number.startsWith("0x") && (
               <>
                 <dt>{call.label("Number", "Your choice")} · hex</dt>
                 <dd>{number}</dd>
               </>
             )}
-            <dt>Estimated gas</dt>
-            <dd>{String(review.gas)}</dd>
             <dt>You send before gas</dt>
             <dd>{eth(review.plan.call.value)}</dd>
+            <dt>Estimated gas units</dt>
+            <dd>{String(review.gas)}</dd>
           </dl>
+          {review.actionRecipient && (
+            <p role="alert">
+              You chose another Action. Anyone can send this ETH to its fixed surplus recipient. Check that address before signing.
+            </p>
+          )}
+          <details className={styles.disclosure}>
+            <summary>Simulation details</summary>
+            <dl className={styles.list}>
+              {review.proceedsBlock !== undefined && (
+                <>
+                  <dt>Proceeds quoted at block</dt>
+                  <dd>{String(review.proceedsBlock)}</dd>
+                </>
+              )}
+              <dt>Prepared at block</dt>
+              <dd>{String(review.plan.call.blockNumber)}</dd>
+              <dt>Simulation passed at</dt>
+              <dd>Block {String(review.simulationBlock)}</dd>
+            </dl>
+          </details>
           {kind === "ask" && spec.supply > 1n && (
             <p>Expected net assumes a full fill. Partial fills use the displayed minimum per unit.</p>
           )}
           {plan?.invocation && (
-            <Invocation
-              spec={spec}
-              preview={plan.invocation}
-              signature={
-                withdraw
-                  ? "function withdraw(address to, uint256 amount)"
-                  : nftId !== undefined
-                    ? deliverySignature
-                    : signature
-              }
-            />
+            <details className={styles.disclosure} open={!role && nftId === undefined}>
+              <summary>Contract call</summary>
+              <Invocation
+                spec={spec}
+                preview={plan.invocation}
+                signature={
+                  withdraw
+                    ? "function withdraw(address to, uint256 amount)"
+                    : nftId !== undefined
+                      ? deliverySignature
+                      : signature
+                }
+              />
+            </details>
           )}
           {needsAcknowledgment && (
             <label className={styles.check}>
@@ -699,9 +791,9 @@ export function Trade({
                 disabled={busy}
                 onChange={(e) => setAck(e.target.checked)}
               />
-              {expiringPurchase
-                ? "I understand expiry can permanently lock assets without a refund."
-                : "I approve a zero minimum. I may receive nothing."}
+              {zeroRedemption && "I understand I’m using units for a withdrawal of 0 ETH. "}
+              {expiringPurchase && "I understand expiry can permanently lock assets without a refund. "}
+              {review.minimum === 0n && "I approve a zero minimum. I may receive nothing."}
             </label>
           )}
         </>

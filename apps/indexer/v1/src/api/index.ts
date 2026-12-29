@@ -44,12 +44,43 @@ async function orders(ids: bigint[], account?: Address) {
     .orderBy(asc(ranked.rank));
 }
 
+// Sum the whole account before pagination. Aggregate holdings and bids separately:
+// a wallet can hold units and have an offer on the same Action.
+async function portfolio(account: Address, timestamp: bigint) {
+  const [offers, positions, payments] = await Promise.all([
+    db.select({
+      escrowWei: sql<string>`coalesce(sum(${book.price} * ${book.quantity}), 0)::text`,
+      releaseWei: sql<string>`coalesce(sum(${book.price} * ${book.quantity})
+        filter (where ${inactiveAt(timestamp)}), 0)::text`,
+    }).from(book).innerJoin(action, eq(action.id, book.id))
+      .where(and(eq(book.maker, account), eq(book.bid, true))),
+    db.select({
+      nfts: sql<string>`count(*) filter (where ${action.collection} is not null)::text`,
+      liveActions: sql<string>`count(*) filter (where ${action.collection} is null)::text`,
+    }).from(holding).innerJoin(action, eq(action.id, holding.id))
+      .where(and(eq(holding.account, account), gt(holding.balance, 0n), activeAt(timestamp))),
+    db.select({ to: activity.to, amount: activity.amount, tx: activity.tx, timestamp: activity.timestamp })
+      .from(activity).where(and(eq(activity.from, account), eq(activity.kind, "Withdrawn"), gt(activity.amount, 0n)))
+      .orderBy(desc(activity.position)).limit(1),
+  ]);
+  return { ...offers[0], ...positions[0], lastWithdrawal: payments[0] ?? null };
+}
+
+function activeAt(timestamp: bigint) {
+  return and(gt(action.totalSupply, 0n), or(eq(action.deadline, 0n), gt(action.deadline, timestamp)));
+}
+function inactiveAt(timestamp: bigint) {
+  return sql`not (${activeAt(timestamp)})`;
+}
+
 app.get("/v1", async c => {
   const q = c.req.query();
   const account = q.account;
   const collection = q.collection;
+  const position = q.position;
   const params = pagination(q);
   if ((account !== undefined && (!isAddress(account) || account === zeroAddress)) ||
+      (position !== undefined && (!account || !["nfts","actions","offers","release"].includes(position))) ||
       (collection !== undefined && !isAddress(collection)) ||
       (q.id !== undefined && (!/^\d{1,49}$/.test(q.id) || BigInt(q.id) >= 1n << 160n)) ||
       (q.tokenId !== undefined && (!collection || !/^\d{1,78}$/.test(q.tokenId) || BigInt(q.tokenId) >= 1n << 256n)) ||
@@ -71,7 +102,7 @@ app.get("/v1", async c => {
     q.tokenId ? eq(action.tokenId, BigInt(q.tokenId)) : undefined,
   );
   const resourceIds = resource ? db.select({ id: action.id }).from(action).where(resource) : null;
-  const active = and(gt(action.totalSupply, 0n), or(eq(action.deadline, 0n), gt(action.deadline, timestamp)));
+  const active = activeAt(timestamp);
   const listed = q.listed === "1";
   const offered = q.offered === "1";
   const liveOnly = listed || offered || q.live === "1";
@@ -81,7 +112,12 @@ app.get("/v1", async c => {
     liveOnly ? active : undefined,
     listed ? inArray(action.id, db.select({ id: book.id }).from(book).where(eq(book.bid, false))) : undefined,
     offered ? inArray(action.id, db.select({ id: book.id }).from(book).where(eq(book.bid, true))) : undefined,
-    account && owned ? or(inArray(action.id, owned),
+    account && owned && (position === "nfts" || position === "actions")
+      ? and(inArray(action.id, owned), active, position === "nfts" ? isNotNull(action.collection) : isNull(action.collection))
+      : account && (position === "offers" || position === "release")
+      ? and(inArray(action.id, db.select({ id: book.id }).from(book).where(and(eq(book.maker, account), eq(book.bid, true)))),
+          position === "release" ? inactiveAt(timestamp) : undefined)
+      : account && owned ? or(inArray(action.id, owned),
       inArray(action.id, db.select({ id: book.id }).from(book).where(eq(book.maker, account)))) : undefined,
   );
 
@@ -94,9 +130,10 @@ app.get("/v1", async c => {
     : db.select({ row: action }).from(action).where(filter).orderBy(desc(action.created));
 
   // An account's receipts include original claims after transfer and collectibles acquired later.
-  const [rows, records, events, credits] = await Promise.all([
+  const [rows, records, events, credits, summary] = await Promise.all([
     actions.limit(limit + 1).offset(offset),
-    db.select().from(receipt).where(and(
+    db.select({ row: receipt, name: action.name, collection: action.collection, tokenId: action.tokenId })
+      .from(receipt).innerJoin(action, eq(action.id, receipt.actionId)).where(and(
       resourceIds ? inArray(receipt.actionId, resourceIds) : undefined,
       account && owned ? or(eq(receipt.holder, account), inArray(receipt.id, owned)) : undefined,
     )).orderBy(desc(receipt.id)).limit(limit + 1).offset(offset),
@@ -105,10 +142,11 @@ app.get("/v1", async c => {
       account ? or(eq(activity.from, account), eq(activity.to, account)) : undefined,
     )).orderBy(desc(activity.position)).limit(limit + 1).offset(offset),
     account ? db.select().from(credit).where(eq(credit.account, account)) : [],
+    account && offset === 0 ? portfolio(account, timestamp) : undefined,
   ]);
   const page = rows.slice(0, limit).map(r => r.row);
   const ids = page.map(r => r.id);
-  const allIds = [...ids, ...records.map(r => r.id)];
+  const allIds = [...ids, ...records.map(r => r.row.id)];
   const [quotes, balances] = await Promise.all([
     orders(ids, account),
     account && allIds.length ? db.select().from(holding)
@@ -123,11 +161,13 @@ app.get("/v1", async c => {
       balance: balance.get(row.id) ?? 0n, asks: makers(false), bids: makers(true),
     };
   });
-  const receipts = records.slice(0, limit).map(r => ({ ...r, balance: balance.get(r.id) ?? 0n }));
+  const receipts = records.slice(0, limit).map(({ row, name, collection, tokenId }) => ({
+    ...row, name, collection, tokenId, balance: balance.get(row.id) ?? 0n,
+  }));
   const more = rows.length > limit || (!liveOnly && (records.length > limit || events.length > limit));
   const body = {
     chainId: release.chainId, market: release.market.toLowerCase(), block, timestamp,
-    credit: credits[0]?.amount ?? 0n, items, receipts, activity: events.slice(0, limit),
+    credit: credits[0]?.amount ?? 0n, portfolio: summary, items, receipts, activity: events.slice(0, limit),
     next: more ? offset + limit : null,
   };
   return c.body(JSON.stringify(body, (_key, value) => typeof value === "bigint" ? value.toString() : value),

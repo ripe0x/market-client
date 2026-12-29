@@ -1,0 +1,51 @@
+.summary {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  gap: var(--s-12) var(--s-24);
+  padding-block: var(--s-16);
+  margin-bottom: var(--s-16);
+}
+.summary > div h2,
+.summary button {
+  font-size: var(--t-small);
+  font-weight: 400;
+  margin: 0;
+  color: var(--ink-2);
+}
+.summary button {
+  min-width: 0;
+  text-align: left;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.summary strong {
+  overflow-wrap: anywhere;
+  display: block;
+  color: var(--ink);
+  font-size: var(--t-figure-sm);
+  letter-spacing: var(--track-figure);
+  font-weight: 700;
+}
+.summary button:not(:disabled) span {
+  text-decoration: underline;
+  text-decoration-color: var(--line-control);
+  text-underline-offset: 3px;
+}
+.summary button:not(:disabled):is(:hover, :focus-visible, [aria-pressed="true"]) span {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.summary button:not(:disabled) {
+  cursor: pointer;
+}
+.note {
+  margin-block: var(--s-8);
+}
+@media (max-width: 800px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-16);
+  }
+}

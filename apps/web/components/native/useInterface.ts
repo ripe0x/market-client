@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAddress, isAddress, zeroAddress, type Hex } from "viem";
 import { functionsFromAbi } from "@/lib/actionInterface";
 import { CHAIN_ID } from "@/lib/env";
-import sepolia from "@/public/docs/sepolia.json";
+import { releases } from "@/lib/marketRelease";
 
 type ContractInterface = { runtimeHash: Hex; signatures: string[]; source: string };
 
@@ -22,8 +22,7 @@ export function useInterface(target?: string) {
         runtimeHash: local.targetHash, signatures: functionsFromAbi(demo!.functions), source: "Local ABI",
       };
       const published =
-        CHAIN_ID === sepolia.chainId &&
-        Object.values(sepolia.contracts).find(
+        releases.filter(m => CHAIN_ID === m.chainId).flatMap(m => Object.values(m.contracts)).find(
           (entry) => entry.address.toLowerCase() === address!.toLowerCase(),
         );
       if (published) {

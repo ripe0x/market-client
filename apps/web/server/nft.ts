@@ -1,5 +1,7 @@
 // Server-only NFT discovery and metadata. Listing review checks current ownership independently.
-import sepolia from "@/public/docs/sepolia.json";
+import previous from "@/public/docs/sepolia.json";
+import current from "@/public/docs/sepolia-1.1.0.json";
+const sepolia = process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS?.toLowerCase() === current.contracts.Market.address.toLowerCase() ? current : previous;
 import { deploymentFor, erc721Abi, MULTICALL3 } from "@market/protocol";
 import { ContractFunctionRevertedError, createPublicClient, getAddress, http, isAddress, parseAbiItem, type Address } from "viem";
 import { safeUrl } from "./media";

@@ -6,6 +6,7 @@ import { native } from "@market/protocol";
 import { Button } from "@/components/ui";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
+import { marketPath } from "@/lib/marketRelease";
 import { declaration, supported } from "@/lib/actionInterface";
 import { FunctionPicker, type Draft } from "./FunctionPicker";
 import { DraftCall } from "./ActionCall";
@@ -48,6 +49,7 @@ export function Create() {
   const [deadline, setDeadline] = useState("");
   const [consumable, setConsumable] = useState(true);
   const [listing, setListing] = useState(false);
+  const otherHolder = !!account && owner.trim().toLowerCase() !== account.toLowerCase();
   const [price, setPrice] = useState("");
   const [ack, setAck] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -59,7 +61,7 @@ export function Create() {
   if (review && !issue) setIssue(undefined);
 
   async function prepare() {
-    if (busy || !account || chainId !== d.chainId) return;
+    if (busy || !account || chainId !== d.chainId || (listing && otherHolder)) return;
     setLoading(true);
     setError("");
     try {
@@ -172,7 +174,7 @@ export function Create() {
               <dd>{native.actionAddress(created.id)}</dd>
             </dl>
           )}
-          <Button size="medium" href={created.id ? "/action/" + String(created.id) : "/yours"}>
+          <Button size="medium" href={marketPath(ctx.d, created.id ? "/action/" + String(created.id) : "/yours")}>
             {created.id ? "View Action" : "View yours"}
           </Button>
         </>
@@ -376,7 +378,7 @@ export function Create() {
                 />
               </label>
               <p className={styles.hint}>
-                The initial holder controls every unit. Here you can only list units issued to your own wallet.
+                The initial holder controls every unit. You can only list at creation if you keep the units in your wallet.
               </p>
               {!raw && (
                 <label>
@@ -392,12 +394,13 @@ export function Create() {
               <label className={styles.check}>
                 <input
                   type="checkbox"
-                  disabled={busy}
+                  disabled={busy || (otherHolder && !listing)}
                   checked={listing}
                   onChange={(e) => setListing(e.target.checked)}
                 />
                 List all units at creation
               </label>
+              {listing && otherHolder && <p role="alert">Only list for your own wallet. Uncheck the listing to issue to another holder.</p>}
               {listing && (
                 <label>
                   Price per unit (ETH)
@@ -436,9 +439,9 @@ export function Create() {
               </>
             )}
             <p className={styles.hint}>
-              The Action calls the target from its own address. Grant any required permission separately.
+              The Action calls the contract from its own address. Check the terms before granting that address any permissions.
             </p>
-            {listing && <p>Any buyer can use the Action as soon as it has permission.</p>}
+            {listing && !otherHolder && <p>Any buyer can use the Action as soon as it has permission.</p>}
             {!account ? (
               <Button size="medium" onClick={openConnectModal}>
                 Connect wallet to review
@@ -450,7 +453,7 @@ export function Create() {
                 size="medium"
                 busy={busy}
                 disabled={
-                  busy || (raw ? !json.trim() : !supported(declaration(form.signature)) || !form.target)
+                  busy || (listing && otherHolder) || (raw ? !json.trim() : !supported(declaration(form.signature)) || !form.target)
                 }
                 onClick={prepare}
               >
@@ -459,7 +462,7 @@ export function Create() {
             )}
             {error && <p role="alert">{error}</p>}
             <p className={styles.hint}>
-              For NFT custody, <a href="/sell">list an NFT</a>.
+              For NFT custody, <a href={marketPath(ctx.d, "/sell")}>list an NFT</a>.
             </p>
           </aside>
         </div>

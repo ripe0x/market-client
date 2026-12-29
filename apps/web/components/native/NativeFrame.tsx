@@ -2,7 +2,8 @@
 
 import { useAccount } from "wagmi";
 import { actorKey, demo } from "@/lib/localDemo";
-import Link from "next/link";
+import Link, { useDeployment } from "./MarketLink";
+import { isV110, marketPath, releaseManifest } from "@/lib/marketRelease";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
@@ -23,6 +24,8 @@ const links = [
 
 function Search() {
   const router = useRouter();
+  const d = useDeployment();
+  const go = (href: string) => router.push(marketPath(d, href));
   const [error, setError] = useState("");
   return (
     <form
@@ -31,13 +34,13 @@ function Search() {
         e.preventDefault();
         const query = String(new FormData(e.currentTarget).get("query")).trim();
         if (/^\d{1,78}$/.test(query) && BigInt(query) > 0n && BigInt(query) <= maxUint256)
-          return router.push(hrefFor(query));
+          return go(hrefFor(query));
         const parts = query.split(/[\s/#:]+/);
         const [address, id] = parts;
         if (address && isAddress(address) && address !== zeroAddress) {
-          if (parts.length === 1) return router.push("/lookup/" + address);
+          if (parts.length === 1) return go("/lookup/" + address);
           if (parts.length === 2 && id && /^\d{1,78}$/.test(id) && BigInt(id) <= maxUint256)
-            return router.push("/c/" + address + "/" + id);
+            return go("/c/" + address + "/" + id);
         }
         setError("Use a numeric ID, address or collection address #NFT.");
       }}
@@ -50,7 +53,7 @@ function Search() {
         aria-invalid={!!error}
         aria-describedby={error ? "search-error" : undefined}
         aria-label="Find an Action, receipt, wallet or NFT"
-        placeholder="Search ID, address, or NFT"
+        placeholder="ID, address or collection #NFT"
         onChange={() => setError("")}
       />
       <button type="submit" aria-label="Find">
@@ -83,15 +86,19 @@ function WalletPicker() {
 }
 
 export function NativeFrame({ children }: { children: ReactNode }) {
-  const path = usePathname().replace(/^\/v1(?=\/|$)/, "") || "/";
+  const path = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.[01]\.0(?=\/|$)/, "") || "/";
+  const d = useDeployment();
+  const version = d && releaseManifest(d)?.version;
+  const dual = process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL && version && process.env.NEXT_PUBLIC_MARKET_DUAL === "1";
+  const other = d && isV110(d) ? "1.0.0" : "1.1.0";
   const current = demo?.fork?.machines.find(m => path === "/action/" + BigInt(m.action));
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
   return (
     <div className={s.shell}>
       <header className={s.header}>
         <div className={s.brand}>
-          <Logo />
-          {CHAIN_ID === 11155111 && <span className={s.network}>Sepolia</span>}
+          <Logo href={marketPath(d, "/")} />
+          {CHAIN_ID === 11155111 && <span className={s.network}>Sepolia {version}</span>}
         </div>
         {!docsOnly && (
           <>
@@ -132,12 +139,19 @@ export function NativeFrame({ children }: { children: ReactNode }) {
           <span>{demo.fork ? "Local mainnet fork" : "Local Anvil"} · Test ETH only</span>
         </div>
       )}
+      {dual && version === "1.0.0" && (
+        <div className={s.previous}>
+          <span>Market 1.0.0 · Your orders, receipts and credit stay here.</span>
+          <Link href="/1.1.0">Open 1.1.0 ↗</Link>
+        </div>
+      )}
       <main className="page">{children}</main>
       <footer className={s.bottom}>
-        <Link href="/docs">Market V1 docs</Link>
+        <Link href="/docs">Market docs</Link>
         {!docsOnly && (
           <>
-            <Link href="/native-preview">Transaction inspector</Link>
+            {dual && <Link href={"/" + other + (path === "/yours" ? "/yours" : "")}>Market {other} ↗</Link>}
+            {(!dual || version !== "1.0.0") && <Link href="/native-preview">Transaction inspector</Link>}
             <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 11155111 ? "Sepolia testnet" : CHAIN_ID === 1 ? "Ethereum" : "Chain " + CHAIN_ID}</span>
           </>
         )}

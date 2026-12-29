@@ -62,6 +62,7 @@ export const nativePaymentsAbi = parseAbi([
   "function depositFor(address to) payable",
   "function withdraw(address to,uint256 amount)",
   "function withdrawFor(address account)",
+  "event Withdrawn(address indexed owner,address indexed recipient,uint256 amount)",
 ]);
 export const nativeListingsAbi = parseAbi([
   "function market() view returns(address)",
@@ -286,6 +287,17 @@ export async function inspectNativeReceipt(pub:PublicClient,d:NativeDeployment,i
   const balance=account?await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"balanceOf",args:[account,id],blockNumber}):null;
   return {id,source,holder,beneficiary,quantity,resultHash,supply,balance,blockNumber};
 }
+// The contract reads the entire balance at inclusion. This check protects the preview
+// against stale or empty credit, without offering an amount or redirect parameter.
+export function nativePayoutData(owner:Address,expectedCredit:bigint,credit:bigint){
+  if(getAddress(owner)===ZERO)throw new Error("Invalid payout account.");
+  if(credit<=0n)throw new Error("No credit remains. Check recent payouts.");
+  if(credit!==expectedCredit)throw new Error("The available credit changed. Review the new amount.");
+  return encodeFunctionData({abi:nativePaymentsAbi,functionName:"withdrawFor",args:[owner]});
+}
+export function registeredAction(pub:PublicClient,d:NativeDeployment,owner:Address,blockNumber:bigint){
+  return pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"isAction",args:[BigInt(owner)],blockNumber});
+}
 export async function inspectNativeCredits(pub:PublicClient,d:NativeDeployment,owner:Address){
   const blockNumber=await nativeBlock(pub,d);
   const payments=await paymentsAddress(pub,d,blockNumber);
@@ -344,6 +356,7 @@ export type NativeOperation=
   |{kind:"batchTransfer";ids:bigint[];quantities:bigint[];recipient:Address;from:Address}
   |{kind:"approval";operator:Address;approved:boolean}
   |{kind:"deposit"|"withdraw";recipient:Address;amount:bigint}
+  |{kind:"withdrawFor";owner:Address;expectedCredit:bigint;payments:NativeIdentity}
   |{kind:"listNFT";collection:Address;tokenId:bigint;feeBps:number;price:bigint;minNet:bigint};
 const checkedProduct=(a:bigint,b:bigint)=>{
   const result=a*b;
@@ -356,6 +369,17 @@ export async function planNativeOperation(pub:PublicClient,d:NativeDeployment,ac
   if(op.kind==="create"||op.kind==="createAndAsk"){
     const data=nativeCreateData(op);
     return {call:call(data),position:{spec:op.spec,holder:op.owner,unitsUsed:0n},description:"Creation sends no ETH. Verify application permissions separately."};
+  }
+  if(op.kind==="withdrawFor"){
+    const to=await paymentsAddress(pub,d,blockNumber);
+    if(to.toLowerCase()!==op.payments.address.toLowerCase())throw new Error("Payments does not match this Market.");
+    await verifyCode(pub,op.payments,blockNumber);
+    const owner=getAddress(op.owner);
+    if([ZERO,to,d.market].some(a=>a.toLowerCase()===owner.toLowerCase()))throw new Error("Invalid payout account.");
+    if(await registeredAction(pub,d,owner,blockNumber))throw new Error("Only the holder can use this Action’s credit.");
+    const credit=await pub.readContract({address:to,abi:nativePaymentsAbi,functionName:"creditOf",args:[owner],blockNumber});
+    const data=nativePayoutData(owner,op.expectedCredit,credit);
+    return {call:call(data,0n,to,"payments"),credit,description:"Pay the account its full credit. You pay gas only."};
   }
   if(op.kind==="deposit"||op.kind==="withdraw"){
     const to=await paymentsAddress(pub,d,blockNumber);

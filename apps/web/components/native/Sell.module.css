@@ -127,3 +127,16 @@
     overflow-y: auto;
   }
 }
+
+.options {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin-block: var(--s-16);
+}
+.options summary {
+  color: var(--ink);
+  cursor: pointer;
+}
+.options[open] summary { margin-bottom: var(--s-12); }
