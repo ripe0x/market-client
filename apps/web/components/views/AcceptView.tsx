@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAccount, usePublicClient } from "wagmi";
 import type { Address } from "viem";
-import { sameAddress, type ApiOrder } from "@market/protocol";
-import { AcceptOffer, ConnectWallet, Empty, Loading, type EligibleNft, type AcceptBreakdown } from "@/components/screens";
+import { eth, redeemShortfall, sameAddress, type ApiOrder } from "@market/protocol";
+import { AcceptOffer, ConnectWallet, Empty, ErrorNote, Loading, type EligibleNft, type AcceptBreakdown } from "@/components/screens";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
-import { LagBanner } from "@/components/app/Trading";
+import { LagBanner, useRedeemValue } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { verb } from "@/lib/words";
 import { acceptSteps, acceptQuote, isApprovedForBids } from "@/data/flows";
@@ -53,6 +53,9 @@ export function AcceptView({ nft, order: orderAddr }: { nft: Address; order: Add
   }, [pub, order, selected, address, nft]);
 
   const tok = selected ? `#${selected}` : "the NFT";
+  // A token that redeems for more than this offer pays (draft ERC-8060): say so before the sale.
+  const redeemValue = useRedeemValue(nft, selected);
+  const short = breakdown.offer > 0n ? redeemShortfall(breakdown.receive, redeemValue) : 0n;
   const flowSteps = order && selected ? acceptSteps(order, BigInt(selected), tok) : [];
   const { flow, uiSteps } = useFlowUi(flowSteps, { kind: "bid", token: tok });
 
@@ -74,7 +77,16 @@ export function AcceptView({ nft, order: orderAddr }: { nft: Address; order: Add
           onSelect={setSelected}
           approved={approved}
           stepsOverride={uiSteps}
-          cta={<FlowButton flow={flow} label={approved ? verb.accept(breakdown.offer) : `Allow ${tok}`} onDone={() => router.push("/yours")} />}
+          cta={
+            <>
+              {short > 0n && redeemValue != null && (
+                <ErrorNote emphasis>
+                  This offer pays you {eth(breakdown.receive)} ETH. Burning {tok} pays {eth(redeemValue)} ETH now.
+                </ErrorNote>
+              )}
+              <FlowButton flow={flow} label={approved ? verb.accept(breakdown.offer) : `Allow ${tok}`} onDone={() => router.push("/yours")} />
+            </>
+          }
         />
       )}
     </>

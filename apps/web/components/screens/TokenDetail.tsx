@@ -47,6 +47,8 @@ export type TokenDetailProps = {
   order?: ApiOrder | null;
   mediaSrc?: string | null;
   royaltyBps?: number | null;
+  /** Wei the token redeems for by burning (draft ERC-8060), as its collection reports it. */
+  redeemValue?: bigint | null;
   /** Token-scoped offers to list under the price. */
   offers?: TokenOffer[];
   /** Bottom "More from <collection>" grid. */
@@ -75,7 +77,7 @@ const ends = (deadline: bigint, now: bigint) =>
   deadline === 0n ? "No end" : deadline <= now ? `Ended ${when(deadline, now)}` : `Ends in ${until(deadline, now)}`;
 
 export function TokenDetail(props: TokenDetailProps) {
-  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status, holdsEth } =
+  const { nft, tokenId, collectionName, tokenName, now, order, holder, history, historyError, mediaSrc, royaltyBps, redeemValue, offers, moreFrom, moreFromMedia, totalListed, cta, payNote = true, actionsToken, status, holdsEth } =
     props;
   const royaltyText = royaltyBps ? pct(royaltyBps) : "None";
   const offerHref = `/c/${nft}/${tokenId}/offer`;
@@ -97,6 +99,17 @@ export function TokenDetail(props: TokenDetailProps) {
     { key: "Standard", value: "ERC-721" },
     { key: "Creator royalty", value: royaltyText },
   ];
+  if (redeemValue != null)
+    details.push({
+      key: "Redeemable value",
+      value: redeemValue > 0n ? `${eth(redeemValue)} ETH now` : "None now",
+      detail: (
+        <>
+          <div>What the collection&apos;s contract says its owner gets for burning this NFT.</div>
+          <div>It can change, and Market does not check it.</div>
+        </>
+      ),
+    });
   if (holdsEth !== undefined) details.push({ key: "Holds", value: `${eth(holdsEth)} ETH` });
   if (listed || held) details.push({ key: "Held by", value: <Link href={`/o/${order.address}`}>Listing {shortAddress(order.address)}</Link> });
   else if (holder) details.push({ key: "Owner", value: <Address value={holder} account /> });

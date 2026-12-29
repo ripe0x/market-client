@@ -3,7 +3,7 @@
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { erc721Abi, getAbiItem, zeroAddress, type Address } from "viem";
-import { pct, when, sameAddress, priceAt, marketAbi, orderAbi, type ApiFill, type ApiOrder } from "@market/protocol";
+import { eth, pct, when, sameAddress, priceAt, marketAbi, orderAbi, type ApiFill, type ApiOrder } from "@market/protocol";
 import { TokenDetail, Loading, type TokenOffer, type HistoryEvent } from "@/components/screens";
 import { Address as AddressText } from "@/components/ui";
 import { ActionBar, ActionsTokenTab, Notice, StatusLine } from "@/components/order";
@@ -11,7 +11,7 @@ import { useBoundActions, useOrderModel } from "@/components/order/OrderActions"
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths, type TokenView } from "@/data/indexer";
 import { DEPLOYMENT } from "@/lib/deployment";
-import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
+import { LagBanner, useRedeemValue, useRoyaltyBps } from "@/components/app/Trading";
 import { deadlineOf, remaining, scheduleOf } from "@/lib/orderDisplay";
 import { verb } from "@/lib/words";
 
@@ -68,6 +68,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
   const token = useIndexer<TokenView>(paths.token(nft, tokenId)).data;
   const meta = useApi<{ name: string | null; image: string | null }>(`/api/nfts/token?nft=${nft}&id=${tokenId}`).data;
   const royaltyBps = useRoyaltyBps(nft, tokenId);
+  const redeemValue = useRedeemValue(nft, tokenId);
   const holder = useReadContract({
     address: nft,
     abi: erc721Abi,
@@ -110,6 +111,11 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         {royaltyBlocked && (
           <Notice label="Royalty above the owner's limit">
             {`${token.collectionName ?? "The collection"} now asks ${pct(royaltyBps ?? 0)}. The limit is ${pct(limitBps)}.`}
+          </Notice>
+        )}
+        {o.status === "live" && redeemValue != null && redeemValue > priceAt(scheduleOf(o), now) && (
+          <Notice label="Priced below its redeemable value">
+            {`The collection says this NFT redeems for ${eth(redeemValue)} ETH now.`}
           </Notice>
         )}
       </>
@@ -160,6 +166,7 @@ export function TokenDetailView({ nft, tokenId }: { nft: Address; tokenId: strin
         historyError={history.isError}
         mediaSrc={meta?.image ?? undefined}
         royaltyBps={royaltyBps}
+        redeemValue={redeemValue}
         offers={offers}
         moreFrom={moreFrom.filter((o) => o.tokenId !== tokenId).slice(0, 6)}
         totalListed={moreFrom.length}

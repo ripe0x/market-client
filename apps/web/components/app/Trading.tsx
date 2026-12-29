@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { useChainModal } from "@rainbow-me/rainbowkit";
-import { royaltyOf, verifyDeployment } from "@market/protocol";
+import { redeemableValue, royaltyOf, verifyDeployment } from "@market/protocol";
 import { DEPLOYMENT, CHAIN_NAME } from "@/lib/deployment";
 import { CHAIN_ID } from "@/lib/env";
-import { useIndexerLag } from "@/data/hooks";
+import { useHead, useIndexerLag } from "@/data/hooks";
 import { IndexerBehind, WrongNetwork, Empty } from "@/components/screens";
 
 const ONE_ETH = 10n ** 18n;
@@ -28,6 +28,29 @@ export function useRoyaltyBps(nft?: string, sampleTokenId?: string): number | nu
     };
   }, [pub, nft, sampleTokenId]);
   return bps;
+}
+
+/**
+ * Wei a token redeems for when its holder burns it (draft ERC-8060), as the collection's own
+ * contract reports it. Null when the collection has no such value; undefined while loading.
+ * Read again each minute, because the value can fall with time.
+ */
+export function useRedeemValue(nft?: string, tokenId?: string): bigint | null | undefined {
+  const pub = usePublicClient();
+  const minute = useHead() / 60n;
+  const [value, setValue] = useState<bigint | null | undefined>(undefined);
+  useEffect(() => {
+    setValue(undefined);
+  }, [nft, tokenId]);
+  useEffect(() => {
+    if (!pub || !nft || !tokenId) return;
+    let live = true;
+    redeemableValue(pub, nft as `0x${string}`, BigInt(tokenId)).then((v) => live && setValue(v));
+    return () => {
+      live = false;
+    };
+  }, [pub, nft, tokenId, minute]);
+  return value;
 }
 
 /** Mono banner when the indexer lags more than 60s (PLAN.md §7). */

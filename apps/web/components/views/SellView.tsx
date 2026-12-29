@@ -7,6 +7,8 @@ import styles from "./SellView.module.css";
 import { getAddress, isAddress, type Address } from "viem";
 import {
   collectionKind,
+  eth,
+  redeemShortfall,
   royaltyBpsCeil,
   sameAddress,
   type ApiCollection,
@@ -16,7 +18,7 @@ import {
 import { CreateListingForm, nftKey, nftName, ConnectWallet, ErrorNote, Loading, type CreateListingValue, type WalletNft, type SplitFigures } from "@/components/screens";
 import { useHead, useIndexer, useApi } from "@/data/hooks";
 import { paths } from "@/data/indexer";
-import { LagBanner, useRoyaltyBps } from "@/components/app/Trading";
+import { LagBanner, useRedeemValue, useRoyaltyBps } from "@/components/app/Trading";
 import { FlowButton, useFlowUi } from "@/components/tx/Flow";
 import { listingSteps, previewSplits, isApprovedToList } from "@/data/flows";
 import { buildSaleSpec, parseEth } from "@/lib/listingConfig";
@@ -102,6 +104,8 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
 
   // The collection's royalty, for the breakdown label.
   const askedBps = useRoyaltyBps(selNft, selId);
+  // What the token redeems for by burning (draft ERC-8060), when its collection reports one.
+  const redeemValue = useRedeemValue(selNft, selId);
   const onChange = setValue;
 
   // Compatibility check for a manually entered (or any selected) collection.
@@ -183,6 +187,10 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
   const startOk = parseEth(value.startPrice) > 0n;
   const endOk = !value.changeOverTime || parseEth(value.endPrice) > 0n;
   const kindError = kind && kind !== "erc721" ? KIND_COPY[kind] : null;
+  // Say what the token redeems for, and when the sale would pay less. Compared at the lowest
+  // price the listing can reach. Not shown when listing several at once: each has its own value.
+  const lowest = breakdown.atEnd ?? breakdown.atStart;
+  const short = startOk && endOk && lowest.salePrice > 0n ? redeemShortfall(lowest.receive, redeemValue) : 0n;
   const canList = !!selected && !selected.listed && startOk && endOk && !kindError && !!flowSteps.length && askedBps !== undefined && limitFor === priceKey;
 
   return (
@@ -227,6 +235,15 @@ export function SellView({ nft, id }: { nft?: string; id?: string }) {
         cta={
           <>
             {kindError && <ErrorNote emphasis>{kindError}</ErrorNote>}
+            {!bulkIds && redeemValue != null && redeemValue > 0n && (
+              <ErrorNote emphasis={short > 0n}>
+                {short > 0n
+                  ? `You would receive ${eth(lowest.receive)} ETH. Burning ${tok} pays ${eth(redeemValue)} ETH now.`
+                  : `${tok} redeems for ${eth(redeemValue)} ETH now if you burn it.`}{" "}
+                While it is listed the listing holds it, so you can&apos;t redeem it until you claim it, and its value
+                can change in the meantime.
+              </ErrorNote>
+            )}
             {holdingsQuery.isError && (
               <ErrorNote>{"Couldn't load the NFTs in your wallet. Reload to try again, or enter a contract address and NFT ID below."}</ErrorNote>
             )}
