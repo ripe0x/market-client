@@ -19,7 +19,13 @@ export const erc721Abi = parseAbi([
 
 export const multicall3Abi = parseAbi(["function getEthBalance(address addr) view returns (uint256 balance)"]);
 
-export const INTERFACE = { erc721: "0x80ac58cd", erc1155: "0xd9b67a26", erc2981: "0x2a55205a" } as const;
+export const INTERFACE = {
+  erc721: "0x80ac58cd",
+  erc1155: "0xd9b67a26",
+  erc2981: "0x2a55205a",
+  /** Draft ERC-8060, `IERC721Value`: see value.ts. */
+  erc721Value: "0x88495fe7",
+} as const;
 
 /** Mainnet CryptoPunks: not ERC721 (NFT_TRADING.md, Compatibility). */
 export const KNOWN_INCOMPATIBLE: Record<string, string> = {

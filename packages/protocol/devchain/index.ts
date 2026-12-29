@@ -165,6 +165,14 @@ async function deployCollections(pub: Pub, w: Wallet) {
   };
 }
 
+/**
+ * Deploy a ValueNFT: an ERC721 whose tokens carry redeemable ETH (draft ERC-8060). Not part of
+ * `deployCollections`, so no address the seed, the manifests or the e2e suite rely on moves.
+ */
+export async function deployValueCollection(c: Chain): Promise<Address> {
+  return deploy(c.pub, c.wallet(ACCOUNTS[0]), A.ValueNFT);
+}
+
 /** Mint `count` tokens of a TestNFT/PlainNFT/LockableNFT to `to`; returns the first id. */
 export async function mint(c: Chain, nft: Address, to: Address, count = 1n): Promise<bigint> {
   const w = c.wallet(ACCOUNTS[0]);

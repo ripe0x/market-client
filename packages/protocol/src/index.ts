@@ -8,5 +8,6 @@ export * from "./format";
 export * from "./orders";
 export * from "./schedule";
 export * from "./split";
+export * from "./value";
 export * as tx from "./tx";
 export { gasWithHeadroom, SpecError, type ContractCall } from "./tx";
