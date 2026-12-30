@@ -49,6 +49,9 @@
   flex-direction: column;
   justify-content: space-between;
 }
+.card[data-text-only] {
+  justify-content: flex-start;
+}
 @media (max-width: 767px) {
   .hero.hero {
     align-items: center;
@@ -90,6 +93,8 @@
   }
   .row .prices {
     text-align: left;
+  }
+  .row:not([data-text-only]) .prices {
     padding-left: calc(var(--s-48) + var(--s-8));
   }
 }

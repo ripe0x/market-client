@@ -110,6 +110,23 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
 });
 
 const repaint = "/1.1.0/action/1280118056464565035121252351041889678883632428089";
+test("Sepolia 1.1.0 · listings show NFT images and keep other Actions text-only", async ({ page }) => {
+  await page.goto("/1.1.0");
+  const action = page.locator('main a[href="' + repaint + '"]');
+  const nft = page.locator('main a[href^="/1.1.0/action/"]').filter({ hasText: /Market Print #1/ }).first();
+  for (const view of ["Table", "Grid"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(action).toContainText("Repaint the shared canvas");
+    await expect(action).toContainText("0.0006 ETH");
+    await expect(nft.locator("img")).toBeVisible();
+    await expect(page.locator('main img[alt="Action artwork"]')).toHaveCount(0);
+    await expect(action.locator("img")).toHaveCount(0);
+    await fit(page);
+  }
+  await action.click();
+  await expect(page.getByRole("img", { name: "Action artwork" })).toBeVisible();
+});
+
 const gateway = "https://gateway.tenderly.co/public/sepolia";
 const backup = "https://ethereum-sepolia-rpc.publicnode.com/";
 const limited = { status: 429, headers: { "access-control-allow-origin": "*" }, body: "rate limit exceeded" };

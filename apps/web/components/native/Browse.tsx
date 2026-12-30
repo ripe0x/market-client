@@ -86,10 +86,13 @@ export function Collections() {
   );
 }
 
-function Position({ item: i, grid, owner, mine, offers }: {
-  item: Item; grid: boolean; owner?: Address; mine?: boolean; offers: boolean;
+function Position({ item: i, grid, owner, mine, section }: {
+  item: Item; grid: boolean; owner?: Address; mine?: boolean; section: Section;
 }) {
   const { data } = useToken(i.collection, i.tokenId);
+  const offers = section === "offers";
+  const image = i.collection && data?.image;
+  const showArtwork = !image && section !== "listings";
   const ask = i.asks[0], bid = i.bids[0];
   const maker = (o: { maker: Address }) => owner && isAddressEqual(o.maker, owner);
   const listing = i.asks.find(maker), offer = i.bids.find(maker);
@@ -106,11 +109,14 @@ function Position({ item: i, grid, owner, mine, offers }: {
     </>
   );
   return (
-    <Link className={grid ? styles.card : styles.row} href={hrefFor(i.id) + (delivery || recover ? "#trade" : "")}>
+    <Link
+      className={grid ? styles.card : styles.row}
+      data-text-only={!image && section === "listings" ? true : undefined}
+      href={hrefFor(i.id) + (delivery || recover ? "#trade" : "")}
+    >
       <span className={s.item}>
-        {i.collection && data?.image ? (
-          <TokenMedia size={grid ? undefined : 48} src={data.image} alt="" />
-        ) : (
+        {image && <TokenMedia size={grid ? undefined : 48} src={image} alt="" />}
+        {showArtwork && (
           <span className={s.thumb} style={grid ? undefined : { width: 48 }}>
             <Artwork id={BigInt(i.id)} />
           </span>
@@ -121,7 +127,7 @@ function Position({ item: i, grid, owner, mine, offers }: {
           {i.description && <small className={s.summary} dir="auto">{i.description}</small>}
           <small>
             {i.collection ? (
-              <>NFT · {short(i.collection)}{data?.name && " #" + i.tokenId}{!data?.image && " · Action artwork"}</>
+              <>NFT · {short(i.collection)}{data?.name && " #" + i.tokenId}{showArtwork && " · Action artwork"}</>
             ) : (
               <>
                 Issuer {short(i.issuer)}{!i.consumable && " · Reusable"}
@@ -366,7 +372,7 @@ export function Browse({
             <>
               <div className={view === "grid" ? s.grid : undefined}>
                 {items.map((i) => (
-                  <Position key={i.id} item={i} offers={section === "offers"} owner={owner} mine={!!me} grid={view === "grid"} />
+                  <Position key={i.id} item={i} section={section} owner={owner} mine={!!me} grid={view === "grid"} />
                 ))}
               </div>
               {!items.length && (
