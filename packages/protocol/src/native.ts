@@ -124,8 +124,10 @@ async function readSpec(pub:PublicClient,action:Address,blockNumber:bigint) {
 }
 export function throttled(error: unknown): boolean {
   for (let i = 0; error && typeof error === "object" && i < 12; i++) {
-    const e = error as { status?: number; code?: number; cause?: unknown };
-    if (e.status === 429 || e.code === 429 || e.code === -32005) return true;
+    const e = error as { status?: number; code?: number; message?: string; cause?: unknown };
+    if (e.status === 429 || e.code === 429) return true;
+    // -32005 also covers range and response-size limits.
+    if (e.code === -32005 && /rate[ -]?limit|too many requests/i.test(e.message ?? "")) return true;
     error = e.cause;
   }
   return false;

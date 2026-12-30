@@ -1,5 +1,6 @@
 import { demo, localWallet } from "./localDemo";
-import { createConfig, http } from "wagmi";
+import { createConfig } from "wagmi";
+import { publicRpc } from "./publicRpc";
 import { mainnet, sepolia } from "wagmi/chains";
 import { connectorsForWallets } from "@rainbow-me/rainbowkit";
 import {
@@ -15,7 +16,7 @@ import { CHAIN_ID, RELEASE_ID, RPC_URL_OVERRIDE, WALLETCONNECT_PROJECT_ID } from
 const rpcUrl = RPC_URL_OVERRIDE ?? deploymentFor(CHAIN_ID, RELEASE_ID).rpcUrl;
 
 // Local Anvil has no viem chain preset; build one. Mainnet and Sepolia are the viem presets with the
-// RPC pinned to Tenderly's public gateway (DECISIONS D31 — no other RPC providers).
+// primary URL unchanged for wallet network selection. Failover belongs to the public client only.
 const localAnvil = defineChain({
   id: 31337,
   name: "Local Anvil",
@@ -47,10 +48,6 @@ export const wagmiConfig = createConfig({
   chains: [chain],
   connectors: demo ? [localWallet(demo)] : connectors,
   multiInjectedProviderDiscovery: !demo,
-  transports: { [chain.id]: http(rpcUrl, {
-    batch: true,
-    // Sepolia already polls. Avoid viem's burst of retries on a shared gateway.
-    ...(CHAIN_ID === sepolia.id && rpcUrl === "https://gateway.tenderly.co/public/sepolia" ? { retryCount: 0 } : {}),
-  }) },
+  transports: { [chain.id]: publicRpc(CHAIN_ID, rpcUrl, { batch: true }) },
   ssr: true,
 });

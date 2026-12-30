@@ -1,3 +1,4 @@
+import { canUseBackup, CHAIN_ID, publicNode, RPC_URL_OVERRIDE, sepoliaRpc } from "./lib/env";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Nonce-based Content-Security-Policy (PLAN.md §8). The nonce is generated per request, passed to
@@ -30,6 +31,7 @@ export function middleware(request: NextRequest) {
     origin(process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL),
     origin(process.env.NEXT_PUBLIC_RPC_URL),
     "https://*.gateway.tenderly.co",
+    canUseBackup(CHAIN_ID, RPC_URL_OVERRIDE ?? sepoliaRpc) ? publicNode : null,
     dev ? "http://127.0.0.1:*" : null,
     dev ? "ws://127.0.0.1:*" : null,
     dev ? "ws://localhost:*" : null,

@@ -8,7 +8,8 @@ const code="0x6000" as const;
 describe("native Market preparation",()=>{
   it("distinguishes RPC throttling from failed contract checks", () => {
     expect(throttled(new Error("Call failed", { cause: { status: 429 } }))).toBe(true);
-    expect(throttled({cause: {cause: {code: -32005}}})).toBe(true);
+    expect(throttled({cause: {cause: {code: -32005, message: "rate limit exceeded"}}})).toBe(true);
+    expect(throttled({code: -32005, message: "block range exceeded"})).toBe(false);
     expect(throttled({code: 429})).toBe(true);
     expect(throttled({code: 3, message: "execution reverted: 429"})).toBe(false);
     expect(throttled(new Error("Wrong network"))).toBe(false);

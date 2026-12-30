@@ -3,14 +3,16 @@ import previous from "@/public/docs/sepolia.json";
 import current from "@/public/docs/sepolia-1.1.0.json";
 const sepolia = process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS?.toLowerCase() === current.contracts.Market.address.toLowerCase() ? current : previous;
 import { deploymentFor, erc721Abi, MULTICALL3 } from "@market/protocol";
-import { ContractFunctionRevertedError, createPublicClient, getAddress, http, isAddress, parseAbiItem, type Address } from "viem";
+import { ContractFunctionRevertedError, createPublicClient, getAddress, isAddress, parseAbiItem, type Address } from "viem";
+import { sepoliaRpc } from "../lib/env";
+import { publicRpc } from "../lib/publicRpc";
 import { safeUrl } from "./media";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
 const rpcUrl = chainId === sepolia.chainId
-  ? process.env.NEXT_PUBLIC_RPC_URL || "https://sepolia.gateway.tenderly.co"
+  ? process.env.NEXT_PUBLIC_RPC_URL || sepoliaRpc
   : process.env.RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? deploymentFor(chainId, process.env.NEXT_PUBLIC_MARKET_RELEASE).rpcUrl;
-export const client = createPublicClient({ transport: http(rpcUrl, { batch: true }) });
+export const client = createPublicClient({ transport: publicRpc(chainId, rpcUrl, { batch: true }) });
 
 const ALCHEMY_NETWORK: Record<number, string> = { 1: "eth-mainnet", 11155111: "eth-sepolia" };
 const alchemyBase = () => {

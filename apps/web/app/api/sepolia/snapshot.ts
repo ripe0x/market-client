@@ -1,10 +1,12 @@
 import { marketEvents, paymentEvents } from "@market/protocol/native-events";
 import { native } from "@market/protocol";
 import {
-  createPublicClient, getAddress, http, isAddressEqual, keccak256, parseAbi, parseEventLogs, zeroAddress,
+  createPublicClient, getAddress, isAddressEqual, keccak256, parseAbi, parseEventLogs, zeroAddress,
   type Address, type Hex, type Log,
 } from "viem";
 import { sepolia } from "viem/chains";
+import { RPC_URL_OVERRIDE, sepoliaRpc } from "@/lib/env";
+import { publicRpc } from "@/lib/publicRpc";
 import { fromManifest } from "@/lib/marketRelease";
 import manifest from "@/public/docs/sepolia-1.1.0.json";
 
@@ -16,7 +18,7 @@ const escrowAbi = parseAbi(["function totalBidEscrow() view returns (uint256)"])
 const market = { address: d.market, abi: native.nativeMarketAbi } as const;
 const client = createPublicClient({
   chain: sepolia, cacheTime: 0, batch: { multicall: { batchSize: 8192 } },
-  transport: http(process.env.NEXT_PUBLIC_RPC_URL, { retryCount: 1, timeout: 4500 }),
+  transport: publicRpc(d.chainId, RPC_URL_OVERRIDE ?? sepoliaRpc, { retryCount: 1, timeout: 4500 }),
 });
 type Event = {
   position: bigint; timestamp: bigint; tx: Hex; id: bigint; kind: string; from: Address; to: Address;

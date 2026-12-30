@@ -30,3 +30,11 @@ export function holdingCollections(indexed: { address: string }[]): string[] {
   const seen = new Set<string>();
   return [...indexed.map((c) => c.address), ...SEED_COLLECTIONS].filter((a) => !seen.has(a.toLowerCase()) && !!seen.add(a.toLowerCase()));
 }
+
+// Default for the Sepolia deployment manifests when no RPC override is set.
+export const sepoliaRpc = "https://sepolia.gateway.tenderly.co";
+export const publicNode = "https://ethereum-sepolia-rpc.publicnode.com";
+export function canUseBackup(chainId: number, url?: string) {
+  return chainId === 11155111 && (url === "https://gateway.tenderly.co/public/sepolia" ||
+    url === sepoliaRpc);
+}
