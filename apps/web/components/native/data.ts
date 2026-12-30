@@ -106,13 +106,14 @@ type Reader = Pick<ReturnType<typeof useMarket>, "pub" | "d">;
 
 // Older Markets have neither the named creation methods nor the Action text reader.
 // Probe once per verified deployment, independently of order and wallet refreshes.
-export function useActionTextSupport({ pub, d }: Reader) {
+export function useActionTextSupport({ pub, d }: Reader, verifiedBlock?: bigint, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["action-text-support", d.chainId, d.market, d.runtimeHash],
     staleTime: Infinity,
     retry: false,
     queryFn: async () => {
-      const blockNumber = await native.nativeBlock(pub, d);
+      const blockNumber = verifiedBlock ?? await native.nativeBlock(pub, d);
       try {
         const [name, description] = await pub.readContract({
           address: d.market, abi: native.nativeMarketAbi, functionName: "actionTextLimits", blockNumber,
@@ -132,7 +133,7 @@ export function useActionTextSupport({ pub, d }: Reader) {
 // of order simulation and can't replace the invocation, issuer or target shown to buyers.
 export function useActionText(ctx: Reader, id?: bigint, blockNumber?: bigint) {
   const { pub, d } = ctx;
-  const supported = useActionTextSupport(ctx);
+  const supported = useActionTextSupport(ctx, blockNumber, !!id && blockNumber !== undefined);
   return useQuery({
     queryKey: ["action-text", d.chainId, d.market, d.runtimeHash, id?.toString()],
     enabled: !!supported.data && !!id && blockNumber !== undefined,

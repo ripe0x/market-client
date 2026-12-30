@@ -15,7 +15,9 @@ import {
 import { native } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
 import { feeAbi, feeInput, feePercent, type FeeRole } from "@/lib/feeRoles";
-import { knownAction } from "@/lib/marketRelease";
+import { settlement33 } from "./settlement33";
+import { isV110, knownAction } from "@/lib/marketRelease";
+import { ConfirmationUnknown, rpcMessage } from "@/lib/rpcError";
 import { controls } from "@/lib/actionInterface";
 import { Button } from "@/components/ui";
 import type { useMarket } from "./useMarket";
@@ -173,13 +175,14 @@ export function Trade({
     ? eth(spec.minNumber) + " to " + eth(spec.maxNumber)
     : spec.maxNumber === maxUint256 ? "Minimum " + spec.minNumber
     : String(spec.minNumber) + " to " + String(spec.maxNumber);
+  const machine = using && isV110(d) && !!settlement33(info);
   const query = useSearchParams();
   const [number, setNumber] = useState(() => {
     if (withdraw || changingFee) return "";
     if (spec.minNumber === spec.maxNumber) return String(spec.minNumber);
     // An untrusted link can suggest one editable integer. Never select or submit a trade.
     const input = query.get("number");
-    if (!using || call.number?.type !== "uint256" || !input || input.length > 78 ||
+    if (machine || !using || call.number?.type !== "uint256" || !input || input.length > 78 ||
         query.get("chain") !== String(d.chainId) || query.get("market")?.toLowerCase() !== d.market.toLowerCase() ||
         query.get("action") !== String(id)) return "";
     try {
@@ -193,6 +196,7 @@ export function Trade({
   const [floor, setFloor] = useState("");
   const [review, setReview] = useState<Review>();
   const [ack, setAck] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState<string>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const busy = pending || loading;
@@ -336,6 +340,20 @@ export function Trade({
     return { plan, until, minimum, proceedsBlock, actionRecipient };
   }
 
+  async function chooseRecentFrame() {
+    setLoading(true);
+    setError("");
+    try {
+      // The head itself is not yet accessible to BLOCKHASH at that block.
+      const latest = await pub.getBlock({ blockTag: "latest" });
+      setNumber(latest.parentHash);
+    } catch (e) {
+      setError(rpcMessage(e, "Could not load a recent frame."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function submit() {
     if (busy) return;
     setLoading(true);
@@ -416,11 +434,19 @@ export function Trade({
       }
       onDone(msg, receiptId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The transaction could not be prepared.");
+      if (e instanceof ConfirmationUnknown) setUnconfirmed(e.message);
+      else setError(rpcMessage(e, "The transaction could not be prepared."));
     } finally {
       setLoading(false);
     }
   }
+
+  if (unconfirmed) return (
+    <div className={styles.stack}>
+      <p role="alert">{unconfirmed}</p>
+      <Button onClick={onBack}>Close</Button>
+    </div>
+  );
 
   const plan = review?.plan;
   let unitCount = 0n;
@@ -434,7 +460,7 @@ export function Trade({
   const unitsText = String(unitCount);
   const beneficiary = (
     <label>
-      {kind === "transfer" || role?.name === "Income" ? "Recipient" : call.label("Beneficiary", "Beneficiary")}
+      {kind === "transfer" || role?.name === "Income" ? "Recipient" : machine ? "Receipt beneficiary" : call.label("Beneficiary", "Beneficiary")}
       <input
         spellCheck={false}
         disabled={busy}
@@ -593,9 +619,10 @@ export function Trade({
               beneficiary
             ) : (
               <details className={styles.disclosure}>
-                <summary>Optional beneficiary</summary>
+                <summary>{machine ? "Optional receipt beneficiary" : "Optional beneficiary"}</summary>
                 <p className={styles.hint}>
-                  The target call omits this address. A policy or receipt can still use it.
+                  {machine ? "The first edition and mint income always go to the settler." :
+                    "The target call omits this address. A policy or receipt can still use it."}
                 </p>
                 {beneficiary}
               </details>
@@ -637,7 +664,7 @@ export function Trade({
           )}
           {using && !withdraw && !changingFee && call.number && spec.minNumber !== spec.maxNumber && (
             <label>
-              {call.label("Number", "Your choice")} · {bounds}
+              {machine ? "Frame hash" : call.label("Number", "Your choice") + " · " + bounds}
               {call.number.type === "bool" ? (
                 <select value={number} disabled={busy} onChange={(e) => setNumber(e.target.value)}>
                   <option value="">Choose a value</option>
@@ -647,12 +674,21 @@ export function Trade({
               ) : (
                 <input
                   disabled={busy}
-                  inputMode={number.startsWith("0x") ? "text" : "numeric"}
+                  inputMode={machine || number.startsWith("0x") ? "text" : "numeric"}
                   value={number}
                   onChange={(e) => setNumber(e.target.value)}
                 />
               )}
             </label>
+          )}
+          {machine && !review && (
+            <>
+              <Button variant="text" disabled={busy} onClick={chooseRecentFrame}>Use a recent block hash</Button>
+              <p className={styles.hint}>
+                Settlement permanently locks Machine #33 to this frame. Choose one of the last 256 completed
+                Sepolia blocks. If the hash expires, choose a new one before reviewing.
+              </p>
+            </>
           )}
           {using && !role && nftId === undefined && (
             <div className={styles.row}>
@@ -703,7 +739,7 @@ export function Trade({
             )}
             {recipientNeeded && (
               <>
-                <dt>{kind === "transfer" || role?.name === "Income" ? "Recipient" : "Beneficiary"}</dt>
+                <dt>{kind === "transfer" || role?.name === "Income" ? "Recipient" : machine ? "Receipt beneficiary" : "Beneficiary"}</dt>
                 <dd>{recipient}</dd>
               </>
             )}
@@ -771,9 +807,9 @@ export function Trade({
                 <dd>{expiry(review.until)}</dd>
               </>
             )}
-            {using && !withdraw && number.startsWith("0x") && (
+            {using && !withdraw && (machine || number.startsWith("0x")) && (
               <>
-                <dt>{call.label("Number", "Your choice")} · hex</dt>
+                <dt>{machine ? "Frame hash" : call.label("Number", "Your choice") + " · hex"}</dt>
                 <dd>{number}</dd>
               </>
             )}
@@ -782,6 +818,10 @@ export function Trade({
             <dt>Estimated gas units</dt>
             <dd>{String(review.gas)}</dd>
           </dl>
+          {machine && (
+            <p>Settlement permanently locks this frame. You can claim the first edition and mint income.
+              The depositor keeps the original.</p>
+          )}
           {review.actionRecipient && (
             <p role="alert">
               You chose another Action. Anyone can send this ETH to its fixed surplus recipient. Check that address before signing.

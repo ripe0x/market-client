@@ -1,11 +1,18 @@
 import {describe,it,expect} from "vitest";
 import {decodeFunctionData,keccak256} from "viem";
-import {parseNativeSpec,actionAddress,nativeDeployment,nativeBuyData,nativeCreateData,nativeMarketAbi,uintText,validateActionText} from "../src/native";
+import {parseNativeSpec,actionAddress,nativeDeployment,nativeBuyData,nativeCreateData,nativeMarketAbi,throttled,uintText,validateActionText} from "../src/native";
 const market="0x1111111111111111111111111111111111111111" as const;
 const seller="0x2222222222222222222222222222222222222222" as const;
 const buyer="0x3333333333333333333333333333333333333333" as const;
 const code="0x6000" as const;
 describe("native Market preparation",()=>{
+  it("distinguishes RPC throttling from failed contract checks", () => {
+    expect(throttled(new Error("Call failed", { cause: { status: 429 } }))).toBe(true);
+    expect(throttled({cause: {cause: {code: -32005}}})).toBe(true);
+    expect(throttled({code: 429})).toBe(true);
+    expect(throttled({code: 3, message: "execution reverted: 429"})).toBe(false);
+    expect(throttled(new Error("Wrong network"))).toBe(false);
+  });
   it("rejects receipt IDs and invalid configuration",()=>{
     expect(()=>actionAddress(1n<<160n)).toThrow();
     expect(()=>actionAddress(0n)).toThrow();

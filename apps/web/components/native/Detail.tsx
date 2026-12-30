@@ -13,10 +13,12 @@ import { Loading, NotFound } from "@/components/screens";
 import { useApi } from "@/data/hooks";
 import { declaration, matchingSignature, supported } from "@/lib/actionInterface";
 import { feePercent, readFeeRole, roleSignatures } from "@/lib/feeRoles";
-import { releaseManifest } from "@/lib/marketRelease";
+import { isV110, releaseManifest } from "@/lib/marketRelease";
 import { ActionCall } from "./ActionCall";
+import { settlement33 } from "./settlement33";
 import { useInterface } from "./useInterface";
-import { actionLabel, useActionText } from "./data";
+import { rpcMessage, throttled } from "@/lib/rpcError";
+import { actionLabel, useActionText, useBook } from "./data";
 import { useMarket } from "./useMarket";
 import { deliveryNftId } from "./receiptSource";
 import { eth, Deadline, Terms, Trade, type Context, type Selection } from "./Trade";
@@ -47,7 +49,10 @@ async function readDetail({ pub, d, account }: Context, id: bigint) {
           blockNumber,
         })
         .then((current) => current === id)
-        .catch(() => false),
+        .catch(error => {
+            if (throttled(error)) throw error;
+            return false;
+          }),
     withdrawal
       ? pub.readContract({
           address: spec.target,
@@ -186,6 +191,34 @@ export function Detail({ id }: { id: bigint }) {
   );
 }
 
+// Indexed orders are for display only. Never pass one to the trade form.
+function IndexedAction({ id, retry, busy }: { id: bigint; retry: () => void; busy: boolean }) {
+  const q = useBook({ id: String(id) }, "items");
+  const page = q.data?.pages[0];
+  const item = page?.items.find(row => row.id === String(id));
+  const ask = item?.live && item.asks[0];
+  return (
+    <article className={styles.editor}>
+      <h1><bdi>{item?.name || (item?.collection ? "NFT #" + item.tokenId : "Action #" + id)}</bdi></h1>
+      {item && page && (
+        <>
+          <p className={styles.mono}>Read only · Indexed through block {page.block}</p>
+          {ask && <p>Asking price per unit · <strong>{eth(BigInt(ask.price))}</strong></p>}
+          <div className={styles.issuerText}>
+            <p className={styles.mono}>Issuer · <Link href={"/a/" + item.issuer}>{shortAddress(item.issuer, 8, 6)}</Link></p>
+            {item.description && <p dir="auto">{item.description}</p>}
+          </div>
+        </>
+      )}
+      <p role="status">
+        The network is busy. Trading is paused until we can verify the live terms.
+        We’ll retry automatically.{" "}
+        <Button variant="text" disabled={busy} onClick={retry}>{busy ? "Checking…" : "Retry now"}</Button>
+      </p>
+    </article>
+  );
+}
+
 function ActionPanel({
   ctx,
   id,
@@ -205,7 +238,7 @@ function ActionPanel({
   const q = useQuery({
     queryKey: ["market-v1", "detail", d.chainId, d.market, String(id), account],
     queryFn: () => readDetail(ctx, id),
-    refetchInterval: selected ? false : 18000,
+    refetchInterval: query => selected ? false : throttled(query.state.error) ? 30000 : 18000,
     refetchOnWindowFocus: !selected,
     retry: false,
   });
@@ -217,10 +250,13 @@ function ActionPanel({
   }, [loaded, account]);
   const text = useActionText(ctx, info?.id, info?.blockNumber);
   const nftId = info?.nftId;
-  const lookup = useInterface(nftId === undefined && !info?.role ? info?.spec.target : undefined);
+  const settlement = info && isV110(d) && settlement33(info);
+  const lookup = useInterface(nftId === undefined && !info?.role && !settlement ? info?.spec.target : undefined);
   const meta = useApi<{ name: string | null; image: string | null }>(
     nftId === undefined ? null : "/api/nfts/token?nft=" + info!.spec.target + "&id=" + String(nftId),
   );
+  if (!selected && throttled(q.error))
+    return <IndexedAction id={id} retry={() => q.refetch()} busy={q.isFetching} />;
   if (!info)
     return q.isLoading ? (
       <Loading label="Reading Action" />
@@ -229,7 +265,7 @@ function ActionPanel({
         title="Action unavailable"
         note={
           <>
-            {q.error?.message}{" "}
+            {rpcMessage(q.error, "Could not read this Action.")}{" "}
             <Button variant="text" onClick={() => q.refetch()}>
               Try again
             </Button>
@@ -238,10 +274,10 @@ function ActionPanel({
       />
     );
   const { spec, action, issuer, live, expired, supply, balance, ownAsk, ownBid, custody, surplus } = info;
-  const published =
+  const published = settlement || (
     lookup.data?.runtimeHash === spec.targetHash
       ? matchingSignature(spec, lookup.data.signatures)
-      : undefined;
+      : undefined);
   const nft = nftId !== undefined;
   const role = info.role;
   const entered = declaration(manual);
@@ -355,7 +391,7 @@ function ActionPanel({
                 spec={spec}
                 signature={selected?.signature ?? signature}
                 withdrawal={info.availableCredit !== undefined}
-                origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
+                origin={manual.trim() ? "Entered declaration" : settlement ? "Machine #33 ABI" : (lookup.data?.source ?? "Raw selector")}
               >
                 {!selected && (
                   <>

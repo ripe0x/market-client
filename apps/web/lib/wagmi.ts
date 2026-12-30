@@ -47,6 +47,10 @@ export const wagmiConfig = createConfig({
   chains: [chain],
   connectors: demo ? [localWallet(demo)] : connectors,
   multiInjectedProviderDiscovery: !demo,
-  transports: { [chain.id]: http(rpcUrl, { batch: true }) },
+  transports: { [chain.id]: http(rpcUrl, {
+    batch: true,
+    // Sepolia already polls. Avoid viem's burst of retries on a shared gateway.
+    ...(CHAIN_ID === sepolia.id && rpcUrl === "https://gateway.tenderly.co/public/sepolia" ? { retryCount: 0 } : {}),
+  }) },
   ssr: true,
 });

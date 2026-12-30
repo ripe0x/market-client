@@ -17,6 +17,7 @@ import {
 } from "viem";
 import { native, gasWithHeadroom } from "@market/protocol";
 import { useDeployment } from "./MarketLink";
+import { ConfirmationUnknown } from "@/lib/rpcError";
 import { CHAIN_ID } from "@/lib/env";
 
 export function deployment() {
@@ -79,7 +80,9 @@ export function useMarket() {
     };
     async function confirmed(hash: Hex) {
       recent({ hash, description: label });
-      const receipt = await pub.waitForTransactionReceipt({ hash });
+      const receipt = await pub.waitForTransactionReceipt({ hash }).catch(() => {
+        throw new ConfirmationUnknown(hash);
+      });
       if (receipt.status !== "success" || receipt.transactionHash !== hash)
         throw new Error("Transaction failed or was replaced. Refresh before retrying.");
       return receipt;

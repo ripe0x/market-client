@@ -122,6 +122,15 @@ async function readSpec(pub:PublicClient,action:Address,blockNumber:bigint) {
   if(encodeFunctionResult({...fn,result})!==data.toLowerCase()) throw new Error("Incompatible action terms.");
   return result;
 }
+export function throttled(error: unknown): boolean {
+  for (let i = 0; error && typeof error === "object" && i < 12; i++) {
+    const e = error as { status?: number; code?: number; cause?: unknown };
+    if (e.status === 429 || e.code === 429 || e.code === -32005) return true;
+    error = e.cause;
+  }
+  return false;
+}
+
 export async function inspectNativeAction(pub: PublicClient,d:NativeDeployment,id:bigint,account?:Address) {
   const blockNumber=await nativeBlock(pub,d);
   const action=await knownAction(pub,d,id,blockNumber);
@@ -141,7 +150,10 @@ export async function inspectNativeAction(pub: PublicClient,d:NativeDeployment,i
   try {
     await pub.readContract({address:action,abi:nativeActionAbi,functionName:"requireAvailable",blockNumber});
     if (spec.policy.toLowerCase()!==ZERO) availability="policy-check-passed";
-  } catch { availability="check-failed-or-unavailable"; }
+  } catch (error) {
+    if (throttled(error)) throw error;
+    availability="check-failed-or-unavailable";
+  }
   return {chainId:d.chainId,market:d.market,blockNumber,id,action,spec,issuer,commitment,supply,live,ask,bid,expired,balance,availability};
 }
 export type NativeInspection=Awaited<ReturnType<typeof inspectNativeAction>>;
