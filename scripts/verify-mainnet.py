@@ -10,8 +10,10 @@ from web3 import Web3
 
 RPC = "https://mainnet.gateway.tenderly.co"
 PLAN_HASH = "5667ac85589f5869b5333f2f8f87b216aa1f4122c20dfef12e41aaa0667692d1"
-FORK_BLOCK = 26744529
-FORK_HASH = "52f5ca3b33737693b1c9de666d862c5a98fde5a037bbaf97829da14e2acc3ed9"
+REHEARSAL_BLOCKS = {
+    26744529: "52f5ca3b33737693b1c9de666d862c5a98fde5a037bbaf97829da14e2acc3ed9",
+    26744910: "2107923a73e4ce333bb35d6b9f874f47c60e2d99e604e6500af015c71a2e327f",
+}
 PUBLIC = Path(__file__).resolve().parents[1] / "apps/web/public"
 
 
@@ -33,8 +35,9 @@ def reader(port):
         check(node.client_version.lower().startswith("anvil/") and not node.eth.accounts, "private Anvil")
         info = node.manager.request_blocking("anvil_nodeInfo", [])
         fork = info["forkConfig"]
-        check(fork["forkUrl"].rstrip("/") == RPC and fork["forkBlockNumber"] == FORK_BLOCK
-              and node.eth.get_block(FORK_BLOCK).hash.hex() == FORK_HASH
+        block = fork["forkBlockNumber"]
+        check(fork["forkUrl"].rstrip("/") == RPC and block in REHEARSAL_BLOCKS
+              and node.eth.get_block(block).hash.hex() == REHEARSAL_BLOCKS[block]
               and info["hardFork"] == "Osaka", "pinned fork")
     return node.eth
 
