@@ -9,7 +9,7 @@ import requests
 from web3 import Web3
 
 RPC = "https://mainnet.gateway.tenderly.co"
-PLAN_HASH = "5667ac85589f5869b5333f2f8f87b216aa1f4122c20dfef12e41aaa0667692d1"
+PLAN_HASH = "12257e39a0b89c4eaca8eb7f591da2ad4c92df17ffcbc466288186a22df52844"
 REHEARSAL_BLOCKS = {
     26744529: "52f5ca3b33737693b1c9de666d862c5a98fde5a037bbaf97829da14e2acc3ed9",
     26744910: "2107923a73e4ce333bb35d6b9f874f47c60e2d99e604e6500af015c71a2e327f",
@@ -102,10 +102,15 @@ def manifest(plan_path, journal, port):
     market, fees = functions("Market"), functions("FeePolicy")
     check(call(market.payments()) == contracts["Payments"]["address"], "Payments")
     check(call(fees.market()) == contracts["Market"]["address"] and call(fees.initialized())
-          and call(fees.rate()) == 100, "fee policy")
-    for role, token in (("Income", call(fees.incomeId())), ("Rate", call(fees.rateId()))):
-        check(token == int(contracts[role]["address"], 16)
-              and call(market.balanceOf(sender, token)) == 1 and call(market.live(token)), role)
+          and call(fees.rate()) == plan["initialFeeBps"] == 100, "fee policy")
+    for role, token, initial, holder in (
+        ("Income", call(fees.incomeId()), call(fees.incomeOwner()), plan["incomeOwner"]),
+        ("Rate", call(fees.rateId()), call(fees.rateOwner()), plan["rateOwner"]),
+    ):
+        owner = Web3.to_checksum_address(holder)
+        check(initial == owner and token == int(contracts[role]["address"], 16)
+              and call(market.balanceOf(owner, token)) == call(market.totalSupply(token)) == 1
+              and call(market.live(token)), role)
     return dict(version="1.1.0", network="mainnet", chainId=1, rehearsal=rehearsal,
                 marketStartBlock=issued["Market"].blockNumber, contracts=contracts)
 

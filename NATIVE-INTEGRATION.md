@@ -9,11 +9,13 @@ The production site stays in docs-only mode. The tracked [Ethereum release file]
 After a separately authorized contract deployment, use the reviewed plan and public journal from the contracts repository. With Web3.py 7 installed, run the read-only verifier from the client root. It reads Ethereum through `https://mainnet.gateway.tenderly.co`.
 
 ```sh
-R="$MARKET_REPO/broadcast/market-1.1.0/mainnet-4db0738"
+R="$MARKET_REPO/broadcast/market-1.1.0/mainnet-4db0738-ea194"
 python3 -EPB scripts/verify-mainnet.py "$R/unsigned-plan.json" "$R/mainnet"
 ```
 
-Review the output before placing it in `apps/web/data/mainnet.json`. Verify `rehearsal` is false. A different starting nonce requires a fresh deployment plan, review and matching plan digest in the verifier. Check canonical transaction inputs, all ten runtime hashes, the actual Market creation block, initial fee and both role holders. Track the reviewed JSON with the release. Both applications read this file.
+At the end of deployment, the NFT fee must be 1%. The deployer `0xCB43078C32423F5348Cab5885911C3B5faE217F9` must hold Rate and `0xea194A186EBe76A84E2B2027f5f23F81939c05AD` must hold Income. The verifier checks both the initial addresses in FeePolicy and the actual unit balances at that block. Both rights can transfer later.
+
+Review the output before placing it in `apps/web/data/mainnet.json`. Verify `rehearsal` is false. A different starting nonce, fee or holder requires a fresh deployment plan, review and matching plan digest in the verifier. Check canonical transaction inputs, all ten runtime hashes and the actual Market creation block. Track the reviewed JSON with the release. Both applications read this file.
 
 - Set `MAINNET_INDEXER_URL` to the dedicated HTTPS indexer origin without a trailing slash. Use a separate database or schema. The wrapper selects `market_eth_<creation block>` and the Market and Payments addresses. The web origin is `https://market.ripe.wtf`.
 - For a native Node indexer, the entry point is `node scripts/mainnet.mjs pnpm --filter @market/indexer start:v1`. For a container select the explicit `mainnet` target of `Dockerfile.indexer`. The default image remains Sepolia. Provision production Postgres separately and keep credentials server-side.
