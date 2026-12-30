@@ -28,13 +28,14 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
   await page.getByLabel("Include past Actions").check();
   await expect(page.getByText("Paint the canvas — 10 units").first()).toBeVisible();
   await page.locator('main a[href="' + timed + '"]').first().click();
-  await page.getByText("Call details and declaration").click();
+  await page.getByText("Technical details").click();
   await expect(page.getByText(/Holder chooses 0 .*16777215/)).toBeVisible();
   await expect(page.getByText("Text by issuer", { exact: false })).toBeVisible();
   await fit(page);
   await page.goto("/1.0.0/actions?name=paint");
   await expect(page.getByText("Name search is unavailable here")).toBeVisible();
   await page.goto("/");
+  if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Search", exact: true }).click();
   const search = page.getByRole("searchbox");
   await search.fill(String(BigInt(current.contracts.Income.address)));
   await search.press("Enter");
@@ -48,7 +49,8 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
 });
 
 test("Sepolia 1.1.0 · account totals and offer filter", async ({ page }) => {
-  await page.goto("/1.1.0/a/" + account);
+  // This seller has live listings. Accounts without live positions hide zero totals.
+  await page.goto("/1.1.0/a/0x1018163E93D535284257CDE75500F0f43F0dC59F");
   const offers = page.getByRole("button", { name: /In offers/ });
   await expect(offers).toBeEnabled();
   await expect(offers).toContainText("ETH");
@@ -65,7 +67,7 @@ test("Sepolia 1.1.0 · named drafts and explicit function declarations", async (
   await expect(page.getByText("A color change", { exact: true })).toBeVisible();
   await fit(page);
   await page.goto(timed);
-  await page.locator("summary").filter({ hasText: "declaration" }).first().click();
+  await page.locator("summary").filter({ hasText: "Technical details" }).first().click();
   const input = page.getByLabel("Solidity declaration (optional)");
   await input.fill("function paint(uint256 rgb)");
   await expect(page.getByText(/Verify that the function is payable/)).toBeVisible();
@@ -87,6 +89,7 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
   await page.goto("/1.0.0/actions?name=paint");
   await expect(page.getByText("Name search is unavailable here")).toBeVisible();
   await page.goto("/");
+  if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Search", exact: true }).click();
   const search = page.getByRole("searchbox");
   await search.fill("paint THE canvas");
   await search.press("Enter");
@@ -95,8 +98,9 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
   await expect(page.getByLabel("Include past Actions")).toBeChecked();
   await page.getByLabel("Include past Actions").uncheck();
   await expect(page.getByText(/No live Actions/)).toBeVisible();
+  if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: "Collections" }).click();
-  await expect(page.getByText(/listed now.*Actions total/).first()).toBeVisible();
+  await expect(page.getByText(/\d+ listed/).first()).toBeVisible();
   await fit(page);
   await page.goto("/1.1.0/a/" + account);
   await expect(page.locator("article").first()).toBeVisible();
@@ -105,7 +109,7 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
   await fit(page);
 });
 
-const machine = "/1.1.0/action/630553693243336871095891484037878751368480438052";
+const repaint = "/1.1.0/action/1280118056464565035121252351041889678883632428089";
 const gateway = "https://gateway.tenderly.co/public/sepolia";
 const backup = "https://ethereum-sepolia-rpc.publicnode.com/";
 const limited = { status: 429, headers: { "access-control-allow-origin": "*" }, body: "rate limit exceeded" };
@@ -118,9 +122,10 @@ test("Sepolia 1.1.0 · throttled Action shows indexed terms without trade contro
       return route.fulfill(limited);
     });
   }
-  await page.goto(machine);
-  await expect(page.getByRole("heading", { name: "Settle Machine #33" })).toBeVisible();
+  await page.goto(repaint);
+  await expect(page.getByRole("heading", { name: "Repaint the shared canvas" })).toBeVisible();
   await expect(page.getByText(/Read only · Indexed through block/)).toBeVisible();
+  await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry now" })).toBeEnabled();
   await expect(page.locator("main")).not.toContainText(/viem@|Request body|gateway.tenderly|Action unavailable/);
   await expect(page.getByRole("button", { name: /Buy and use|Connect wallet/ })).toHaveCount(0);
@@ -128,18 +133,18 @@ test("Sepolia 1.1.0 · throttled Action shows indexed terms without trade contro
   await fit(page);
 });
 
-test("Sepolia 1.1.0 · Machine recovers after throttling without a reload", async ({ page }) => {
+test("Sepolia 1.1.0 · Named Action recovers after throttling without a reload", async ({ page }) => {
   await page.route(gateway, route => route.fulfill(limited));
   await page.route(backup, route => route.abort("connectionfailed"), { times: 1 });
-  await page.goto(machine);
+  await page.goto(repaint);
   await page.getByRole("button", { name: "Retry now" }).click();
-  await expect(page.getByText("Machine #33 ABI", { exact: true })).toBeVisible();
+  await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
   await expect(page.getByText(/Read only · Indexed through block/)).toHaveCount(0);
   await fit(page);
 });
 
-test("Sepolia 1.1.0 · Machine works through PublicNode when Tenderly is busy", async ({ page }) => {
+test("Sepolia 1.1.0 · Named Action works through PublicNode when Tenderly is busy", async ({ page }) => {
   let attempts = 0;
   const methods: string[] = [];
   await page.route(gateway, route => {
@@ -150,10 +155,16 @@ test("Sepolia 1.1.0 · Machine works through PublicNode when Tenderly is busy", 
     if (request.url() === backup && request.method() === "POST")
       for (const call of [request.postDataJSON()].flat()) methods.push(call.method);
   });
-  await page.goto(machine);
-  await expect(page.getByText("Machine #33 ABI", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Settle Machine #33" })).toBeVisible();
+  await page.goto(repaint);
+  await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Repaint the shared canvas" })).toBeVisible();
   await expect(page.getByText(/Trading is paused|Action unavailable/)).toHaveCount(0);
+  await expect(page.getByText("0.0001 ETH to buy + 0.0005 ETH to use per unit")).toBeVisible();
+  await expect(page.getByLabel("Solidity declaration (optional)")).toBeHidden();
+  const activity = page.locator("main details").filter({ has: page.locator("summary", { hasText: /^Activity$/ }) });
+  await expect(activity).not.toHaveAttribute("open");
+  await activity.locator("summary").first().click();
+  await expect(activity.getByText(/Listing set/).first()).toBeVisible();
   expect(attempts).toBe(1);
   expect(methods[0]).toBe("eth_chainId");
   expect(methods).toEqual(expect.arrayContaining(["eth_getCode", "eth_call", "eth_blockNumber"]));

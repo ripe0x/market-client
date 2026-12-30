@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   erc721Abi,
   formatEther,
@@ -12,13 +12,12 @@ import {
   zeroAddress,
   type Address,
 } from "viem";
-import { native } from "@market/protocol";
+import { actions, native, shortAddress } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
 import { feeAbi, feeInput, feePercent, type FeeRole } from "@/lib/feeRoles";
-import { settlement33 } from "./settlement33";
-import { isV110, knownAction } from "@/lib/marketRelease";
+import { knownAction } from "@/lib/marketRelease";
 import { ConfirmationUnknown, rpcMessage } from "@/lib/rpcError";
-import { controls } from "@/lib/actionInterface";
+import { controls, declaration } from "@/lib/actionInterface";
 import { Button } from "@/components/ui";
 import type { useMarket } from "./useMarket";
 import { amount as parseAmount, executionAbi } from "./listing";
@@ -175,14 +174,13 @@ export function Trade({
     ? eth(spec.minNumber) + " to " + eth(spec.maxNumber)
     : spec.maxNumber === maxUint256 ? "Minimum " + spec.minNumber
     : String(spec.minNumber) + " to " + String(spec.maxNumber);
-  const machine = using && isV110(d) && !!settlement33(info);
   const query = useSearchParams();
   const [number, setNumber] = useState(() => {
     if (withdraw || changingFee) return "";
     if (spec.minNumber === spec.maxNumber) return String(spec.minNumber);
     // An untrusted link can suggest one editable integer. Never select or submit a trade.
     const input = query.get("number");
-    if (machine || !using || call.number?.type !== "uint256" || !input || input.length > 78 ||
+    if (!using || call.number?.type !== "uint256" || !input || input.length > 78 ||
         query.get("chain") !== String(d.chainId) || query.get("market")?.toLowerCase() !== d.market.toLowerCase() ||
         query.get("action") !== String(id)) return "";
     try {
@@ -340,20 +338,6 @@ export function Trade({
     return { plan, until, minimum, proceedsBlock, actionRecipient };
   }
 
-  async function chooseRecentFrame() {
-    setLoading(true);
-    setError("");
-    try {
-      // The head itself is not yet accessible to BLOCKHASH at that block.
-      const latest = await pub.getBlock({ blockTag: "latest" });
-      setNumber(latest.parentHash);
-    } catch (e) {
-      setError(rpcMessage(e, "Could not load a recent frame."));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function submit() {
     if (busy) return;
     setLoading(true);
@@ -441,6 +425,16 @@ export function Trade({
     }
   }
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewing = !!review;
+  useEffect(() => {
+    const el = heading.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const box = el.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight / 2) el.scrollIntoView({ block: "start" });
+  }, [reviewing]);
+
   if (unconfirmed) return (
     <div className={styles.stack}>
       <p role="alert">{unconfirmed}</p>
@@ -449,18 +443,32 @@ export function Trade({
   );
 
   const plan = review?.plan;
+  const previewSignature = withdraw ? "function withdraw(address to, uint256 amount)"
+    : nftId !== undefined ? deliverySignature : signature;
+  const preview = plan?.invocation && !role && nftId === undefined
+    ? actions.describeAction(spec, declaration(previewSignature), plan.invocation)
+    : undefined;
   let unitCount = 0n;
-  if (using) {
-    try {
-      unitCount = native.uintText(buying ? units : qty);
-    } catch {
-      // The input can be incomplete until review.
-    }
+  let quantity = 0n;
+  try {
+    quantity = native.uintText(qty);
+    if (using) unitCount = buying ? native.uintText(units) : quantity;
+  } catch {
+    // Wait for complete inputs before quoting.
   }
   const unitsText = String(unitCount);
+  const purchase = buying && order && quantity > 0n && quantity <= order.quantity
+    ? quantity * order.price : undefined;
+  const validUse = using && unitCount > 0n && unitCount <= spec.maxUnits &&
+    unitCount <= (buying ? quantity : info.balance ?? 0n);
+  const cost = unitCount * spec.valuePerUnit;
+  const canQuote = (buying || using) && (!buying || purchase !== undefined) && (!using || validUse);
+  const optional = recipientNeeded && kind !== "transfer" && !call.beneficiaries.length;
+  const recipientLabel = kind === "transfer" || role?.name === "Income" ? "Recipient"
+    : optional ? "Policy or receipt address" : call.label("Beneficiary", "Beneficiary");
   const beneficiary = (
     <label>
-      {kind === "transfer" || role?.name === "Income" ? "Recipient" : machine ? "Receipt beneficiary" : call.label("Beneficiary", "Beneficiary")}
+      {recipientLabel}
       <input
         spellCheck={false}
         disabled={busy}
@@ -471,27 +479,45 @@ export function Trade({
   );
   return (
     <div className={styles.stack} onChangeCapture={!review && error ? () => setError("") : undefined}>
-      <h2>{title}</h2>
-      {maker && (
-        <p>
-          {kind === "sell" ? "Bidder" : "Selling holder"}<br />
-          <span className={styles.mono}>{maker}</span>
-        </p>
+      <h2 ref={heading} tabIndex={-1}>{review ? "Review · " : ""}{title}</h2>
+      {!!order?.orderId && (
+        <details className={styles.disclosure}>
+          <summary>
+            {maker ? (kind === "sell" ? "Bidder" : "Selling holder") + " · " + shortAddress(maker, 8, 6)
+              : kind === "ask" || kind === "cancelAsk" ? "Current listing" : "Current offer"}
+            {" · "}{spec.supply > 1n ? order.quantity + " at " + eth(order.price) + " each" : eth(order.price)}
+          </summary>
+          <dl className={styles.list}>
+            <dt>{maker ? kind === "sell" ? "Bidder" : "Selling holder" : "Your wallet"}</dt>
+            <dd>{maker ?? account}</dd>
+            <dt>Issuer</dt>
+            <dd>{info.issuer}</dd>
+            {buying && (
+              <>
+                <dt>Seller minimum per unit</dt>
+                <dd>{eth(order.minNetPerUnit)}</dd>
+                {plan?.net !== undefined && (
+                  <>
+                    <dt>Expected seller net</dt>
+                    <dd>{eth(plan.net)}</dd>
+                  </>
+                )}
+              </>
+            )}
+            <dt>Order</dt>
+            <dd>#{String(order.orderId)}</dd>
+          </dl>
+        </details>
       )}
       {buying && !role && maker && maker.toLowerCase() !== info.issuer.toLowerCase() && (
-        <div>
-          <p>Issuer<br /><span className={styles.mono}>{info.issuer}</span></p>
-          <p className={styles.hint}>
-            {info.issuer.toLowerCase() === d.nftListings?.address.toLowerCase()
-              ? "The listing helper issued this Action for the original NFT owner. The unit can change hands."
-              : "The issuer can set the first price. The holder address alone doesn’t prove who listed the units."}
-          </p>
-        </div>
-      )}
-      {!!order?.orderId && (
-        <p>
-          Order #{String(order.orderId)} · {String(order.quantity)} × {eth(order.price)}
+        <p className={styles.hint}>
+          {info.issuer.toLowerCase() === d.nftListings?.address.toLowerCase()
+            ? "The listing helper issued this Action for the original NFT owner. The unit can change hands."
+            : "The issuer can set the first price. The holder may not have set this price."}
         </p>
+      )}
+      {kind === "useOnBuy" && !role && nftId === undefined && (
+        <p className={styles.hint}>If use fails, the purchase fails too. You may still pay gas.</p>
       )}
       {kind === "useOnBuy" && nftId !== undefined && (
         <p>The NFT goes to the recipient in this transaction. If delivery fails, the purchase fails too.</p>
@@ -614,19 +640,7 @@ export function Trade({
               />
             </label>
           )}
-          {recipientNeeded &&
-            (kind === "transfer" || call.beneficiaries.length ? (
-              beneficiary
-            ) : (
-              <details className={styles.disclosure}>
-                <summary>{machine ? "Optional receipt beneficiary" : "Optional beneficiary"}</summary>
-                <p className={styles.hint}>
-                  {machine ? "The first edition and mint income always go to the settler." :
-                    "The target call omits this address. A policy or receipt can still use it."}
-                </p>
-                {beneficiary}
-              </details>
-            ))}
+          {recipientNeeded && !optional && beneficiary}
           {withdraw && (
             <label>
               Withdrawal amount (ETH)
@@ -664,7 +678,7 @@ export function Trade({
           )}
           {using && !withdraw && !changingFee && call.number && spec.minNumber !== spec.maxNumber && (
             <label>
-              {machine ? "Frame hash" : call.label("Number", "Your choice") + " · " + bounds}
+              {call.label("Number", "Your choice") + " · " + bounds}
               {call.number.type === "bool" ? (
                 <select value={number} disabled={busy} onChange={(e) => setNumber(e.target.value)}>
                   <option value="">Choose a value</option>
@@ -674,33 +688,32 @@ export function Trade({
               ) : (
                 <input
                   disabled={busy}
-                  inputMode={machine || number.startsWith("0x") ? "text" : "numeric"}
+                  inputMode={spec.maxNumber === maxUint256 || number.startsWith("0x") ? "text" : "numeric"}
                   value={number}
                   onChange={(e) => setNumber(e.target.value)}
                 />
               )}
             </label>
           )}
-          {machine && !review && (
-            <>
-              <Button variant="text" disabled={busy} onClick={chooseRecentFrame}>Use a recent block hash</Button>
-              <p className={styles.hint}>
-                Settlement permanently locks Machine #33 to this frame. Choose one of the last 256 completed
-                Sepolia blocks. If the hash expires, choose a new one before reviewing.
-              </p>
-            </>
+          {optional && (
+            <details className={styles.disclosure}>
+              <summary>Optional beneficiary</summary>
+              <p className={styles.hint}>Defaults to your wallet. Only the policy or receipt can use this address.</p>
+              {beneficiary}
+            </details>
           )}
-          {using && !role && nftId === undefined && (
-            <div className={styles.row}>
-              <span>
-                {spec.consumable ? "Consumes " : "Reuses "}
-                {unitCount ? unitsText : "—"} of up to {String(spec.maxUnits)} per call
-              </span>
-              <strong>
-                {unitCount > 0n && unitCount <= spec.maxUnits
-                  ? eth(unitCount * spec.valuePerUnit) + " to use"
-                  : "Check quantity"}
-              </strong>
+          {canQuote && (
+            <div className={styles.price} aria-live="polite">
+              {buying && using && !!cost && (
+                <p className={styles.hint}>{eth(purchase!)} to buy + {eth(cost)} to use</p>
+              )}
+              {buying && using && spec.consumable && quantity > unitCount && (
+                <p className={styles.hint}>Buy {qty} · use {unitsText} · keep {String(quantity - unitCount)}</p>
+              )}
+              <div className={styles.row}>
+                <span>Total before gas</span>
+                <strong>{eth((purchase ?? 0n) + cost)}</strong>
+              </div>
             </div>
           )}
         </>
@@ -739,13 +752,13 @@ export function Trade({
             )}
             {recipientNeeded && (
               <>
-                <dt>{kind === "transfer" || role?.name === "Income" ? "Recipient" : machine ? "Receipt beneficiary" : "Beneficiary"}</dt>
-                <dd>{recipient}</dd>
+                <dt>{recipientLabel}</dt>
+                <dd>{optional && recipient === account ? "Your wallet" : recipient}</dd>
               </>
             )}
             {plan?.gross !== undefined && (
               <>
-                <dt>Gross</dt>
+                <dt>{buying ? "Purchase price" : "Gross"}</dt>
                 <dd>{eth(plan.gross)}</dd>
               </>
             )}
@@ -757,13 +770,7 @@ export function Trade({
                 </dd>
               </div>
             ))}
-            {buying && order && (
-              <>
-                <dt>Seller minimum per unit</dt>
-                <dd>{eth(order.minNetPerUnit)}</dd>
-              </>
-            )}
-            {plan?.net !== undefined && (
+            {!buying && plan?.net !== undefined && (
               <>
                 <dt>Expected seller net</dt>
                 <dd>{eth(plan.net)}</dd>
@@ -775,13 +782,13 @@ export function Trade({
                 <dd>{eth(review.minimum)}</dd>
               </>
             )}
-            {plan?.executionValue !== undefined && (
+            {!!plan?.executionValue && (
               <>
                 <dt>Cost to use</dt>
                 <dd>{eth(plan.executionValue)}</dd>
               </>
             )}
-            {!role && plan?.position?.unitsRetained !== undefined && (
+            {!role && !!plan?.position?.unitsRetained && (
               <>
                 <dt>New units kept</dt>
                 <dd>{String(plan.position.unitsRetained)}</dd>
@@ -807,21 +814,15 @@ export function Trade({
                 <dd>{expiry(review.until)}</dd>
               </>
             )}
-            {using && !withdraw && (machine || number.startsWith("0x")) && (
+            {using && !withdraw && !changingFee && call.number && spec.minNumber !== spec.maxNumber && (
               <>
-                <dt>{machine ? "Frame hash" : call.label("Number", "Your choice") + " · hex"}</dt>
+                <dt>{call.label("Number", "Your choice")}</dt>
                 <dd>{number}</dd>
               </>
             )}
             <dt>You send before gas</dt>
-            <dd>{eth(review.plan.call.value)}</dd>
-            <dt>Estimated gas units</dt>
-            <dd>{String(review.gas)}</dd>
+            <dd><strong>{eth(review.plan.call.value)}</strong></dd>
           </dl>
-          {machine && (
-            <p>Settlement permanently locks this frame. You can claim the first edition and mint income.
-              The depositor keeps the original.</p>
-          )}
           {review.actionRecipient && (
             <p role="alert">
               You chose another Action. Anyone can send this ETH to its fixed surplus recipient. Check that address before signing.
@@ -830,6 +831,8 @@ export function Trade({
           <details className={styles.disclosure}>
             <summary>Simulation details</summary>
             <dl className={styles.list}>
+              <dt>Estimated gas units</dt>
+              <dd>{String(review.gas)}</dd>
               {review.proceedsBlock !== undefined && (
                 <>
                   <dt>Proceeds quoted at block</dt>
@@ -845,20 +848,20 @@ export function Trade({
           {kind === "ask" && spec.supply > 1n && (
             <p>Expected net assumes a full fill. Partial fills use the displayed minimum per unit.</p>
           )}
+          {preview && (
+            <div className={styles.call}>
+              {preview.matched && preview.resolved ? (
+                <code>{preview.resolved}</code>
+              ) : (
+                <p>Unknown function · {spec.selector}. Check the contract call before signing.</p>
+              )}
+              <p className={styles.mono}>Target · {spec.target}</p>
+            </div>
+          )}
           {plan?.invocation && (
-            <details className={styles.disclosure} open={!role && nftId === undefined}>
+            <details className={styles.disclosure} open={!!preview && !preview.matched && preview.slots.some(slot => slot.source === "Fixed")}>
               <summary>Contract call</summary>
-              <Invocation
-                spec={spec}
-                preview={plan.invocation}
-                signature={
-                  withdraw
-                    ? "function withdraw(address to, uint256 amount)"
-                    : nftId !== undefined
-                      ? deliverySignature
-                      : signature
-                }
-              />
+              <Invocation spec={spec} preview={plan.invocation} signature={previewSignature} />
             </details>
           )}
           {needsAcknowledgment && (

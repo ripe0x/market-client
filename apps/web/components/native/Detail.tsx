@@ -13,9 +13,9 @@ import { Loading, NotFound } from "@/components/screens";
 import { useApi } from "@/data/hooks";
 import { declaration, matchingSignature, supported } from "@/lib/actionInterface";
 import { feePercent, readFeeRole, roleSignatures } from "@/lib/feeRoles";
-import { isV110, releaseManifest } from "@/lib/marketRelease";
+import { releaseManifest } from "@/lib/marketRelease";
 import { ActionCall } from "./ActionCall";
-import { settlement33 } from "./settlement33";
+import dynamic from "next/dynamic";
 import { useInterface } from "./useInterface";
 import { rpcMessage, throttled } from "@/lib/rpcError";
 import { actionLabel, useActionText, useBook } from "./data";
@@ -23,6 +23,8 @@ import { useMarket } from "./useMarket";
 import { deliveryNftId } from "./receiptSource";
 import { eth, Deadline, Terms, Trade, type Context, type Selection } from "./Trade";
 import styles from "./Action.module.css";
+
+const Browse = dynamic(() => import("./Browse").then(m => m.Browse));
 
 async function readDetail({ pub, d, account }: Context, id: bigint) {
   const state = await native.inspectNativeAction(pub, d, id, account);
@@ -203,7 +205,17 @@ function IndexedAction({ id, retry, busy }: { id: bigint; retry: () => void; bus
       {item && page && (
         <>
           <p className={styles.mono}>Read only · Indexed through block {page.block}</p>
-          {ask && <p>Asking price per unit · <strong>{eth(BigInt(ask.price))}</strong></p>}
+          {ask && (
+            <div className={styles.price}>
+              <div className={styles.row}>
+                <span>{BigInt(item.valuePerUnit) ? "Buy and use one unit" : "Asking price per unit"}</span>
+                <strong>{eth(BigInt(ask.price) + BigInt(item.valuePerUnit))}</strong>
+              </div>
+              {!!BigInt(item.valuePerUnit) && (
+                <p className={styles.hint}>{eth(BigInt(ask.price))} to buy + {eth(BigInt(item.valuePerUnit))} to use per unit</p>
+              )}
+            </div>
+          )}
           <div className={styles.issuerText}>
             <p className={styles.mono}>Issuer · <Link href={"/a/" + item.issuer}>{shortAddress(item.issuer, 8, 6)}</Link></p>
             {item.description && <p dir="auto">{item.description}</p>}
@@ -234,6 +246,7 @@ function ActionPanel({
   const { openConnectModal } = useConnectModal();
   const [selected, setSelected] = useState<Selection & { signature: string }>();
   const [success, setSuccess] = useState<{ message: string; receiptId?: bigint }>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const q = useQuery({
     queryKey: ["market-v1", "detail", d.chainId, d.market, String(id), account],
@@ -248,10 +261,12 @@ function ActionPanel({
     if (loaded && window.location.hash === "#trade")
       document.getElementById("trade")?.scrollIntoView({ block: "center" });
   }, [loaded, account]);
+  useEffect(() => {
+    if (success) document.getElementById("trade-success")?.focus();
+  }, [success]);
   const text = useActionText(ctx, info?.id, info?.blockNumber);
   const nftId = info?.nftId;
-  const settlement = info && isV110(d) && settlement33(info);
-  const lookup = useInterface(nftId === undefined && !info?.role && !settlement ? info?.spec.target : undefined);
+  const lookup = useInterface(nftId === undefined && !info?.role ? info?.spec.target : undefined);
   const meta = useApi<{ name: string | null; image: string | null }>(
     nftId === undefined ? null : "/api/nfts/token?nft=" + info!.spec.target + "&id=" + String(nftId),
   );
@@ -274,10 +289,10 @@ function ActionPanel({
       />
     );
   const { spec, action, issuer, live, expired, supply, balance, ownAsk, ownBid, custody, surplus } = info;
-  const published = settlement || (
+  const published =
     lookup.data?.runtimeHash === spec.targetHash
       ? matchingSignature(spec, lookup.data.signatures)
-      : undefined);
+      : undefined;
   const nft = nftId !== undefined;
   const role = info.role;
   const entered = declaration(manual);
@@ -308,46 +323,49 @@ function ActionPanel({
   const own = !!ownAsk?.orderId;
   const offered = !!ownBid?.orderId;
   const title = nft ? meta.data?.name || "NFT #" + String(nftId) : role?.name || text?.name || actionLabel(action);
+  const generic = !nft && !role;
+  const listed = live && !!ask.orderId;
+  const differentHolder = listed && seller.toLowerCase() !== issuer.toLowerCase();
+  const status = !live ? expired ? "Expired" : "Exhausted"
+    : nft ? "NFT delivery" : role ? "Market fee" : spec.consumable ? "Consumable" : "Reusable";
   return (
-    <article className={styles.wrap}>
+    <article className={nft ? styles.wrap : styles.wrap + " " + styles.single}>
       <Link className={styles.back} href={nft ? "/" : "/actions"}>
         {nft ? "← Listings" : "← Actions"}
       </Link>
-      <div className={styles.layout}>
-        <div className={styles.stack + (nft ? "" : " " + styles.art)}>
-          {nft && meta.data?.image ? (
-            <TokenMedia natural src={meta.data.image} alt={title} />
-          ) : (
-            <Artwork id={id} natural />
-          )}
-          {nft && !meta.isLoading && !meta.data?.image && (
-            <p className={styles.mono}>Action artwork · NFT image unavailable</p>
-          )}
-          {nft && (
+      <div className={nft ? styles.layout : styles.content}>
+        {nft && (
+          <div className={styles.stack}>
+            {meta.data?.image ? (
+              <TokenMedia natural src={meta.data.image} alt={title} />
+            ) : !meta.isLoading && <p>NFT image unavailable</p>}
             <p className={styles.mono}>
-              <Link href={"/c/" + spec.target}>Collection · {spec.target}</Link>
+              <Link href={"/c/" + spec.target} title={spec.target}>Collection · {shortAddress(spec.target, 8, 6)}</Link>
+              {" · "}#{String(nftId)}
             </p>
-          )}
-          {nft && (
-            <p className={styles.mono}>
-              NFT #{String(nftId)} · {live ? (custody ? "In custody" : "Custody unconfirmed") : "Used"}
-            </p>
-          )}
-        </div>
-        <div className={styles.stack}>
-          <div className={styles.kicker}>
-            {!live
-              ? expired
-                ? "Expired"
-                : "Exhausted"
-              : nft
-                ? "NFT delivery"
-                : spec.consumable
-                  ? "Consumable"
-                  : "Reusable"}{" "}
-            {(nft || text || !title.startsWith("Action ")) && " · " + shortAddress(action)}
           </div>
-          <h1><bdi>{title}</bdi></h1>
+        )}
+        <div className={styles.stack}>
+          <div className={styles.intro}>
+            <div>
+              <div className={styles.kicker}>
+                {status}
+                {nft && live && (custody ? " · In custody" : " · Custody unconfirmed")}
+                {generic && listed && spec.supply > 1n && " · " + ask.quantity + " listed here"}
+              </div>
+              <h1><bdi>{title}</bdi></h1>
+            </div>
+            {!nft && <div className={styles.thumbnail}><Artwork id={id} natural /></div>}
+          </div>
+          {text && !role && (
+            <div className={styles.issuerText}>
+              {nft && <strong>Action · <bdi>{text.name}</bdi></strong>}
+              {text.description && <p dir="auto">{text.description}</p>}
+              <p className={styles.hint}>
+                {listed && !differentHolder ? "Text by issuer and holder" : "Text by issuer"} · <Link href={"/a/" + issuer}>{shortAddress(issuer, 8, 6)}</Link>
+              </p>
+            </div>
+          )}
           {role && (
             <>
               <p>
@@ -371,66 +389,11 @@ function ActionPanel({
               </dl>
             </>
           )}
-          {!nft && !role && (
-            <>
-              {!selected && live && (
-                <dl className={styles.list}>
-                  {!!ask.orderId && (
-                    <>
-                      <dt>Buy and use one unit</dt>
-                      <dd><strong>{eth(ask.price + spec.valuePerUnit)}</strong></dd>
-                      <dt>Asking price per unit</dt>
-                      <dd>{eth(ask.price)}</dd>
-                    </>
-                  )}
-                  <dt>Use cost per unit</dt>
-                  <dd>{eth(spec.valuePerUnit)}</dd>
-                </dl>
-              )}
-              <ActionCall
-                spec={spec}
-                signature={selected?.signature ?? signature}
-                withdrawal={info.availableCredit !== undefined}
-                origin={manual.trim() ? "Entered declaration" : settlement ? "Machine #33 ABI" : (lookup.data?.source ?? "Raw selector")}
-              >
-                {!selected && (
-                  <>
-                    <label>
-                      Solidity declaration (optional)
-                      <input
-                        value={manual}
-                        spellCheck={false}
-                        maxLength={4096}
-                        placeholder={published || "function mint(address to, uint256 quantity)"}
-                        onChange={(e) => setManual(e.target.value)}
-                      />
-                    </label>
-                    <p className={styles.hint}>
-                      {missingPayable
-                        ? "This Action sends ETH. Verify that the function is payable before using its declaration."
-                        : manual.trim() && !matchingSignature(spec, [manual])
-                          ? "Declaration does not match. Showing raw arguments."
-                          : "Names describe the call. Check permissions on the target."}
-                    </p>
-                  </>
-                )}
-              </ActionCall>
-            </>
-          )}
-          {text && (
-            <div className={styles.issuerText}>
-              <p className={styles.mono}>
-                Text by issuer · <Link href={"/a/" + issuer}>{shortAddress(issuer, 8, 6)}</Link>
-              </p>
-              {nft && <strong>Action · <bdi>{text.name}</bdi></strong>}
-              {text.description && <p dir="auto">{text.description}</p>}
-            </div>
-          )}
           {success && (
-            <p role="status">
+            <p role="status" id="trade-success" tabIndex={-1}>
               {success.message}{" "}
               {success.receiptId ? (
-                <Link href={"/receipt/" + success.receiptId}>Receipt #{String(success.receiptId)} ↗</Link>
+                <Link href={"/receipt/" + success.receiptId}>View receipt ↗</Link>
               ) : (
                 <Link href="/yours">View yours</Link>
               )}
@@ -446,27 +409,34 @@ function ActionPanel({
           )}
           {!selected && (
             <>
+              {live && (
+                <div className={styles.price}>
+                  <div className={styles.row}>
+                    <span>{generic && listed ? "Buy and use one unit" : "Asking price"}</span>
+                    <strong>{listed ? eth(ask.price + (generic ? spec.valuePerUnit : 0n)) : "Unlisted"}</strong>
+                  </div>
+                  {generic && !!spec.valuePerUnit && (
+                    <p className={styles.hint}>
+                      {listed && eth(ask.price) + " to buy + "}{eth(spec.valuePerUnit)} to use per unit
+                    </p>
+                  )}
+                  {listed && (!text || differentHolder || role) && (
+                    <p className={styles.hint}>
+                      Holder at this price · <Link href={"/a/" + seller}>{shortAddress(seller, 8, 6)}</Link>
+                      {differentHolder && generic && ". The issuer may have set the initial price."}
+                    </p>
+                  )}
+                </div>
+              )}
               <dl className={styles.list}>
-                {(nft || role || !live || !ask.orderId) && (
+                {live && !!bid.orderId && (
                   <>
-                    <dt>{nft || role ? "Asking price" : "Asking price per unit"}</dt>
-                    <dd>{ask.orderId ? eth(ask.price) : "Unlisted"}</dd>
+                    <dt>{nft || role ? "Highest offer" : "Highest offer per unit"}</dt>
+                    <dd>{eth(bid.price)}</dd>
                   </>
                 )}
-                {!!ask.orderId && (
+                {live && !!spec.deadline && (
                   <>
-                    <dt>Holder at this price</dt>
-                    <dd><Link href={"/a/" + seller}>{shortAddress(seller, 8, 6)}</Link></dd>
-                  </>
-                )}
-                <dt>{nft || role ? "Highest offer" : "Highest offer per unit"}</dt>
-                <dd>{bid.orderId ? eth(bid.price) : "None"}</dd>
-                {!nft && !role && (
-                  <>
-                    <dt>Units outstanding</dt>
-                    <dd>
-                      {String(supply)} / {String(spec.supply)}
-                    </dd>
                     <dt>Expires</dt>
                     <dd><Deadline deadline={spec.deadline} offset={info.clockOffset} /></dd>
                   </>
@@ -477,12 +447,10 @@ function ActionPanel({
                     <dd>{eth(info.availableCredit)}</dd>
                   </>
                 )}
-                {account && (
+                {held && (
                   <>
                     <dt>You hold</dt>
-                    <dd>
-                      {String(balance)} {balance === 1n ? "unit" : "units"}
-                    </dd>
+                    <dd>{String(balance)} {balance === 1n ? "unit" : "units"}</dd>
                   </>
                 )}
                 {own && (
@@ -514,17 +482,20 @@ function ActionPanel({
                 <p>Availability could not be verified. Existing orders can still be canceled.</p>
               )}
               {live && emptyIncome && <p>There are no fees to withdraw yet.</p>}
-              {live && !nft && !role && callable && (
-                <p>
-                  The contract sees the Action’s address as the caller. Check its permissions before paying.
-                  {info.availability === "policy-check-passed" && " The policy check passed, but the call can still fail."}
+              {nft && canBuy && (
+                <p className={styles.hint}>Buy NFT delivers it now. Buying only the Action leaves the NFT in custody.</p>
+              )}
+              {live && callable && generic && (
+                <p className={styles.hint}>
+                  {!matchingSignature(spec, [signature])
+                    ? "Unknown function. Check the target in Technical details before paying."
+                    : manual.trim()
+                      ? "Using your declaration. Check the target before paying."
+                      : "Check the Action’s permissions on the target before paying."}
                 </p>
               )}
-              {nft && canBuy && (
-                <p>Buy NFT delivers it now. If you buy only the Action, the NFT stays in custody. You can resell the Action or take delivery in another transaction.</p>
-              )}
               {account ? (
-                <div id="trade" className={styles.actions}>
+                <div id="trade" tabIndex={-1} className={styles.actions}>
                   {canBuy && (
                     <>
                       <Button size="medium" disabled={emptyIncome} onClick={() => purchase(seller, ask)}>
@@ -632,7 +603,10 @@ function ActionPanel({
               nftId={nftId}
               signature={selected.signature}
               selected={selected}
-              onBack={() => setSelected(undefined)}
+              onBack={() => {
+                setSelected(undefined);
+                requestAnimationFrame(() => document.getElementById("trade")?.focus());
+              }}
               onDone={(message, receiptId) => {
                 setSuccess({ message, receiptId });
                 setSelected(undefined);
@@ -668,20 +642,60 @@ function ActionPanel({
         </details>
       )}
       <details className={styles.fold}>
-        <summary>Action terms</summary>
-        <Invocation spec={spec} signature={nft ? deliverySignature : (selected?.signature ?? signature)} />
+        <summary>Technical details</summary>
+        {generic ? (
+          <ActionCall
+            spec={spec}
+            signature={selected?.signature ?? signature}
+            withdrawal={info.availableCredit !== undefined}
+            origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
+          >
+            {!selected && (
+              <>
+                <label>
+                  Solidity declaration (optional)
+                  <input
+                    value={manual}
+                    spellCheck={false}
+                    maxLength={4096}
+                    placeholder={published || "function mint(address to, uint256 quantity)"}
+                    onChange={(e) => setManual(e.target.value)}
+                  />
+                </label>
+                <p className={styles.hint}>
+                  {missingPayable
+                    ? "This Action sends ETH. Verify that the function is payable before using its declaration."
+                    : manual.trim() && !matchingSignature(spec, [manual])
+                      ? "Declaration does not match. Showing raw arguments."
+                      : "Names describe the call. Check permissions on the target."}
+                </p>
+              </>
+            )}
+          </ActionCall>
+        ) : (
+          <Invocation spec={spec} signature={nft ? deliverySignature : signature} />
+        )}
+        <p className={styles.hint}>The target sees the Action address as the caller. Check its permissions before use.</p>
         <Terms spec={spec} />
         <dl className={styles.list}>
           <dt>Action</dt>
           <dd>{action}</dd>
           <dt>Issuer</dt>
           <dd>{issuer}</dd>
+          <dt>Units outstanding</dt>
+          <dd>{String(supply)}</dd>
           <dt>Commitment</dt>
           <dd>{info.commitment}</dd>
           <dt>Observed block</dt>
           <dd>{String(info.blockNumber)}</dd>
         </dl>
       </details>
+      {!selected && (
+        <details className={styles.fold} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
+          <summary>Activity</summary>
+          {historyOpen && <Browse section="detail" id={String(id)} />}
+        </details>
+      )}
     </article>
   );
 }

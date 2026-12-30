@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   padding: var(--s-20) var(--gutter);
-  gap: var(--s-12) var(--s-24);
+  gap: var(--s-8) var(--s-24);
   font-size: var(--t-body);
   color: var(--ink);
   line-height: 1.4;
@@ -12,6 +12,21 @@
 }
 .entry:first-of-type {
   border-top: 1px solid var(--line);
+}
+.embedded .entry {
+  padding-inline: 0;
+}
+.embedded .entry:first-child {
+  border-top: none;
+}
+.embedded .entry:last-child {
+  border-bottom: none;
+}
+.note {
+  display: block;
+  margin-top: var(--s-4);
+  color: var(--ink-2);
+  font-size: var(--t-small);
 }
 .entry time,
 .entry p,
@@ -24,16 +39,18 @@
 }
 .entry a {
   color: var(--ink);
-  text-decoration: underline;
   text-underline-offset: 3px;
 }
+.entry p a,
+.entry details a,
 .entry a:hover {
-  color: var(--ink-2);
+  text-decoration: underline;
 }
 .entry details {
   grid-column: 1 / -1;
 }
-.entry summary {
+.entry details summary {
+  font-size: var(--t-small);
   cursor: pointer;
   width: fit-content;
 }
@@ -56,7 +73,17 @@
   margin-top: var(--s-12);
 }
 @media (max-width: 767px) {
-  .entry, .log {
+  .entry {
+    gap: var(--s-8);
+    padding-block: var(--s-16);
+  }
+  .entry > div {
+    grid-column: 1 / -1;
+  }
+  .entry details:not([open]) {
+    grid-column: 2;
+  }
+  .log {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-8);
   }

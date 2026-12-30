@@ -28,6 +28,7 @@ test("listings recover from a hung index request and keep the last snapshot on r
 
 test("Sepolia discovery, Action art, and market history", async ({ page }) => {
   await page.goto("/1.0.0/actions");
+  if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Search", exact: true }).click();
   const search = page.getByRole("searchbox");
   await expect(search).toHaveCSS("font-size", "15px");
   await expect(page.locator("header").getByText("Sepolia 1.0.0", { exact: true })).toHaveCSS("position", "absolute");
@@ -52,8 +53,9 @@ test("Sepolia discovery, Action art, and market history", async ({ page }) => {
     const expected = el.clientWidth * el.naturalHeight / el.naturalWidth;
     return Math.abs(el.clientHeight - expected) < 3 && el.parentElement?.clientHeight === el.clientHeight;
   })).toBe(true);
+  if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: "Activity", exact: true }).click();
-  await expect(page.getByText(/Showing .* events across/)).toBeVisible();
+  await expect(page.locator("main article").first()).toBeVisible();
   const txs = page.locator('main a[href^="https://evm.now/tx/"]');
   const count = await txs.count();
   const more = page.getByRole("button", { name: "Load more" });

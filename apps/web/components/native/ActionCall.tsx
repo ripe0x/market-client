@@ -99,17 +99,8 @@ export function ActionCall({
   });
   return (
     <>
-      {call.matched ? (
-        <Call name={name} rows={rows} origin={origin} />
-      ) : (
-        <p>Unknown function. Check what this contract does before buying or using the Action.</p>
-      )}
-      <details className={s.disclosure}>
-        <summary>{children ? "Call details and declaration" : "Call details"}</summary>
-        <p className={s.mono}>Target contract · {spec.target}</p>
-        {!call.matched && <Call name={name} rows={rows} origin="Raw selector" />}
-        {children}
-      </details>
+      <Call name={name} rows={rows} origin={call.matched ? origin : "Raw selector"} />
+      {children}
     </>
   );
 }

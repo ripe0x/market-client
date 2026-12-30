@@ -18,7 +18,7 @@ For the SDK, add `text: { name: "Paint the field", description: "Choose the fina
 
 Ponder joins `ActionNamed` to `Created` by Action ID within one deployment. Choose a fresh schema for a new Market and index from its creation block. Keep the web and indexer deployment identities in sync. Browse uses the indexed text. The Action and receipt pages read `actionText()` from the source Action. The receipt records a completed call and grants no right to repeat it.
 
-The local Print Studio, Machine settlement wrapper and two-wallet ColorField browser test below require a Market built from the same named Action sources. Compile the ABI checks against those artifacts too. A manifest from the original V1 deployment cannot enable these features.
+The local Print Studio and two-wallet ColorField browser test below require a Market built from the same named Action sources. Compile the ABI checks against those artifacts too. A manifest from the original V1 deployment cannot enable these features.
 
 ## Sepolia
 
@@ -162,41 +162,9 @@ Buyer A can buy Ink, set a hue, then list Ink for Buyer B. Try Negative and mint
 
 For a scripted pass on a **fresh** studio, run `E2E_BASE_URL=http://127.0.0.1:3146 pnpm --filter @market/web exec playwright test e2e/print-studio.spec.ts --project=desktop` with the same `STUDIO_MANIFEST` exported. This spends local units and leaves two prints and an active resale listing. The test switches to a phone viewport for the second buyer.
 
-## Settle a Machine on a private mainnet fork
+## Prefill a numeric Action input
 
-The wrapper owns one original until its Action holder chooses the final block hash. The holder can keep or sell the Action indefinitely. **The collector may never recover the original if nobody settles.** Canceling a listing leaves custody unchanged. The original goes back to the collector on claim. The settler claims a free edition, earns the paid mint proceeds and can separately claim the Market receipt. The wrapper remains TBAM’s recorded printer.
-
-Use a dedicated loopback node, test ETH and the local TBAM checkout. Run the following from the client root after setting `MARKET` and `TBAM` to the absolute paths of the two Solidity projects. The TBAM checkout must include its frontend public assets. Keep Anvil running in its own terminal.
-
-```sh
-(cd "$MARKET" && forge build --offline examples/market/MachineSettlement.sol contracts/Metadata.sol periphery/RepriseRenderer.sol)
-anvil --host 127.0.0.1 --port 18546 --chain-id 31337 --fork-url https://mainnet.gateway.tenderly.co --fork-block-number 26679320 --mnemonic-random 12 --quiet --allow-origin http://127.0.0.1:3147
-```
-
-In a separate shell with those paths set, seed the fixture once. The script only impersonates each historical owner on this fork for a single ERC721 transfer. It verifies contract code, receipts, custody and the two 0.03 test ETH listings. Use the same temporary directory for all three services.
-
-```sh
-run_dir=$(mktemp -d)
-node apps/web/scripts/machine-fork.mjs "$MARKET" "$run_dir"
-node apps/web/scripts/machine-preview.mjs "$run_dir" "$TBAM" indexer &
-node apps/web/scripts/machine-preview.mjs "$run_dir" "$TBAM" web &
-```
-
-Open [Machines](http://127.0.0.1:3147/machines) in Chromium. The sketch runs locally. Once the services are ready, the optional `frames` command below renders the initial choices ahead of time. Use a fresh directory if changing the renderer. The `test` command uses #3435 on a freshly seeded chain and leaves #3438 available.
-
-```sh
-node apps/web/scripts/machine-preview.mjs "$run_dir" "$TBAM" frames
-node apps/web/scripts/machine-preview.mjs "$run_dir" "$TBAM" test
-```
-
-1. As Buyer A, open #3438 and select **Buy and hold**. Review and confirm. The Machine stays live.
-2. Switch to Buyer B. Make a 0.05 ETH offer. As A, accept it. Each seller receives Market credit. A earns 0.02 ETH before gas.
-3. As B, pick a thumbnail and open the Action. Use **Use Action**, check the hash in review and confirm. A direct **Buy and use** on an unsold listing combines both steps and reverts both on a stale frame.
-4. Follow the Machine link. Claim the first edition as B and the original as Collector. As A, mint one paid edition during the 24-hour window. Check B’s credit in **Yours**. The exact price is the inclusion block’s base fee times 40,000.
-
-Only the previous 256 block hashes are eligible. The viewer starts with six historical Ethereum blocks and moves to local blocks as the fork advances. The preview uses the TBAM checkout’s sketch, the mint hash, the ID, the selected hash and the calibration seed. The recorded block hash is permanent. A renderer change may affect its appearance.
-
-Any application can link to `/action/<id>?chain=<chainId>&market=<market>&action=<id>&number=<uint256>`. The signing form offers this editable input for a matching variable uint256. The link cannot choose a transaction, bypass simulation or confirm. Local switching, NFT claims and paid mints require the pinned development environment. No public signer, external preview or public deployment is involved.
+Any application can link to `/action/<id>?chain=<chainId>&market=<market>&action=<id>&number=<uint256>`. The signing form offers this editable input for a matching variable uint256. The link cannot choose a transaction, bypass simulation or confirm.
 
 ## Read-only inspector
 

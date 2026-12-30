@@ -93,8 +93,8 @@ function Log({ row }: { row: Activity }) {
   );
 }
 
-function ActivityEntry({ entry, owner, viewer, income, helper, chainId }: {
-  entry: Entry; owner?: Address; viewer?: Address; income?: Address; helper?: Address; chainId: number;
+function ActivityEntry({ entry, owner, viewer, income, helper, chainId, detail }: {
+  entry: Entry; owner?: Address; viewer?: Address; income?: Address; helper?: Address; chainId: number; detail: boolean;
 }) {
   const { rows, id } = entry;
   const { rows: visible, sales } = accountOutcomes(entry, owner);
@@ -105,10 +105,19 @@ function ActivityEntry({ entry, owner, viewer, income, helper, chainId }: {
     ? token.data?.name || "NFT #" + action.tokenId + " · " + short(action.collection)
     : action.name || (BigInt(id) >= receiptStart ? "Receipt #" + id :
       id !== "0" ? actionLabel(native.actionAddress(BigInt(id))) : "");
-  const listing = sales[0]?.trade ?? visible.find(r => r.kind === "AskSet");
+  const listing = sales[0]?.trade ?? (action.kind === "AskSet" ? action : undefined);
   const issuer = action.issuer ?? rows.find(r => r.kind === "Created")?.from;
   const differentIssuer = listing && issuer && !isAddressEqual(issuer, listing.from) &&
     !(helper && isAddressEqual(issuer, helper));
+  const headline = (
+    <>
+      {activityLabel(action)}
+      {!detail && <> · <bdi>{name}</bdi></>}
+      {action.quantity !== "0" && action.quantity !== "1" && " × " + action.quantity}
+      {(action.kind === "AskSet" || action.kind === "BidSet") && " for " + amount(action.amount)}
+      {action.kind === "BidCanceled" && " · Released " + amount(action.amount)}
+    </>
+  );
   return (
     <article className={styles.entry}>
       <div>
@@ -117,13 +126,8 @@ function ActivityEntry({ entry, owner, viewer, income, helper, chainId }: {
         ))}
         {!sales.length && id !== "0" && (
           <>
-            <Link href={hrefFor(id)}>{activityLabel(action)} · <bdi>{name}</bdi></Link>
-            <p>
-              <Parties row={action} />
-              {action.quantity !== "0" && " · Quantity " + action.quantity}
-              {(action.kind === "AskSet" || action.kind === "BidSet") && " · Total " + amount(action.amount)}
-              {action.kind === "BidCanceled" && " · Released " + amount(action.amount)}
-            </p>
+            {detail ? headline : <Link href={hrefFor(id)}>{headline}</Link>}
+            {!differentIssuer && <p><Parties row={action} /></p>}
           </>
         )}
         {id === "0" && visible.map((row, i) => (
@@ -134,14 +138,14 @@ function ActivityEntry({ entry, owner, viewer, income, helper, chainId }: {
         ))}
         {differentIssuer && (
           <p>
-            Issuer <Account address={issuer} /> · Holder <Account address={listing.from} />.{" "}
-            An issuer can list new units for another holder. The holder may not have set the price.
+            Issuer <Account address={issuer} /> · Holder <Account address={listing.from} />
+            <span className={styles.note}>The holder may not have set this price.</span>
           </p>
         )}
       </div>
       <time>{when(first.timestamp)}</time>
       <details>
-        <summary>Details · {rows.length} {rows.length === 1 ? "event" : "events"}</summary>
+        <summary>Details</summary>
         {sales.map((sale, i) => <Breakdown key={i} sale={sale} income={income} />)}
         <p>
           Transaction{" "}
@@ -165,19 +169,14 @@ export function History({ pages, owner, id }: {
   const income = d && releaseManifest(d)?.contracts.Income.address;
   const entries = groupActivity(pages.flatMap(p => p.activity), page.market,
     pages.every(p => p.activityComplete === true), owner, id);
-  const count = entries.reduce((sum, entry) => sum + entry.rows.length, 0);
-  const transactions = new Set(entries.map(entry => entry.rows[0]!.tx)).size;
+  if (!entries.length) return <p className={id ? styles.note : s.notice}>No activity yet.</p>;
   return (
-    <>
-      <p className={s.notice}>
-        {!count ? "No activity yet." :
-          `Showing ${count} ${count === 1 ? "event" : "events"} across ${transactions} ${transactions === 1 ? "transaction" : "transactions"}.`}
-      </p>
+    <div className={id ? styles.embedded : undefined}>
       {entries.map(entry => (
-        <ActivityEntry key={entry.rows[0]!.tx + ":" + entry.id}
+        <ActivityEntry key={entry.rows[0]!.tx + ":" + entry.id} detail={!!id}
           entry={entry} owner={owner} viewer={address} income={income ? getAddress(income) : undefined}
           helper={d?.nftListings?.address} chainId={page.chainId} />
       ))}
-    </>
+    </div>
   );
 }

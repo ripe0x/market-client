@@ -46,6 +46,15 @@
   display: flex;
   position: relative;
 }
+.toggle {
+  display: none;
+}
+.accountButton span {
+  max-width: 12ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .network {
   white-space: nowrap;
   position: absolute;
@@ -390,20 +399,57 @@
 }
 @media (max-width: 767px) {
   .header {
-    grid-template-columns: 1fr auto;
-    gap: var(--s-16) var(--s-8);
+    grid-template-columns: minmax(max-content, 1fr) 44px 44px minmax(0, max-content);
+    gap: var(--s-8) 0;
+    padding-block: var(--s-8);
   }
-  .search {
-    grid-row: 3;
-    grid-column: 1 / -1;
+  .brand:has(.network) {
+    padding-bottom: var(--s-16);
   }
-  .search input {
+  .network {
+    inset: auto auto 0 0;
+  }
+  .toggle {
+    display: grid;
+    place-items: center;
     height: 44px;
   }
+  .header .accountButton,
+  .header .wallet {
+    grid-area: 1 / 4;
+    min-width: 0;
+    padding-inline: var(--s-8);
+    min-height: 44px;
+    height: auto;
+    white-space: normal;
+  }
+  .header:not([data-panel="search"]) .search,
+  .header:not([data-panel="menu"]) .links {
+    display: none;
+  }
+  .search {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .search input,
+  .search button {
+    height: 44px;
+  }
+  .search small {
+    display: block;
+    position: static;
+    border: 0;
+    padding: var(--s-8) 0 0;
+  }
   .links {
-    gap: var(--s-12);
-    justify-content: space-between;
-    font-size: var(--t-small);
+    display: grid;
+    gap: 0 var(--s-16);
+    grid-template-columns: 1fr 1fr;
+  }
+  .links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
   .row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -456,16 +502,10 @@
 .info h2 {
   font-size: var(--t-body);
 }
-@media (max-width: 440px) {
-  .links:has(> :nth-child(6)) {
-    display: grid;
-    grid-template-columns: repeat(3, max-content);
-  }
-  .links a:nth-child(3n + 2) {
-    text-align: center;
-  }
-  .links a:nth-child(3n) {
-    text-align: right;
+@media (max-width: 359px) {
+  .header .accountButton {
+    padding-inline: var(--s-4);
+    font-size: var(--t-small);
   }
 }
 .info .figure,

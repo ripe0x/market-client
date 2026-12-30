@@ -58,10 +58,14 @@
   white-space: normal;
   line-height: 1.25;
 }
-.options {
-  margin-block: var(--s-12);
+.funds {
+  padding-block: var(--s-8);
+}
+.funds > p:empty {
+  margin: 0;
 }
 .options button[aria-expanded] {
+  min-height: 40px;
   color: var(--ink);
 }
 .options button[aria-expanded="true"] {

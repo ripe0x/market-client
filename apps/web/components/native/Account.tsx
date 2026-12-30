@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { isAddressEqual, isAddress, zeroAddress, type Address, parseEther, formatEther } from "viem";
 import { native } from "@market/protocol";
 import { Button, Hero } from "@/components/ui";
+import { rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
 import { amount, hrefFor, short, useActionText, useToken, when, type Portfolio } from "./data";
 import { isV110, marketPath, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
@@ -20,7 +21,7 @@ function destination(text: string, owner: Address) {
   if (!isAddress(address) || address === zeroAddress) throw new Error("Enter a valid recipient.");
   return address;
 }
-const message = (e: unknown) => (e instanceof Error ? e.message : "Transaction failed.");
+const message = (e: unknown) => rpcMessage(e, "Transaction failed.");
 
 function WalletLookup({ d }: { d: native.NativeDeployment }) {
   const router = useRouter();
@@ -91,6 +92,8 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
   const last = portfolio?.lastWithdrawal;
   const creditChanged = current && indexedCredit !== undefined && indexedCredit !== String(current.credit);
   const release = portfolio && BigInt(portfolio.releaseWei) > 0n;
+  const empty = !stale && !creditChanged && !release && !filter && !options && !status &&
+    balance === 0n && portfolio?.escrowWei === "0" && portfolio.nfts === "0" && portfolio.liveActions === "0";
   const canPay = !!vault && !!balance && !mine && !current?.action
     && !isAddressEqual(owner, vault.address) && !isAddressEqual(owner, d.market);
   function clearFields() {
@@ -183,26 +186,28 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
     );
   }
   return (
-    <section className={s.info}>
-      <div className={styles.summary}>
-        <div>
-          <h2>Available credit</h2>
-          <strong>{balance === undefined ? "—" : amount(balance)}</strong>
+    <section className={s.info + " " + styles.funds}>
+      {!empty && (
+        <div className={styles.summary}>
+          <div>
+            <h2>Available credit</h2>
+            <strong>{balance === undefined ? "—" : amount(balance)}</strong>
+          </div>
+          {(identity || portfolio) && (
+            <>
+              {stat("offers", "In offers", portfolio && amount(portfolio.escrowWei))}
+              {stat("nfts", "NFTs awaiting delivery", portfolio?.nfts)}
+              {stat("actions", "Other live Actions", portfolio?.liveActions)}
+            </>
+          )}
         </div>
-        {(identity || portfolio) && (
-          <>
-            {stat("offers", "In offers", portfolio && amount(portfolio.escrowWei))}
-            {stat("nfts", "NFTs awaiting delivery", portfolio?.nfts)}
-            {stat("actions", "Other live Actions", portfolio?.liveActions)}
-          </>
-        )}
-      </div>
+      )}
       {mine && !options && !!balance && (
         <Button className={styles.withdraw} disabled={pending} onClick={submit}>
           Withdraw {amount(balance)} to my wallet
         </Button>
       )}
-      {current && (
+      {current && (stale || creditChanged) && (
         <p className={styles.note}>
           Credit at block {String(current.blockNumber)}
           {portfolio && indexedBlock && " · Offers and holdings at block " + indexedBlock}
@@ -210,11 +215,6 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
         </p>
       )}
       {stale && portfolio && <p role="alert">Offer and holding totals may be out of date.</p>}
-      {portfolio && (portfolio.nfts !== "0" || portfolio.liveActions !== "0") && (
-        <p className={styles.note}>
-          Each live Action counts once, regardless of units held. Open it to check availability and NFT custody.
-        </p>
-      )}
       {portfolio && release && !stale && (
         <p className={styles.note}>
           Ready to release · {amount(portfolio.releaseWei)} of the ETH in offers is on expired or spent Actions.{" "}
@@ -233,7 +233,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
           )}
         </p>
       )}
-      {query.error && <p role="alert">{query.error.message}</p>}
+      {query.error && <p role="alert">{rpcMessage(query.error, "Couldn’t check credit.")}</p>}
       {query.data?.action && (
         <p>This credit follows the Action’s terms. A third party can’t trigger a payout.{" "}
           <Link href={hrefFor(String(BigInt(owner)))}>View Action</Link>
@@ -418,7 +418,7 @@ export function Receipt({ id }: { id: bigint }) {
   });
   const nft = source.data;
   const collection = useToken(nft?.collection ?? null, null);
-  if (!r) return <p className={s.notice}>{error?.message || "Reading receipt…"}</p>;
+  if (!r) return <p className={s.notice}>{error ? rpcMessage(error, "Couldn’t read this receipt.") : "Reading receipt…"}</p>;
 
   const claimed = r.supply > 0n;
   const canClaim = !claimed && account && isAddressEqual(account, r.holder);
@@ -437,7 +437,7 @@ export function Receipt({ id }: { id: bigint }) {
       <section className={s.info}>
         <h2 className={styles.source}><Link href={actionHref}><bdi>{title}</bdi></Link></h2>
         {nft && <p>NFT delivery · <Link href={"/c/" + nft.collection}>{short(nft.collection)}</Link></p>}
-        {!nft && text?.name && <p>Issuer-supplied name · Action {short(native.actionAddress(r.source))}</p>}
+        {!nft && text?.name && <p>Named by the issuer</p>}
         <p>
           {String(r.quantity)} {r.quantity === 1n ? "unit" : "units"} used · Beneficiary{" "}
           {beneficiary ? <Link href={"/a/" + r.beneficiary}>{beneficiary}</Link> : "None"}
@@ -451,15 +451,15 @@ export function Receipt({ id }: { id: bigint }) {
               : <> · Only <Link href={"/a/" + r.holder}>{short(r.holder)}</Link>, the holder at use, can claim it.</>}
         </p>
         <p>
-          Claiming creates one transferable ERC1155 collectible. It grants no credit or permission to use the Action.
+          This collectible is transferable. It grants no credit or right to use the Action.
         </p>
         {!error && account && (canClaim || owns) && (
           <Claim key={String(claimed) + account} id={id} custom transfer={owns} />
         )}
         <p>
           {nft
-            ? "Market recorded the delivery call. This receipt does not show who owns the NFT now."
-            : "Market recorded a successful call. Its return hash alone can’t prove the intended effect."}
+            ? "This records the delivery call. The NFT may have changed hands since."
+            : "The call succeeded. Check the result with the target contract."}
         </p>
         <details className={styles.details}>
           <summary>Receipt details</summary>
