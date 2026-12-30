@@ -1,0 +1,26 @@
+import manifest from "../data/mainnet.json";
+import type sepolia from "../public/docs/sepolia-1.1.0.json";
+import { CHAIN_ID, RPC_URL_OVERRIDE } from "./env";
+
+type Mainnet = typeof sepolia & { rehearsal: boolean };
+const candidate: Partial<Mainnet> = manifest;
+
+// The checked-in registry stays empty until seven finalized receipts are verified.
+// A local fork has chain ID 1 too. Its manifest can only power a read-only local build.
+export const rehearsal = CHAIN_ID === 1 && candidate.rehearsal === true;
+function selected(): Mainnet | undefined {
+  if (CHAIN_ID !== 1 || !Object.keys(candidate).length) return;
+  if (candidate.chainId !== 1 || candidate.network !== "mainnet" || candidate.version !== "1.1.0" ||
+      typeof candidate.rehearsal !== "boolean" || !candidate.marketStartBlock ||
+      candidate.marketStartBlock !== candidate.contracts?.Market?.blockNumber)
+    throw new Error("Invalid Ethereum release.");
+  if (rehearsal) {
+    if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(RPC_URL_OVERRIDE ?? ""))
+      throw new Error("Fork releases require a loopback RPC.");
+  } else if (RPC_URL_OVERRIDE !== "https://mainnet.gateway.tenderly.co") {
+    throw new Error("Unexpected Ethereum RPC.");
+  }
+  return candidate as Mainnet;
+}
+
+export const ethereum = selected();

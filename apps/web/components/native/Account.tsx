@@ -1,5 +1,7 @@
 "use client";
 
+import { rehearsal } from "@/lib/mainnet";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "./MarketLink";
@@ -243,7 +245,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
         <>
           <p className={styles.note}>
             The full balance goes to {short(owner)}. The amount can change before confirmation.
-            {account ? " You pay only gas." : " Connect a wallet to pay the gas."}
+            {!rehearsal && (account ? " You pay only gas." : " Connect a wallet to pay the gas.")}
           </p>
           {current?.earlier && <p role="alert">This is a 1.0.0 Action. Only 1.1.0 Actions are excluded here. Its surplus recipient can receive this ETH.</p>}
           {account && <Button disabled={pending} onClick={payOwner}>Send credit to this wallet</Button>}

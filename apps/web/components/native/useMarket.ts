@@ -18,6 +18,7 @@ import {
 import { native, gasWithHeadroom } from "@market/protocol";
 import { useDeployment } from "./MarketLink";
 import { ConfirmationUnknown } from "@/lib/rpcError";
+import { rehearsal } from "@/lib/mainnet";
 import { CHAIN_ID } from "@/lib/env";
 
 export function deployment() {
@@ -64,6 +65,7 @@ export function useMarket() {
       batch: (calls: RawCall[]) => Promise<TransactionReceipt[] | null>;
     }) => Promise<T>,
   ) {
+    if (rehearsal) throw new Error("This Ethereum fork is read only.");
     if (!wallet || !account || !pub) throw new Error("Connect your wallet first.");
     if (lock.current) throw new Error("Wait for the previous transaction.");
     const address = account;

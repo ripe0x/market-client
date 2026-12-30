@@ -14,7 +14,7 @@ const overview: Doc = {
     {
       id: "sale", title: "What changes hands?",
       body: <>
-        <p>Start with the <A href="/docs/deployments">Sepolia addresses and ABIs</A> or follow a <A href="/docs/quickstart#sepolia">sale on Sepolia</A>.</p>
+        <p>Start with the <A href="/docs/deployments">contract addresses and ABIs</A> or follow a <A href="/docs/quickstart#sepolia">sale on Sepolia</A>.</p>
         <p>Suppose a seller lists Opepen #2 for 1 ETH. A contract called an <strong>Action</strong> holds #2. It can call the collection to send that NFT to a chosen recipient. Market issues one ERC1155 <strong>unit</strong>. Whoever holds it controls delivery.</p>
         {process.env.NEXT_PUBLIC_MARKET_V1 === "1" && process.env.NEXT_PUBLIC_DOCS_ONLY !== "1" && (
           <p><A href="/native-preview">Transaction inspector</A> · Read contract state and simulate calls without signing.</p>
@@ -56,7 +56,7 @@ const quickstart: Doc = {
     {
       id: "list", title: "Seller · list #2 for 1 ETH",
       body: <>
-        <p>The seller wants at least 0.965 ETH after a 1% application fee and an estimated 2.5% royalty. The Solidity excerpts use contract wallets. To try the flow on Sepolia, substitute an ERC721 you own on that network, its token ID, and your own price and minimum. Here <C>collection</C> is the ERC721 contract, <C>listings</C> is NFTListings and <C>market</C> is the Market that it uses. <A href="/docs/deployments">Check the Sepolia contracts.</A> Read <C>feePolicy.currentFee()</C> and confirm the rate matches the <C>100</C> basis points used here.</p>
+        <p>The seller wants at least 0.965 ETH after a 1% application fee and an estimated 2.5% royalty. The Solidity excerpts use contract wallets. To try the flow on Sepolia, substitute an ERC721 you own on that network, its token ID, and your own price and minimum. Here <C>collection</C> is the ERC721 contract, <C>listings</C> is NFTListings and <C>market</C> is the Market that it uses. <a href="/docs/sepolia-1.1.0.json">Check the Sepolia contracts.</a> Read <C>feePolicy.currentFee()</C> and confirm the rate matches the <C>100</C> basis points used here.</p>
         <Code>{`
 collection.approve(address(listings), 2);
 uint256 id = listings.list(collection, 2, 100, 1 ether, 0.965 ether);

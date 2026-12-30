@@ -1,5 +1,13 @@
 # Status
 
+## Ethereum 1.1.0 preparation · December 30, 2026
+
+[Release and private checks](NATIVE-INTEGRATION.md#ethereum-110) are staged. No live addresses are configured. Public deployment and UI activation remain separate decisions.
+
+On two private Ethereum forks at block 26,744,529, the receipt verifier matched seven deployment calls, ten runtimes, the 1% fee and the intended Income and Rate holder. Production web builds and local Ponder indexing passed. A read-only browser checked the 46-step history, versioned routes, old-version rejection, named search, fee roles, accounts and receipts. The initial version test expected a heading absent from the design. The corrected check found the Income row. The final build used the three-call trial as the first issuance. Mobile and desktop views showed a live Action, 0.00001 ETH credit eligible for delivery and a registered Action excluded from delivery. After execution, the UI showed zero credit, the full payout, an exhausted Action and an unclaimed receipt.
+
+With `CANDIDATE_RUN=1`, 54 web tests, the style check, web build type checking and both indexer type checks passed. The legacy indexer suite initially lacked its submodule in the scratch export. Restoring the pinned local Git revision yielded 14 passes. Its optional separate chain-31337 index fixture was skipped. Fork integrations used real local chain data. The browser blocked external NFT metadata and ABI requests. Live wallet signing, the production holdings provider, finalized public receipts, Docker image and hosted services were not exercised. Docker was unavailable. The default container target remains Sepolia.
+
 ## Sepolia 1.1.0 · December 29, 2026
 
 The [1.1.0 manifest](apps/web/public/docs/sepolia-1.1.0.json) selects the Market at block 12,438,600. [Client setup](NATIVE-INTEGRATION.md#market-110) is opt-in. Existing hosted services and the original deployment are unchanged. These checks cover the local client and indexer.

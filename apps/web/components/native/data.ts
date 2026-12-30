@@ -94,9 +94,9 @@ export const short = (s: string) => (s === zeroAddress ? "" : s.slice(0, 6) + "â
 export function actionLabel(address: Address) {
   const label = demo?.listings.find(item => item.address.toLowerCase() === address.toLowerCase());
   if (label) return label.label;
-  for (const sepolia of releases) {
-    if (CHAIN_ID !== sepolia.chainId) continue;
-    const label = Object.entries(sepolia.contracts).find(([, c]) => c.address.toLowerCase() === address.toLowerCase());
+  for (const release of releases) {
+    if (CHAIN_ID !== release.chainId) continue;
+    const label = Object.entries(release.contracts).find(([, c]) => c.address.toLowerCase() === address.toLowerCase());
     if (label) return label[0];
   }
   return "Action " + short(address);

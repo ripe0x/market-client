@@ -1,9 +1,12 @@
+import { ethereum, rehearsal } from "@/lib/mainnet";
 import sepolia from "@/public/docs/sepolia-1.1.0.json";
 import { CopyAddress } from "../CopyAddress";
 import { A, C, Code, Table, type Doc } from "../ui";
 import styles from "../Docs.module.css";
 
-const { contracts, chainId, marketStartBlock } = sepolia;
+const { contracts, chainId, marketStartBlock } = ethereum ?? sepolia;
+const network = rehearsal ? "Ethereum fork" : ethereum ? "Ethereum mainnet" : "Sepolia";
+const rpc = ethereum ? "https://mainnet.gateway.tenderly.co" : "https://sepolia.gateway.tenderly.co";
 type Name = keyof typeof contracts;
 
 function Addresses({ names }: { names: Name[] }) {
@@ -14,25 +17,27 @@ function Addresses({ names }: { names: Name[] }) {
       <div key={name} className={styles.contract}>
         <div className={styles.contractHead}>
           <strong>{label}</strong>
-          <A href={`https://evm.now/tx/${transactionHash}?chainId=${chainId}`}>Block {blockNumber.toLocaleString("en-US")}</A>
+          {rehearsal ? <span>Fork block {blockNumber}</span> : <A href={`https://evm.now/tx/${transactionHash}?chainId=${chainId}`}>Block {blockNumber.toLocaleString("en-US")}</A>}
           <a href={abi} download aria-label={`Download ${label} ABI`}>ABI</a>
           <CopyAddress name={label} address={address} />
         </div>
-        <A href={`https://evm.now/address/${address}?chainId=${chainId}`}><code>{address}</code></A>
+        {rehearsal ? <code>{address}</code> : <A href={`https://evm.now/address/${address}?chainId=${chainId}`}><code>{address}</code></A>}
       </div>
     );
   });
 }
 
 export const deployment: Doc = {
-  slug: "deployments", group: "Resources", title: "Sepolia contracts",
-  lead: "Market 1.1.0 runs on Ethereum Sepolia. Use chain ID 11155111 and start indexing at block 12,438,600.",
+  slug: "deployments", group: "Resources", title: network + " contracts",
+  lead: rehearsal ? "Private rehearsal only. These contracts have not been deployed to Ethereum mainnet."
+    : `Market 1.1.0 runs on ${network}. Use chain ID ${chainId} and start indexing at block ${marketStartBlock.toLocaleString("en-US")}.`,
   sections: [
     {
       id: "contracts", title: "Market and Payments",
       body: <>
-        <p>Use Market to issue, trade, and exercise units. Call Payments to withdraw ETH credits. The <a href="/docs/sepolia-1.1.0.json">deployment JSON</a> includes all ten addresses, runtime hashes, creation transactions, and ABI paths.</p>
-        <p>The <a href="/docs/sepolia.json">1.0.0 deployment</a> still holds its own orders, receipts and credit. Use a separate index for each Market. A receipt number can exist in both.</p>
+        <p>Use Market to issue, trade, and exercise units. Call Payments to withdraw ETH credits. {!rehearsal && <>The <a href={ethereum ? "/docs/mainnet-1.1.0.json" : "/docs/sepolia-1.1.0.json"}>deployment JSON</a> includes all ten addresses, runtime hashes, creation transactions, and ABI paths.</>}</p>
+        {ethereum ? <p>For testing, use the <a href="/docs/sepolia-1.1.0.json">Sepolia 1.1.0 deployment</a>.</p> :
+        <p>The <a href="/docs/sepolia.json">Sepolia 1.0.0 deployment</a> still holds its own orders, receipts and credit. Use a separate index for each Market. A receipt number can exist in both.</p>}
         <Addresses names={["Market", "Payments", "Action"]} />
         <p>Each issuance has its own Action address. Read <C>market.actionOf(id)</C> and use the Action ABI at that address. Never send assets to the shared implementation.</p>
       </>,
@@ -62,9 +67,9 @@ export const deployment: Doc = {
     {
       id: "links", title: "Verify the deployment",
       body: <>
-        <p>These read-only Foundry commands check the chain, vault, and NFT fee at the block where NFTListings was deployed. Use a Sepolia RPC that serves historical state.</p>
+        <p>These read-only Foundry commands check the chain, vault, and NFT fee at the block where NFTListings was deployed. Use an RPC for {network} that serves historical state.</p>
         <Code lang="shell">{`
-export ETH_RPC_URL=https://sepolia.gateway.tenderly.co
+export ETH_RPC_URL=${rehearsal ? "http://127.0.0.1:PORT" : rpc}
 cast chain-id
 cast call ${contracts.Market.address} \\
   'payments()(address)' --block ${contracts.NFTListings.blockNumber}

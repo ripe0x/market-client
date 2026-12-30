@@ -3,7 +3,8 @@
 import { useAccount } from "wagmi";
 import { actorKey, demo } from "@/lib/localDemo";
 import Link, { useDeployment } from "./MarketLink";
-import { isV110, marketPath, releaseManifest } from "@/lib/marketRelease";
+import { ethereum, rehearsal } from "@/lib/mainnet";
+import { fromManifest, isV110, marketPath, releaseManifest } from "@/lib/marketRelease";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
@@ -37,7 +38,7 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
     if (expanded) input.current?.focus();
   }, [expanded]);
   const router = useRouter();
-  const d = useDeployment();
+  const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
   const byName = d && isV110(d);
   const go = (href: string) => {
     setError("");
@@ -106,9 +107,9 @@ function WalletPicker() {
 
 export function NativeFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.[01]\.0(?=\/|$)/, "") || "/";
-  const d = useDeployment();
+  const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
   const version = d && releaseManifest(d)?.version;
-  const dual = process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL && version && process.env.NEXT_PUBLIC_MARKET_DUAL === "1";
+  const dual = CHAIN_ID === 11155111 && process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL && version && process.env.NEXT_PUBLIC_MARKET_DUAL === "1";
   const other = d && isV110(d) ? "1.0.0" : "1.1.0";
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
   const [panel, setPanel] = useState<"search" | "menu">();
@@ -129,7 +130,9 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       >
         <div className={s.brand}>
           <Logo href={marketPath(d, "/")} />
-          {CHAIN_ID === 11155111 && <span className={s.network}>Sepolia {version}</span>}
+          {(CHAIN_ID === 11155111 || CHAIN_ID === 1) && (
+            <span className={s.network}>{CHAIN_ID === 11155111 ? "Sepolia" : rehearsal ? "Fork" : "Ethereum"}{CHAIN_ID !== 1 || rehearsal ? " " + (version ?? "") : ""}</span>
+          )}
         </div>
         {!docsOnly && (
           <>
@@ -164,7 +167,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
               ))}
               {CHAIN_ID === 11155111 && <Link href="/prints" onNavigate={close} aria-current={path.startsWith("/prints") ? "page" : undefined}>Test NFTs</Link>}
             </nav>
-            {demo ? <WalletPicker /> : <ConnectButton.Custom>
+            {rehearsal ? <span>Read only</span> : demo ? <WalletPicker /> : <ConnectButton.Custom>
               {({ mounted, account, chain, openChainModal, openAccountModal, openConnectModal }) =>
                 !mounted || !account || !chain ? (
                   <Button className={s.accountButton} disabled={!mounted} onClick={openConnectModal}>
@@ -201,7 +204,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
           <>
             {dual && <Link href={"/" + other + (path === "/yours" ? "/yours" : "")}>Market {other} ↗</Link>}
 
-            <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 11155111 ? "Sepolia testnet" : CHAIN_ID === 1 ? "Ethereum" : "Chain " + CHAIN_ID}</span>
+            <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 11155111 ? "Sepolia testnet" : CHAIN_ID === 1 ? (rehearsal ? "Ethereum fork" : "Ethereum") + (version ? " " + version : "") : "Chain " + CHAIN_ID}</span>
           </>
         )}
       </footer>

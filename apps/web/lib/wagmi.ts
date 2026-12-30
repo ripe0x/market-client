@@ -1,3 +1,4 @@
+import { rehearsal } from "./mainnet";
 import { demo, localWallet } from "./localDemo";
 import { createConfig } from "wagmi";
 import { publicRpc } from "./publicRpc";
@@ -46,8 +47,8 @@ const connectors = connectorsForWallets(
 
 export const wagmiConfig = createConfig({
   chains: [chain],
-  connectors: demo ? [localWallet(demo)] : connectors,
-  multiInjectedProviderDiscovery: !demo,
+  connectors: rehearsal ? [] : demo ? [localWallet(demo)] : connectors,
+  multiInjectedProviderDiscovery: !demo && !rehearsal,
   transports: { [chain.id]: publicRpc(CHAIN_ID, rpcUrl, { batch: true }) },
   ssr: true,
 });

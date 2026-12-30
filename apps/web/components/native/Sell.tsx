@@ -35,16 +35,16 @@ function parseSelection(collection: string, tokenId: string): Selection | undefi
 }
 
 function useHoldings(account: Address, deployment: native.NativeDeployment) {
-  const sepolia = deployment.chainId === 11155111;
-  const known = useCollections(!sepolia);
+  const walletWide = deployment.chainId === 1 || deployment.chainId === 11155111;
+  const known = useCollections(!walletWide);
   const query = new URLSearchParams({ owner: account });
-  if (!sepolia) {
+  if (!walletWide) {
     const indexed = known.data?.pages.flatMap(p => p.items.map(i => ({ address: i.collection }))) ?? [];
     for (const address of holdingCollections(indexed).slice(0, 50)) query.append("collection", address);
   }
   return useInfiniteQuery({
     queryKey: ["sell-holdings", deployment.chainId, query.toString()],
-    enabled: sepolia || !known.isLoading || query.has("collection"),
+    enabled: walletWide || !known.isLoading || query.has("collection"),
     staleTime: 15_000,
     retry: false,
     initialPageParam: null as { name: string; value: string } | null,
@@ -243,7 +243,7 @@ function Listing({
           <p className={styles.hint}>Couldn’t load holdings. Enter the contract and NFT ID below.</p>
         )}
         {holdings.isLoading && <p className={styles.hint}>Loading holdings…</p>}
-        {!wallet.size && holdings.isSuccess && (
+        {!wallet.size && holdings.isSuccess && !holdings.hasNextPage && (
           <p className={styles.hint}>No NFTs found{transfers ? " in recent transfers" : ""}. Enter one below.</p>
         )}
         {transfers && !!wallet.size && (

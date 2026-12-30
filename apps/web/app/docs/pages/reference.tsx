@@ -11,7 +11,7 @@ const market: Doc = {
     {
       id: "create", title: "Issue a right",
       body: <>
-        <p>Use the <A href="/docs/deployments#contracts">Sepolia Market address and ABI</A> for all calls on this page.</p>
+        <p>Use the <A href="/docs/deployments#contracts">Market address and ABI for your network</A> for all calls on this page.</p>
         <Fn sig="create(Spec spec, address owner) returns (uint256 id)" who="Issuer">
           <p>Deploy an Action and issue the entire supply to the initial holder. The issuer is the caller. No ETH accompanies creation. The target supplies authority separately. See the <A href="/docs/reference/actions">15 Spec fields</A>.</p>
         </Fn>

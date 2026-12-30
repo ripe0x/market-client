@@ -22,7 +22,7 @@ export const ARTWORK_ADDRESS = process.env.NEXT_PUBLIC_ARTWORK || undefined;
 export const RELEASE_ID = process.env.NEXT_PUBLIC_MARKET_RELEASE || undefined;
 export const LEGACY_MARKET_URL = process.env.NEXT_PUBLIC_LEGACY_MARKET_URL || "https://ripe-market-v1.netlify.app/positions";
 
-/** Seed collections for collection-scoped holdings queries. Sepolia Sell searches the whole wallet. */
+/** Seed collections for collection-scoped holdings queries. Ethereum and Sepolia Sell search the whole wallet. */
 export const SEED_COLLECTIONS = (process.env.NEXT_PUBLIC_COLLECTIONS ?? "").split(",").map((a) => a.trim()).filter(Boolean);
 
 /** Indexed collections plus seeded ones, deduplicated case-insensitively. */

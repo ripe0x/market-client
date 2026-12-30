@@ -1,5 +1,7 @@
 "use client";
 
+import { rehearsal } from "@/lib/mainnet";
+
 import { useSearchParams } from "next/navigation";
 import { demo } from "@/lib/localDemo";
 import Link, { MarketContext, useDeployment } from "./MarketLink";
@@ -29,6 +31,8 @@ function Screen({ path }: { path: string[] }) {
   const { openConnectModal } = useConnectModal();
   const search = useSearchParams().get("name")?.trim();
   const [route = "", key = "", token = ""] = path;
+  if (rehearsal && ["sell", "yours", "positions"].includes(route))
+    return <p className={s.notice}>This fork is read only. <Link href="/actions">Browse Actions</Link></p>;
   if (demo && path.length === 1 && route === "studio") return <Studio studio={demo} />;
   if (CHAIN_ID === 11155111 && route === "prints" && path.length <= 2)
     return <Prints collection={key} />;

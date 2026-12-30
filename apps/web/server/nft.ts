@@ -81,7 +81,7 @@ const transfer = parseAbiItem("event Transfer(address indexed from, address inde
 // A wallet-wide scan uses the indexed recipient across ERC721 contracts. Explicit
 // collection filters keep their original meaning for collection-specific callers.
 async function transfers(owner: Address, collections: Address[], before?: bigint) {
-  if (!collections.length && chainId !== sepolia.chainId) throw new Error("Missing collections for onchain discovery");
+  if (!collections.length && chainId !== 1 && chainId !== sepolia.chainId) throw new Error("Missing collections for onchain discovery");
   const found = new Map<Address, Set<bigint>>();
   if (chainId === 31337) {
     for (const address of collections) {
@@ -169,7 +169,7 @@ export async function ownedTokens(owner: Address, collections: Address[], before
   if (before || !alchemyBase() || collections.length > 45) return scan();
   if (collections.length || chainId !== sepolia.chainId) {
     const result = await indexedHoldings(owner, collections).catch(() => null);
-    return result?.items.length ? result : scan();
+    return result && (result.items.length || result.pageKey) ? result : scan();
   }
   // Include fresh mints before indexing and retain the launch prints on page one.
   const [index, recent] = await Promise.allSettled([indexedHoldings(owner, collections), scan()]);

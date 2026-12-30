@@ -10,6 +10,10 @@ apps/web/public/*
 !apps/web/public/docs/
 apps/web/public/docs/*
 !apps/web/public/docs/sepolia.json
+!apps/web/public/docs/sepolia-1.1.0.json
+!apps/web/data/
+apps/web/data/*
+!apps/web/data/mainnet.json
 **/.netlify
 **/out
 **/cache

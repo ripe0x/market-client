@@ -21,7 +21,7 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
     <>
       <header className={styles.header}>
         <Logo />
-        <Link href="/docs/deployments">Sepolia contracts</Link>
+        <Link href="/docs/deployments">Contracts</Link>
       </header>
       <main className={`page gutter ${styles.shell}`}>
         <Sidebar nav={NAV} />

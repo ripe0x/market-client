@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { fromManifest, isV110, marketPath, marketRoute } from "./marketRelease";
+import { ethereum } from "./mainnet";
 import original from "../public/docs/sepolia.json";
 import current from "../public/docs/sepolia-1.1.0.json";
 
@@ -30,3 +31,28 @@ it("requires exact chain, address and runtime identity for 1.1.0", () => {
   expect(isV110({ ...d, runtimeHash: previous.runtimeHash })).toBe(false);
   expect(isV110({ ...d, chainId: 1 })).toBe(false);
 });
+
+it("refuses unknown versions and unverified chain-one identities", () => {
+  expect(() => marketRoute(d, ["1.2.0", "actions"])).toThrow();
+  for (const path of [[], ["1.1.0"], ["receipt", "1"], ["1.0.0", "actions"]]) {
+    expect(() => marketRoute({ ...d, chainId: 1 }, path)).toThrow();
+  }
+});
+
+// Run this case in the isolated build with a manifest derived from real fork receipts.
+if (ethereum) {
+  const main = fromManifest(ethereum);
+  it("scopes shared versions and unversioned links to the configured Ethereum Market", () => {
+    expect(isV110(main)).toBe(true);
+    for (const resource of ["action", "receipt", "a", "c"]) {
+      const path = [resource, String(1n << 160n)];
+      expect(marketRoute(main, path)).toEqual({ d: main, path });
+      expect(marketRoute(main, ["1.1.0", ...path])).toEqual({ d: main, path });
+      expect(marketPath(main, "/" + path.join("/"))).toBe("/1.1.0/" + path.join("/"));
+      expect(() => marketRoute(main, ["1.0.0", ...path])).toThrow();
+    }
+    expect(() => marketRoute({ ...main, nftListings: d.nftListings }, [])).toThrow();
+    expect(() => marketRoute({ ...main, nftPolicy: d.nftPolicy }, [])).toThrow();
+    expect(() => marketRoute({ ...main, runtimeHash: d.runtimeHash }, [])).toThrow();
+  });
+}

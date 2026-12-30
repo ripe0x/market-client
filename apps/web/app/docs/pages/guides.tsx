@@ -181,7 +181,7 @@ const clients: Doc = {
     {
       id: "read", title: "Read a consistent position",
       body: <>
-        <p>Load the <A href="/docs/deployments">Sepolia deployment and ABIs</A>. Pin the chain, Market, expected runtime hashes, and applicable NFT contracts. Read each group at one block. Use the ABI for each contract you read.</p>
+        <p>Load the <A href="/docs/deployments">deployment and ABIs</A>. Pin the chain, Market, expected runtime hashes, and applicable NFT contracts. Read each group at one block. Use the ABI for each contract you read.</p>
         <Table head={["Question", "Contract reads"]} rows={[
           ["Which Action controls this NFT?", "NFTPolicy.actionForToken, collection.ownerOf, Market.actionOf"],
           ["What can I exercise?", "Action.spec, preview, executionValue, requireAvailable and Market.live, balanceOf"],
@@ -220,7 +220,7 @@ const indexing: Doc = {
     {
       id: "events", title: "Apply logs in order",
       body: <>
-        <p>On Sepolia 1.1.0, start at block <C>12438600</C> for <A href="/docs/deployments#contracts">Market and Payments</A>. Include the <A href="/docs/deployments#roles">Income and Rate</A> issuances at block <C>12438694</C>. Scope records by chain and emitting contract. Keep block hash, transaction position and log index so replaced blocks can be rolled back. Only accept the selected Market and its Payments vault as sources for these events.</p>
+        <p>Start at the <A href="/docs/deployments#contracts">Market creation block for your network</A>. Include the <A href="/docs/deployments#roles">Income and Rate</A> issuances. Scope records by chain and emitting contract. Keep block hash, transaction position and log index so replaced blocks can be rolled back. Only accept the selected Market and its Payments vault as sources for these events.</p>
         <Table head={["Event", "Update"]} rows={[
           ["Created", "Record ID, issuer, initial owner and commitment. Read spec() from actionOf(id)."],
           ["TransferSingle / TransferBatch", "Update ERC1155 holdings and supply, including issuance, burns and receipt claims. Avoid counting Traded as another transfer."],

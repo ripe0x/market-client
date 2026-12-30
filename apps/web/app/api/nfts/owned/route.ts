@@ -6,7 +6,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const owner = q.get("owner") ?? "";
   const addresses = q.getAll("collection");
-  const wallet = process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" && addresses.length === 0;
+  const wallet = ["1", "11155111"].includes(process.env.NEXT_PUBLIC_CHAIN_ID ?? "") && addresses.length === 0;
   const before = q.get("before");
   const pageKey = q.get("pageKey");
   if ((pageKey !== null && (!wallet || before !== null || !validPageKey(pageKey))) ||

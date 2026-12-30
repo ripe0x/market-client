@@ -1,5 +1,7 @@
 "use client";
 
+import { rehearsal } from "@/lib/mainnet";
+
 import { useState } from "react";
 import { parseAbi, parseEventLogs, zeroAddress } from "viem";
 import { native } from "@market/protocol";
@@ -470,7 +472,7 @@ export function Create() {
               The Action calls from its own address. Check the terms before giving it permission.
             </p>
             {listing && !otherHolder && <p>Any buyer can use the Action as soon as it has permission.</p>}
-            {!account ? (
+            {rehearsal ? <p>This fork is read only.</p> : !account ? (
               <Button size="medium" onClick={openConnectModal}>
                 Connect wallet to review
               </Button>

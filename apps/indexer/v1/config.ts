@@ -17,6 +17,10 @@ export const release = native.nativeDeployment(
 export const payments = addr(process.env.V1_PAYMENTS_ADDRESS);
 export const startBlock = Number(process.env.PONDER_START_BLOCK || NaN);
 if (!Number.isSafeInteger(startBlock) || startBlock < 0) throw new Error("Set PONDER_START_BLOCK to the Market creation block");
-export const rpc = release.chainId === 1 ? "https://mainnet.gateway.tenderly.co"
+const fork = process.env.MARKET_MAINNET_FORK_RPC;
+if (fork && (release.chainId !== 1 || process.env.CANDIDATE_RUN !== "1" || process.env.DATABASE_URL ||
+    !/^http:\/\/127\.0\.0\.1:\d+$/.test(fork) || process.env.DATABASE_SCHEMA !== "market_fork_" + startBlock))
+  throw new Error("Fork indexing requires a separate loopback rehearsal");
+export const rpc = release.chainId === 1 ? fork || "https://mainnet.gateway.tenderly.co"
   : process.env.PONDER_RPC_URL || (release.chainId === 31337 ? "http://127.0.0.1:18545" : "");
 if (!rpc) throw new Error("Set PONDER_RPC_URL");

@@ -2,8 +2,9 @@ import type { Address, PublicClient } from "viem";
 import { native } from "@market/protocol";
 import original from "../public/docs/sepolia.json";
 import current from "../public/docs/sepolia-1.1.0.json";
+import { ethereum } from "./mainnet";
 
-export const releases = [current, original];
+export const releases = ethereum ? [ethereum, current, original] : [current, original];
 type Deployment = native.NativeDeployment;
 export function releaseManifest(d: Deployment) {
   return releases.find(({ chainId, contracts }) =>
@@ -11,7 +12,7 @@ export function releaseManifest(d: Deployment) {
     contracts.Market.address.toLowerCase() === d.market.toLowerCase() &&
     contracts.Market.runtimeHash.toLowerCase() === d.runtimeHash.toLowerCase());
 }
-export const isV110 = (d: Deployment) => releaseManifest(d) === current;
+export const isV110 = (d: Deployment) => releaseManifest(d)?.version === "1.1.0";
 
 export function fromManifest({ chainId, contracts: c }: typeof current): Deployment {
   return native.nativeDeployment(String(chainId), c.Market.address, c.Market.runtimeHash, {
@@ -23,14 +24,27 @@ export function fromManifest({ chainId, contracts: c }: typeof current): Deploym
 // Receipt IDs restart at 2^160 on every Market. Old bookmarks must never
 // silently resolve against the new deployment, even if the ID exists there.
 export function marketRoute(configured: Deployment, path: string[]) {
-  const selected = releases.find(m => m.version === path[0]);
-  if (!isV110(configured)) {
-    if (selected && releaseManifest(configured) !== selected)
-      throw new Error("This version is not available on the selected network.");
-    return { d: configured, path: selected ? path.slice(1) : path };
+  const active = releaseManifest(configured);
+  if (configured.chainId === 1) {
+    if (!active) throw new Error("No verified Ethereum deployment matches this Market.");
+    for (const [actual, expected] of [
+      [configured.nftPolicy, active.contracts.NFTPolicy],
+      [configured.nftListings, active.contracts.NFTListings],
+    ] as const) {
+      if (actual?.address.toLowerCase() !== expected.address.toLowerCase() ||
+          actual.runtimeHash.toLowerCase() !== expected.runtimeHash.toLowerCase())
+        throw new Error("NFT contracts do not match the Ethereum release.");
+    }
   }
-  const legacy = selected === original || (!selected && ["receipt","action","a","c"].includes(path[0] ?? ""));
-  return { d: legacy ? fromManifest(original) : configured, path: selected ? path.slice(1) : path };
+  const version = path[0];
+  if (version && /^\d+\.\d+\.\d+$/.test(version)) {
+    if (active?.version === version) return { d: configured, path: path.slice(1) };
+    if (active === current && version === original.version)
+      return { d: fromManifest(original), path: path.slice(1) };
+    throw new Error("This version is not available on the selected network.");
+  }
+  const legacy = active === current && ["receipt", "action", "a", "c"].includes(version ?? "");
+  return { d: legacy ? fromManifest(original) : configured, path };
 }
 
 export function marketPath(d: Deployment | undefined, href: string) {
@@ -54,6 +68,6 @@ export async function knownAction(pub: PublicClient, d: Deployment, to: Address,
 
 export async function otherMarketAction(pub: PublicClient, d: Deployment, to: Address, block: bigint) {
   const selected = releaseManifest(d);
-  const other = selected && releases.find(r => r !== selected && block >= BigInt(r.marketStartBlock));
+  const other = selected && releases.find(r => r.chainId === d.chainId && r !== selected && block >= BigInt(r.marketStartBlock));
   return !!other && native.registeredAction(pub, fromManifest(other), to, block);
 }

@@ -294,7 +294,7 @@ export function Browse({
         <>
           <p className={s.notice + " " + styles.address}>
             {owner}
-            {isV110(d) && process.env.NEXT_PUBLIC_MARKET_DUAL === "1" && (
+            {d.chainId === 11155111 && isV110(d) && process.env.NEXT_PUBLIC_MARKET_DUAL === "1" && (
               <> · <Link href={"/1.0.0/a/" + owner}>Check separate balances on 1.0.0</Link></>
             )}
           </p>

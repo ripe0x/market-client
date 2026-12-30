@@ -1,5 +1,7 @@
 "use client";
 
+import { rehearsal } from "@/lib/mainnet";
+
 import { useEffect, useState } from "react";
 import Link from "./MarketLink";
 import { useAccount } from "wagmi";
@@ -587,7 +589,7 @@ function ActionPanel({
                     </Button>
                   )}
                 </div>
-              ) : (
+              ) : rehearsal ? null : (
                 <Button size="medium" onClick={openConnectModal}>
                   Connect wallet
                 </Button>
