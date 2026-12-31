@@ -1,6 +1,6 @@
 # Market V1 client
 
-The V1 marketplace supports Ethereum 1.1.0, Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49` and the original Sepolia 1.0.0 deployment. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
+The V1 marketplace supports Ethereum 1.1.0 and Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49`. Sepolia 1.0.0 is no longer supported. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
 
 ## Ethereum 1.1.0
 
@@ -29,7 +29,7 @@ In a clean scratch export, pass `--fork-port` to the verifier with the matching 
 
 ## Named Actions on a new Market
 
-Sepolia 1.1.0 supports named issuance. Sepolia 1.0.0 predates it. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The text alone proves nothing about the target or the rights it grants.
+Sepolia 1.1.0 supports named issuance. On a verified Market exposing `actionTextLimits() = (96, 512)`, **Create** accepts an optional name and description. Those limits count UTF-8 bytes. The issuer fixes the text at creation for every unit and resale. The text alone proves nothing about the target or the rights it grants.
 
 ### Who listed the units?
 
@@ -52,12 +52,12 @@ The local Print Studio and two-wallet ColorField browser test below require a Ma
 The [1.1.0 manifest](apps/web/public/docs/sepolia-1.1.0.json) pins Market `0xd54D320866F2127f2b59057f7Db09674fe3B5C46` on chain 11155111 from block 12,438,600. Run these commands from the client root in separate shells with `DATABASE_URL` unset. Keep PGlite data separate from previous deployments and forks.
 
 ```sh
-MARKET_SEPOLIA_VERSION=1.1.0 DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42268
-MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=http://127.0.0.1:42268 node scripts/sepolia.mjs pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3168
+DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42268
+SEPOLIA_INDEXER_URL=http://127.0.0.1:42268 node scripts/sepolia.mjs pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3168
 SEPOLIA_110_READ=1 E2E_BASE_URL=http://127.0.0.1:3168 pnpm --filter @market/web exec playwright test e2e/sepolia-110.spec.ts
 ```
 
-The root opens 1.1.0. New links include the deployment version. Original bare Action, receipt, collection and account links still resolve on 1.0.0. Receipt IDs start at 2^160 on both deployments. Share the full URL. Each Market keeps its own orders, credits and receipts. The launcher defaults to 1.0.0. The hosted 1.0.0 index is retired, so its browse pages have no index.
+The root opens 1.1.0. New links include the deployment version. Original bare Action, receipt, collection and account links still resolve on 1.0.0. Receipt IDs start at 2^160 on both deployments. Share the full URL. Each Market keeps its own orders, credits and receipts. The launcher runs 1.1.0 only. No index serves 1.0.0, so its browse pages don’t work.
 
 The Netlify site `ripe-market-sepolia` builds with `MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=/api/sepolia`. The read-only Next routes replay the two contracts’ logs, verify supply, credit and bid totals against Sepolia, and share a short-lived snapshot. This suits a small test deployment. New instances read from the creation block, so cold starts grow with chain history. For a persistent index, use the independent 1.1.0 Ponder schema `market_sep_12438600` and set its URL in `SEPOLIA_INDEXER_URL`.
 
@@ -75,24 +75,14 @@ Use a fresh disposable fork and its own PGlite directory. The tests transfer fee
 
 ```sh
 anvil --host 127.0.0.1 --port 18752 --chain-id 11155111 --fork-url https://gateway.tenderly.co/public/sepolia --fork-block-number 12438865 --allow-origin http://127.0.0.1:3167 --mnemonic-random --silent
-MARKET_SEPOLIA_VERSION=1.1.0 PGLITE_DIR="$(mktemp -d)" DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs env PONDER_RPC_URL=http://127.0.0.1:18752 pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42271
-MARKET_SEPOLIA_VERSION=1.1.0 NEXT_DIST_DIR=.next-110fork SEPOLIA_INDEXER_URL=http://127.0.0.1:42271 node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18752 RPC_URL=http://127.0.0.1:18752 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3167
+PGLITE_DIR="$(mktemp -d)" DATABASE_SCHEMA=market_sep_12438600 node scripts/sepolia.mjs env PONDER_RPC_URL=http://127.0.0.1:18752 pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42271
+NEXT_DIST_DIR=.next-110fork SEPOLIA_INDEXER_URL=http://127.0.0.1:42271 node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18752 RPC_URL=http://127.0.0.1:18752 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3167
 CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 SEPOLIA_110_UI=1 E2E_BASE_URL=http://127.0.0.1:3167 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --workers=1 --grep 'Sepolia (fork|roles|recovery|vouchers|custody)'
 ```
 
-### Original Market 1.0.0
+### Hosted Sepolia site
 
-[Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs) · [Deployment](apps/web/public/docs/sepolia.json)
-
-The web app and Ponder use `scripts/sepolia.mjs` to read the same deployment. It sets chain 11155111, the Market creation block, contract identities, and public Sepolia RPC. Run the following commands from the client root in separate terminals to read the live chain locally.
-
-```sh
-DATABASE_SCHEMA=market_sep_12363364 node scripts/sepolia.mjs pnpm --filter @market/indexer start:v1 --hostname 127.0.0.1 --port 42234
-```
-
-```sh
-SEPOLIA_INDEXER_URL=http://127.0.0.1:42234 node scripts/sepolia.mjs pnpm --filter @market/web dev
-```
+[Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs)
 
 Use a clean shell without a database URL for local PGlite. Netlify builds the interactive app for site `ripe-market-sepolia`. The production documentation project `ripe-market-v1` stays docs-only. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. Keep all RPC URLs on Tenderly.
 
@@ -108,24 +98,6 @@ Use a clean shell without a database URL for local PGlite. Netlify builds the in
 If the first indexed lookup fails or no key is configured, Sell checks incoming ERC721 transfers and current ownership through Tenderly. The first scan covers the latest 1,200 blocks and up to 1,200 blocks from Market creation. **Search older transfers** reads another window. Each scan considers up to 48 candidates and may miss others in the same block. A failed later index page can be retried without losing loaded NFTs. Manual entry works independently.
 
 **Listings** and **Offers** show current orders. **Actions** includes spent and expired Actions by default. Select **Live only** for outstanding, unexpired Actions. **Activity** reports the number of indexed events and distinct transactions loaded so far. It covers Market and Payments events, so independent NFT approvals and contract deployments without these events do not appear.
-
-Run the read-only browser checks against a running Sepolia build with `SEPOLIA_READ_UI=1 E2E_BASE_URL=http://127.0.0.1:3119 pnpm --filter @market/web exec playwright test e2e/sepolia-read.spec.ts --workers=1`. Set the base URL to the actual server. The checks use the public deployment and its recorded history.
-
-### Rehearse a 1.0.0 sale privately
-
-Use a fresh Anvil fork with disposable accounts. The following commands use three terminals. The browser and wallet both use the fork for all contract interactions. The hosted indexer supplies historical discovery only. This check opens private orders and receipts by ID.
-
-```sh
-anvil --fork-url https://sepolia.gateway.tenderly.co --chain-id 11155111 --port 18688 --host 127.0.0.1 --mnemonic-random --silent
-```
-
-```sh
-node scripts/sepolia.mjs env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18688 RPC_URL=http://127.0.0.1:18688 pnpm --filter @market/web exec next dev --hostname 127.0.0.1 --port 3121
-```
-
-```sh
-CANDIDATE_RUN=1 SEPOLIA_FORK_UI=1 E2E_BASE_URL=http://127.0.0.1:3121 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --project=desktop --grep 'Sepolia fork'
-```
 
 ## Select a deployment
 
