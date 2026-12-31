@@ -187,7 +187,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       <main className="page">{children}</main>
       <footer className={s.bottom}>
         <nav aria-label="More" className={s.footerLinks}>
-          {!docsOnly && <Link href="/help">How it works</Link>}
+          {!docsOnly && <Link href="/help">About Market</Link>}
           <Link href="/docs">Market docs</Link>
           {!docsOnly && <Link href="/activity">Activity</Link>}
           {!docsOnly && CHAIN_ID === 11155111 && <Link href="/prints">Test NFTs</Link>}

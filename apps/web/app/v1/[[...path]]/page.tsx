@@ -6,7 +6,7 @@ import { sharedAction } from "@/server/share";
 const site = process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" ? "Market · Sepolia" : "Market";
 const titles: Record<string, string> = {
   offers: "Offers", collections: "Collections", activity: "Activity", sell: "Sell", create: "New Action",
-  account: "Account", yours: "Account", positions: "Account", help: "How it works", faq: "How it works", search: "Search",
+  account: "Account", yours: "Account", positions: "Account", help: "About Market", faq: "About Market", search: "Search",
   receipt: "Receipt", prints: "Test NFTs", c: "Collection", a: "Account", lookup: "Search",
 };
 type Props = { params: Promise<{ path?: string[] }> };

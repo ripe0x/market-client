@@ -78,7 +78,7 @@ function Title({ active }: { active: string }) {
         <h1 className={s.title}>{shows.find(([key]) => key === active)?.[3] ?? "Listings"}</h1>
         {active === "listings" && <p className={s.intro}>
           Buy and sell NFTs and Actions on Ethereum. An Action lets whoever holds it make one specific contract call,
-          like minting a print or changing a setting. <Link href="/help">How it works</Link>
+          like minting a print or changing a setting. <Link href="/help">About Market</Link>
         </p>}
       </div>
     </Hero>

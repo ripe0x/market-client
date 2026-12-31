@@ -217,7 +217,7 @@ test("Sepolia 1.1.0 · browse by total, return, sell and get help", async ({ pag
   await page.getByRole("link", { name: "Create an Action" }).click();
   await expect(page.getByLabel("Price per unit (ETH)")).toBeVisible();
   await fit(page);
-  await page.getByRole("link", { name: "How it works" }).click();
+  await page.getByRole("link", { name: "About Market" }).click();
   await expect(page.getByRole("heading", { name: "Get paid" })).toBeVisible();
   await fit(page);
 });
