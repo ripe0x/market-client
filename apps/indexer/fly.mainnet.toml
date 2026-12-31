@@ -29,6 +29,11 @@ primary_region = "iad"
 [[restart]]
   policy = "always"
 
+# Fly collects these for the alerts in alerts.yaml.
+[metrics]
+  port = 42069
+  path = "/metrics"
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"

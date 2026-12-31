@@ -1,0 +1,52 @@
+# Prometheus rules for the mainnet index. Setup: ALERTS.md.
+groups:
+  - name: market-mainnet-index
+    interval: 1m
+    rules:
+      - alert: IndexHeadStalled
+        expr: time() - max(ponder_indexing_timestamp{app="market-indexer-mainnet"}) > 300
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: Mainnet index is more than 5 minutes behind
+          description: The site is showing old data. Check the database alerts first, then the indexer logs.
+
+      - alert: IndexerNotReporting
+        expr: absent(ponder_indexing_timestamp{app="market-indexer-mainnet"})
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Mainnet indexer is not reporting
+          description: The indexer is stopped or restarting repeatedly. Browsing is probably down.
+
+      - alert: DatabaseNotReporting
+        expr: absent(pg_stat_activity_count{app="market-indexer-sepolia-db"})
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: Mainnet index database is not responding
+          description: Postgres stopped answering its own metrics queries. This was the first sign of the December 2026 outages.
+
+      - alert: DatabaseMemoryLow
+        expr: min(fly_instance_memory_mem_available{app="market-indexer-sepolia-db"} / fly_instance_memory_mem_total{app="market-indexer-sepolia-db"}) < 0.15
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Database has less than 15% memory available
+          description: On the 1 GB machine this is about 145 MB. Find what is using memory before it stalls.
+
+      - alert: DatabaseReadingHeavily
+        expr: sum(rate(fly_instance_disk_sectors_read{app="market-indexer-sepolia-db"}[2m])) * 512 / 1048576 > 10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Database has read over 10 MB/s from disk for 5 minutes
+          description: Normal is near zero. Sustained reads with low memory mean the server is running out of memory.
+
+      - alert: DatabaseDiskFilling
+        expr: 100 * max(1 - fly_instance_filesystem_blocks_avail{app="market-indexer-sepolia-db",mount="/data"} / fly_instance_filesystem_blocks{app="market-indexer-sepolia-db",mount="/data"}) > 70
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Database disk is over 70% full
+          description: Extend the volume before it fills. It can be extended but not reduced.
