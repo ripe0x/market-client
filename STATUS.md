@@ -2,7 +2,7 @@
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
-**Why Market is, tightened.** Five short paragraphs: permission made tradable, the background color edit, the called contract decides and only the holder uses, contracts can read a listing, then buy and use an Action in one transaction, and an unchangeable core anyone can build on. Type and style checks, 62 web tests and the live read only suite passed. The fork suite wasn't rerun for this copy only change.
+**Why Market is, tightened.** Five short paragraphs: permission made tradable, one background color change the buyer can make, keep or sell, the called contract decides and only the holder uses, contracts can read, buy and use like the CryptoPunks market, and an unchangeable core anyone can build on. Type and style checks, 62 web tests and the live read only suite passed. The fork suite wasn't rerun for this copy only change.
 
 **About Market.** How it works is now About Market, in the footer, the home intro and the page title, at the same /help address. It opens with Why Market is, drawn from the posted Market thread: owning something and being allowed to do something are separated, the background color edit that can be held and resold without changing the artwork, each Action's own address and the target's control, contracts reading and buying like the CryptoPunks market, and the unchangeable core with no administrator or approval for new kinds of Action. Type and style checks, 62 web tests and all 20 private Sepolia fork checks passed on a fresh fork. The read only check that follows the footer link now looks for About Market.
 
