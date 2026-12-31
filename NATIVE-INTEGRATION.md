@@ -9,7 +9,7 @@ The production site stays in docs-only mode. The tracked [Ethereum release file]
 After a separately authorized contract deployment, use the reviewed plan and public journal from the contracts repository. With Web3.py 7 installed, run the read-only verifier from the client root. It reads Ethereum through `https://mainnet.gateway.tenderly.co`.
 
 ```sh
-R="$MARKET_REPO/broadcast/market-1.1.0/mainnet-4db0738-ea194"
+R="$MARKET_REPO/broadcast/market-1.1.0/mainnet-4db0738-ea194-4329"
 python3 -EPB scripts/verify-mainnet.py "$R/unsigned-plan.json" "$R/mainnet"
 ```
 

@@ -9,8 +9,9 @@ import requests
 from web3 import Web3
 
 RPC = "https://mainnet.gateway.tenderly.co"
-PLAN_HASH = "12257e39a0b89c4eaca8eb7f591da2ad4c92df17ffcbc466288186a22df52844"
+PLAN_HASH = "b7bab49738aa360b8771a09cd7d7a936581e7d58b6835bb58a053f17f9d5eb25"
 REHEARSAL_BLOCKS = {
+    26747335: "b17f87b2af32047654e4da8dfa3d29590688df2b8b7a906781eab16cc8c73ef7",
     26744529: "52f5ca3b33737693b1c9de666d862c5a98fde5a037bbaf97829da14e2acc3ed9",
     26744910: "2107923a73e4ce333bb35d6b9f874f47c60e2d99e604e6500af015c71a2e327f",
 }
