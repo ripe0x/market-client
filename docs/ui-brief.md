@@ -19,4 +19,4 @@ Never drop a capability while simplifying.
 | Account | One inventory with listing as a state. Things that need the owner come first. No tabs and no large Advanced menu. | Done, on Sepolia. Urgent items only sort within loaded pages |
 | Cancel | Canceling an NFT listing returns the NFT by default. Keeping it in Market is a separate choice. | Done |
 | Offers and history | Handled in context. Market activity lives in the footer. | Done, on Sepolia. Receipts are listed under the activity of the Action that issued them, with Claim for the holder |
-| Every state | Browse without connecting. No raw errors. Show the verified result after a transaction. | Partly. Rechecked disconnected, empty search, empty account, wallet rejection and throttling. Index outage and uncertain submission were last checked in an earlier pass |
+| Every state | Browse without connecting. No raw errors. Show the verified result after a transaction. | Done, on Sepolia. Rechecked disconnected, empty search, empty account, wallet rejection, throttling, an index that is down or hung, a lost transaction and a wallet that errors after sending |

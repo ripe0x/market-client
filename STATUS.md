@@ -2,6 +2,10 @@
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
+**Outage and uncertain submission.** Sell now says when the index is unavailable, with Retry, instead of silently dropping NFTs and Actions already in Market. On a fresh fork the index was blocked and then hung in the browser: home, search, item activity, account and Sell each showed the outage and recovered without a reload. A wallet that returned a hash that never landed left the review on Confirming with a link to the transaction and no second send. A wallet that broadcast and then errored showed Your wallet didn’t confirm whether this was sent, offered no retry, and the refreshed item showed it used.
+
+Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile on a fresh fork at block 12,438,865.
+
 **NFTs outside Market.** A link to an NFT that isn't in Market opens the item layout instead of a one row list: artwork, collection, Not in Market, the current owner, Sell this NFT for the owner, and Earlier in Market for past items with their history and receipts. Links to NFTs in Market still go straight to the Action.
 
 Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile on a fresh fork at block 12,438,865. Screenshots covered owner, visitor and a token that doesn't exist. The phone gutter fix came after the fork run and was checked by screenshot.

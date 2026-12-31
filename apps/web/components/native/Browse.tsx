@@ -25,7 +25,7 @@ import itemStyles from "./Action.module.css";
 
 type IndexQuery = ReturnType<typeof useBook> | ReturnType<typeof useCollections>;
 
-function IndexError({ q }: { q: IndexQuery }) {
+export function IndexError({ q }: { q: IndexQuery }) {
   const down = unavailable(q);
   if (!down && (!q.error || q.isFetchNextPageError)) return null;
   return (

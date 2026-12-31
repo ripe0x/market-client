@@ -10,6 +10,7 @@ import { native, shortAddress } from "@market/protocol";
 import { Button, Hero, TokenMedia } from "@/components/ui";
 import { marketPath } from "@/lib/marketRelease";
 import { Create } from "./Create";
+import { IndexError } from "./Browse";
 import { ShareListing } from "./ShareListing";
 import marketStyles from "./Market.module.css";
 import { hrefFor, useBook, useCollections, useToken, type Item } from "./data";
@@ -278,6 +279,8 @@ function Listing({
           <h2 className={styles.heading}>Your NFTs</h2>
           {!!chosen.length && <span className={form.muted}>{chosen.length} selected</span>}
         </div>
+        {/* Without the index, NFTs and Actions already in Market would vanish from the picker. */}
+        <IndexError q={market} />
         {holdings.isError && !holdings.isFetchNextPageError && (
           <p className={styles.hint}>Couldn’t load your NFTs. Enter one below.</p>
         )}
