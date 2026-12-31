@@ -217,13 +217,14 @@ function ItemReceipts({ id }: { id: string }) {
 }
 
 // Each section has its own cursor. A holdings filter must not reset receipt or activity pages.
-function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
+// When the inventory already reports an outage, these sections stay quiet until they have data.
+function AccountHistory({ owner, me, quiet }: { owner: Address; me: boolean; quiet: boolean }) {
   const claims = useBook({ account: owner }, "receipts");
   const events = useBook({ account: owner }, "activity");
   const receipts = claims.data?.pages.flatMap(p => p.receipts) ?? [];
   return (
     <>
-      {(receipts.length > 0 || claims.error || unavailable(claims) || claims.hasNextPage) && <h2 className={s.section}>Collectible receipts</h2>}
+      {(receipts.length > 0 || (!quiet && (claims.error || unavailable(claims))) || claims.hasNextPage) && <h2 className={s.section}>Collectible receipts</h2>}
       {receipts.map((r) => (
         <div key={r.id} className={s.line}>
           <Link className={s.minor} href={hrefFor(r.id)} title={"Receipt #" + r.id}>
@@ -234,13 +235,13 @@ function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
           {me && !r.claimed && isAddressEqual(r.holder, owner) && <Claim id={BigInt(r.id)} />}
         </div>
       ))}
-      {claims.isPending && !unavailable(claims) && <p className={s.notice}>Loading…</p>}
-      <IndexError q={claims} />
+      {claims.isPending && !unavailable(claims) && !quiet && <p className={s.notice}>Loading…</p>}
+      {!quiet && <IndexError q={claims} />}
       <Pager q={claims} label="Load more receipts" />
-      {(events.data?.pages.some(p => p.activity.length) || events.error || unavailable(events) || events.hasNextPage) && (
+      {(events.data?.pages.some(p => p.activity.length) || (!quiet && (events.error || unavailable(events))) || events.hasNextPage) && (
         <>
           <h2 className={s.section}>Activity</h2>
-          <IndexError q={events} />
+          {!quiet && <IndexError q={events} />}
           {events.data && <History pages={events.data.pages} owner={owner} />}
         </>
       )}
@@ -398,7 +399,7 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
         <Deposit owner={owner} />
         <Transfers />
       </>}
-      {owner && !selling && <AccountHistory owner={owner} me={me} />}
+      {owner && !selling && <AccountHistory owner={owner} me={me} quiet={!q.data && (!!q.error || unavailable(q))} />}
     </>
   );
 }

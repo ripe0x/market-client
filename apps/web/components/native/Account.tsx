@@ -244,7 +244,8 @@ export function Credits({ owner, portfolio, indexedCredit, filter, onFilter, sta
           Withdraw {amount(balance)} to my wallet
         </Button>
       )}
-      {(stale || creditChanged) && <p role="alert" className={styles.note}>Offers and holdings below may be out of date.</p>}
+      {/* An index outage is reported once, below. */}
+      {!stale && creditChanged && <p role="alert" className={styles.note}>Offers and holdings below may be out of date.</p>}
       {portfolio && release && !stale && (
         <p className={styles.note}>
           {amount(portfolio.releaseWei)} of your offers can’t fill. Cancel them to get the ETH back.{" "}

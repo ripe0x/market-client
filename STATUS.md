@@ -2,6 +2,8 @@
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
+**Account outage notice.** With the index down, the account page says Market data is temporarily unavailable once, under the balance, instead of three times plus an out of date note. Receipts and activity reappear when their data loads. Checked by screenshot on desktop and mobile. Type and style checks, 62 web tests and all 20 private Sepolia fork checks passed on a fresh fork.
+
 **Outage and uncertain submission.** Sell now says when the index is unavailable, with Retry, instead of silently dropping NFTs and Actions already in Market. On a fresh fork the index was blocked and then hung in the browser: home, search, item activity, account and Sell each showed the outage and recovered without a reload. A wallet that returned a hash that never landed left the review on Confirming with a link to the transaction and no second send. A wallet that broadcast and then errored showed Your wallet didn’t confirm whether this was sent, offered no retry, and the refreshed item showed it used.
 
 Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile on a fresh fork at block 12,438,865.
