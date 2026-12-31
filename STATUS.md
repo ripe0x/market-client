@@ -2,6 +2,10 @@
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
+**NFTs outside Market.** A link to an NFT that isn't in Market opens the item layout instead of a one row list: artwork, collection, Not in Market, the current owner, Sell this NFT for the owner, and Earlier in Market for past items with their history and receipts. Links to NFTs in Market still go straight to the Action.
+
+Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile on a fresh fork at block 12,438,865. Screenshots covered owner, visitor and a token that doesn't exist. The phone gutter fix came after the fork run and was checked by screenshot.
+
 **Item and history pass.** The item page hides All listings and offers when it would only repeat the price and offer above it. A delivered NFT says Delivered and This NFT has left Market, names its current owner, and gives the owner a Sell link that opens the listing form. History says collected for NFTs instead of used, shortens receipt numbers, and lists an Action's receipts under its activity with Claim for the holder.
 
 Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile on a fresh fork at block 12,438,865. Screenshots covered the item page as owner and visitor, a delivered NFT, item activity, an empty search, an empty account and a rejected wallet request. On a fork left idle the review can report that the time limit changed, because the fork's clock runs ahead of its last block. Mining a block cleared it. Live Sepolia mines every 12 seconds.

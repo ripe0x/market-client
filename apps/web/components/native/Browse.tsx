@@ -3,11 +3,11 @@
 import Link from "./MarketLink";
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { rememberIntent, type TradeIntent } from "./tradeIntent";
+import { backTo, rememberIntent, type TradeIntent } from "./tradeIntent";
 import { useAccount } from "wagmi";
 import { useAccountModal } from "@rainbow-me/rainbowkit";
 import { useQuery } from "@tanstack/react-query";
-import { type Address, isAddressEqual } from "viem";
+import { type Address, erc721Abi, isAddressEqual } from "viem";
 import { native } from "@market/protocol";
 import { Button, Hero, TokenMedia, Toolbar } from "@/components/ui";
 import { marketView } from "@/lib/marketView";
@@ -21,6 +21,7 @@ import { expiry } from "./Trade";
 import { actionLabel, unavailable, useBook, useToken, useCollections, amount, short, hrefFor, type Item } from "./data";
 import s from "./Market.module.css";
 import styles from "./Discovery.module.css";
+import itemStyles from "./Action.module.css";
 
 type IndexQuery = ReturnType<typeof useBook> | ReturnType<typeof useCollections>;
 
@@ -420,6 +421,61 @@ export function Token({ collection, tokenId }: { collection: Address; tokenId: s
   if (q.isPending || id) return <div className={s.notice}>Loading…</div>;
   return <>
     {q.error && <p role="alert" className={s.notice}>Couldn’t check whether this NFT is in Market. <button className={s.minor} onClick={() => q.refetch()}>Retry</button></p>}
-    <Browse section="collection" collection={collection} tokenId={tokenId} />
+    <div className="gutter"><OutsideNFT collection={collection} tokenId={tokenId} /></div>
   </>;
+}
+
+// The item page for an NFT that isn't in Market: what it is, who owns it, how to sell it.
+function OutsideNFT({ collection, tokenId }: { collection: Address; tokenId: string }) {
+  const { d, pub, account } = useMarket();
+  const back = backTo(useSearchParams().get("from"));
+  const meta = useToken(collection, tokenId);
+  const collectionMeta = useToken(collection, null).data;
+  const holder = useQuery({
+    queryKey: ["market-v1", "nft-owner", d.chainId, collection, tokenId],
+    queryFn: () => pub.readContract({ address: collection, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(tokenId)] }),
+    staleTime: 60_000,
+    retry: false,
+  });
+  // Earlier Market items for this NFT keep their history and receipts.
+  const past = (useBook({ collection, tokenId }, "items", false).data?.pages.flatMap(p => p.items) ?? []);
+  const title = meta.data?.name || "NFT #" + tokenId;
+  const owned = !!account && !!holder.data && isAddressEqual(holder.data, account);
+  const sell = marketPath(d, "/sell?nft=" + collection + "&id=" + tokenId);
+  const here = "/c/" + collection + "/" + tokenId;
+  return (
+    <article className={itemStyles.wrap}>
+      <Link className={itemStyles.back} href={back}>{back === "/" ? "← Listings" : "← Back"}</Link>
+      <div className={itemStyles.layout}>
+        <div className={itemStyles.stack}>
+          {meta.data?.image ? <TokenMedia natural src={meta.data.image} alt={title} />
+            : !meta.isLoading && <p>NFT image unavailable</p>}
+          <p className={itemStyles.mono}>
+            <Link href={"/c/" + collection} title={collection}><bdi>{collectionMeta?.name || "Collection"}</bdi> · {short(collection)}</Link>
+            {" · "}#{tokenId}
+          </p>
+        </div>
+        <div className={itemStyles.stack}>
+          <div className={itemStyles.intro}>
+            <div className={itemStyles.kicker}>Not in Market</div>
+            <h1><bdi>{title}</bdi></h1>
+          </div>
+          {holder.data && !owned && (
+            <p className={itemStyles.hint}>Owner · <Link href={"/a/" + holder.data}>{short(holder.data)}</Link></p>
+          )}
+          {(owned || (!!account && holder.isError)) && (
+            <div className={itemStyles.actions}>
+              <Button size="medium" href={sell}>Sell this NFT</Button>
+            </div>
+          )}
+        </div>
+      </div>
+      {past.length > 0 && (
+        <details className={itemStyles.fold}>
+          <summary>Earlier in Market</summary>
+          {past.map(i => <Position key={i.id} item={i} section="collection" mine={false} from={here} selling={false} show="" />)}
+        </details>
+      )}
+    </article>
+  );
 }

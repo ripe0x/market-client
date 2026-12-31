@@ -11,7 +11,7 @@ Never drop a capability while simplifying.
 | Header | Logo, search, Browse, Sell and the connected wallet. Browse was added because the logo alone hid the way back to listings. No hamburger. The wallet opens the account, with disconnect there. "Yours" appears nowhere. | Done, on Sepolia |
 | Home | One mixed list of live listings. No Listings / Offers / Collections tabs. No Table / Grid switch. Offers, collections, unlisted and past items stay reachable through small filters. | Done, on Sepolia |
 | Search | Keeps the query. Uses the same rows, artwork and prices as home. | Done, on Sepolia |
-| Item | One item page from every link, showing outcome, price, expiry and the next action. | Partly, on Sepolia. All listings and offers only appears when it adds to the price and offer shown. A delivered NFT says so and names its owner, with Sell for the owner. A link to an NFT that was never in Market, or has left it, still opens a one row lookup list |
+| Item | One item page from every link, showing outcome, price, expiry and the next action. | Done, on Sepolia. All listings and offers only appears when it adds to the price and offer shown. A delivered NFT says so and names its owner, with Sell for the owner. An NFT outside Market opens the same item layout with its owner, Sell for the owner and its earlier Market items |
 | Buy and use | Relevant choices with a live total, then one review. | Done |
 | Sell | One picker showing each NFT as itself, plus Create an Action. | Done, on Sepolia. NFTs and Actions already in Market share the picker and open their item page |
 | NFT listing | Price, then what the seller receives. Quotes refresh by themselves. | Done |
