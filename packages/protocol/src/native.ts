@@ -77,6 +77,7 @@ export type NativeDeployment = { chainId: number; market: Address; runtimeHash: 
 export type NativeCall = { chainId: number; to: Address; account: Address; data: Hex; value: bigint; blockNumber: bigint; destination?:"payments"|"nftListings" };
 const MAX_UINT256 = (1n << 256n) - 1n;
 const MAX_UINT160 = (1n << 160n) - 1n;
+const MAX_UINT128 = (1n << 128n) - 1n;
 const MAX_UINT64 = (1n << 64n) - 1n;
 const ZERO = "0x0000000000000000000000000000000000000000";
 export function uintText(input: string, max = MAX_UINT256): bigint {
@@ -211,6 +212,28 @@ export async function simulateNative(pub:PublicClient,d:NativeDeployment,call:Na
   // observation, not a guaranteed sufficient limit for later settlement.
   const gas=await pub.estimateGas(request);
   return {blockNumber,result:result.data??"0x",estimatedGas:gas};
+}
+
+/**
+ * Create the reviewed Action and use one unit in a single simulated block. Nothing is sent.
+ * A pass covers only the sampled inputs at this block. "unknown" means the test itself could not run.
+ */
+export async function testNativeUse(pub:PublicClient,input:{create:NativeCall;id:bigint;owner:Address;spec:NativeSpec;blockNumber:bigint}):Promise<"works"|"fails"|"unknown"> {
+  const {create,id,owner,spec}=input;
+  // The holder picks the number. One acceptable value is enough, so try both ends of a finite range.
+  const numbers=spec.maxNumber===spec.minNumber||spec.maxNumber===MAX_UINT256?[spec.minNumber]:[spec.minNumber,spec.maxNumber];
+  const uses=numbers.map(number=>({account:owner,to:create.to,value:spec.valuePerUnit,
+    data:encodeFunctionData({abi:nativeMarketAbi,functionName:"execute",args:[id,1n,owner,number]})}));
+  try {
+    const [block]=await pub.simulateBlocks({blockNumber:input.blockNumber,blocks:[{
+      // The holder's ETH is the buyer's concern. Test the call itself.
+      stateOverrides:[{address:owner,balance:MAX_UINT128}],
+      calls:[{account:create.account,to:create.to,data:create.data,value:create.value},...uses],
+    }]});
+    const [created,...results]=block!.calls;
+    if(created?.status!=="success"||results.length!==uses.length)return "unknown";
+    return results.some(r=>r.status==="success")?"works":"fails";
+  } catch { return "unknown"; }
 }
 
 export type NativeSpec=NativeInspection["spec"];

@@ -37,7 +37,8 @@ at this step. If removing it changes nothing, remove it.
 | You receive | expected seller net |
 | Cancel listing | remove listing |
 
-Existing screens still use some of the old words. Change them when you touch the
+`pnpm --filter @market/web lint:styles` also rejects the retired words in
+`apps/web/lib/words.ts`. Existing screens still use some of the old words. Change them when you touch the
 screen. Protocol terms are fine in docs, Technical details and the transaction inspector.
 
 ## Before merging a UI change

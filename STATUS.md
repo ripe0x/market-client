@@ -8,7 +8,11 @@ Local branch `claude/copy-review`, based on `c9028ef`. Not pushed or deployed. `
 - **Index outages.** The first failed read shows that data is unavailable. The page keeps retrying without returning to a loading message.
 - **Accuracy.** Help says the creator writes the description. Buying to use later says the units are kept if a use fails.
 
+- **New Action.** Review now simulates creating the Action and using one unit in the same block, with nothing sent. If the use fails, the default becomes creating without a listing and selling takes an explicit List anyway. If the test can't run, the review says so. A pass covers sampled inputs at that block, so the review never presents it as a guarantee.
+
 Checks: web type check, style check and 62 web tests. All 16 private Sepolia fork checks passed on desktop and mobile at block 12,438,865, then the test NFT flow ran again after a final fix to its error handling. A hung index was simulated in a browser. The local protocol suite that asserts the two labels was updated but not run. No public transaction was sent.
+
+The New Action test was added after that run. The listing, setup and voucher fork checks passed again on desktop and mobile, including a new check for a missing function, the switch to an unlisted Action and an unavailable test. A missing function was also caught against public Sepolia. The older chain 31337 creation check was updated for List anyway but not run.
 
 # Sepolia marketplace UI · December 31, 2026
 

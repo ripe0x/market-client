@@ -952,7 +952,9 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await expect(page.getByLabel("Action name")).toHaveValue(name);
   await expect(functions).toHaveValue("function paint(uint24 next)");
   await button(page, "Review listing").click();
-  await button(page, "List Action").click();
+  // The artist appoints the Action only after it exists.
+  await expect(page.getByRole("alert").filter({ hasText: "This call currently fails" })).toBeVisible();
+  await button(page, "List anyway").click();
   const link = page.getByRole("link", { name: "View listing" });
   await expect(link).toBeVisible();
   const path = (await link.getAttribute("href"))!;
@@ -1396,6 +1398,8 @@ test("Sepolia listing · sell a named Action with one confirmation", async ({ pa
   await button(page, "Review listing").click();
   await expect(page.getByText("0.0006 ETH per unit before gas", { exact: true })).toBeVisible();
   await expect(page.getByText("0.0001 ETH if all sell. No deductions.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/This call currently fails|Couldn’t test this call/)).toHaveCount(0);
+  await expect(button(page, "Create without listing")).toHaveCount(0);
   await capture(page, "action-listing-review");
   const before = await pub.getTransactionCount({ address: seller });
   await button(page, "List Action").click();
@@ -1465,6 +1469,63 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
     expect(await owner(i)).toBe(buyer);
   }
   expect((await credit(seller)) - initial).toBe(parseEther("0.01782"));
+});
+
+test("Sepolia listing · warn before publishing a call that fails", async ({ page, baseURL, request }) => {
+  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
+  const [seller] = await wallet.getAddresses();
+  if (!seller) throw new Error("Disposable seller required");
+  await inject(page, [seller], url);
+  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await page.getByLabel("Target contract").fill(getAddress(c.Payments.address));
+  const fn = page.getByLabel("Function declaration");
+  const warning = page.getByRole("alert").filter({ hasText: "This call currently fails" });
+  const price = page.getByLabel("Price per unit (ETH)");
+  // Payments has no such function.
+  await fn.fill("function mint(address to, uint256 quantity)");
+  await page.getByLabel("Source").first().selectOption("Beneficiary");
+  await page.getByLabel("Source").nth(1).selectOption("Units");
+  await price.fill("0.0001");
+  await button(page, "Review listing").click();
+  await expect(warning).toContainText("buyers couldn’t use it");
+  await expect(button(page, "List anyway")).toBeEnabled();
+  await expect(button(page, "List Action")).toHaveCount(0);
+  await capture(page, "failing-call-review");
+  // The recommended path must drop the sale, not only its label.
+  const before = await pub.getTransactionCount({ address: seller });
+  await button(page, "Create without listing").click();
+  await expect(page.getByRole("heading", { name: "Review Action" })).toBeVisible();
+  await expect(warning).toContainText("can’t be used yet");
+  await expect(button(page, "List anyway")).toHaveCount(0);
+  await button(page, "Create Action").click();
+  const link = page.getByRole("link", { name: "View Action", exact: true });
+  await expect(link).toBeVisible();
+  expect(await pub.getTransactionCount({ address: seller })).toBe(before + 1);
+  const id = BigInt((await link.getAttribute("href"))!.split("/").at(-1)!);
+  expect(await pub.readContract({ ...market, functionName: "balanceOf", args: [seller, id] })).toBe(1n);
+  expect((await pub.readContract({ ...market, functionName: "askOf", args: [id, seller] })).quantity).toBe(0n);
+
+  // A range passes when either end works. A bool is encoded as 0 or 1.
+  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await page.getByLabel("Target contract").fill(market.address);
+  await fn.fill("function setApprovalForAll(address operator, bool approved)");
+  await page.getByLabel("Source").first().selectOption("Beneficiary");
+  await page.getByLabel("Source").nth(1).selectOption("Number");
+  await price.fill("0.0001");
+  await button(page, "Review listing").click();
+  await expect(button(page, "List Action")).toBeVisible();
+  await expect(warning).toHaveCount(0);
+
+  // The test service can be unavailable without blocking or approving the listing.
+  await page.route("http://127.0.0.1:18752/**", async (route) => {
+    if (route.request().postData()?.includes("eth_simulateV1")) return route.abort("connectionfailed");
+    await route.continue();
+  });
+  await button(page, "Back").click();
+  await button(page, "Review listing").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn’t test this call" })).toBeVisible();
+  await expect(button(page, "List Action")).toBeEnabled();
 });
 
 test("Sepolia setup · issue privately, list from Your Actions, edit and buy and use", async ({ page, baseURL, request }) => {

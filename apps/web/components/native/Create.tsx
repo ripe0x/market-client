@@ -30,6 +30,7 @@ type Issue = {
   gas: bigint;
   prepared: bigint;
   simulated: bigint;
+  use: Awaited<ReturnType<typeof native.testNativeUse>>;
 };
 
 export function Create() {
@@ -62,6 +63,8 @@ export function Create() {
   const [error, setError] = useState("");
   const [review, setIssue] = useState<Issue>();
   const issue = review && review.account === account && chainId === d.chainId ? review : undefined;
+  // The reviewed operation decides what the review says and submits, never the form behind it.
+  const listed = issue ? issue.op.kind === "createAndAsk" : listing;
   const issuingToSelf = issue && issue.op.owner.toLowerCase() === issue.account.toLowerCase();
   const [created, setCreated] = useState<{ id?: bigint }>();
   const busy = loading || pending;
@@ -74,8 +77,8 @@ export function Create() {
   }, [issue, created]);
   if (review && !issue) setIssue(undefined);
 
-  async function prepare() {
-    if (busy || !account || chainId !== d.chainId || (listing && otherHolder)) return;
+  async function prepare(list = listing) {
+    if (busy || !account || chainId !== d.chainId || (list && otherHolder)) return;
     setLoading(true);
     setError("");
     try {
@@ -97,29 +100,33 @@ export function Create() {
         throw new Error(
           "The contract code differs from the selected ABI. Check the target and choose the function again.",
         );
-      if (listing && spec.policy !== zeroAddress)
+      if (list && spec.policy !== zeroAddress)
         throw new Error("Choose Create without listing under Advanced settings. Review policy deductions before you list.");
-      const floor = listing ? amount(price) : 0n;
-      if (listing && !floor)
+      const floor = list ? amount(price) : 0n;
+      if (list && !floor)
         throw new Error("Enter a price above zero or choose Create without listing under Advanced settings.");
       const op: Issue["op"] = {
-        kind: listing ? "createAndAsk" : "create",
+        kind: list ? "createAndAsk" : "create",
         text,
         spec,
         owner: validAddress(owner),
         price: floor,
         minNet: floor,
       };
-      if (listing && op.owner.toLowerCase() !== account.toLowerCase())
+      if (list && op.owner.toLowerCase() !== account.toLowerCase())
         throw new Error("Only list for your own wallet. Issue to another holder without a listing.");
       const plan = await native.planNativeOperation(pub, d, account, op);
       const sim = await native.simulateNative(pub, d, plan.call);
+      const use = await native.testNativeUse(pub, {
+        create: plan.call, id: BigInt(sim.result), owner: op.owner, spec, blockNumber: sim.blockNumber,
+      });
       setIssue({
         op,
         account,
         gas: sim.estimatedGas,
         prepared: plan.call.blockNumber,
         simulated: sim.blockNumber,
+        use,
       });
       setAck(false);
     } catch (e) {
@@ -155,19 +162,19 @@ export function Create() {
     <section className={styles.editor + (editing ? " " + styles.composer : "")}>
       {created ? (
         <>
-          <h1 ref={heading} tabIndex={-1}>{!created.id ? "Transaction confirmed" : listing ? "Action listed" : "Action created"}</h1>
+          <h1 ref={heading} tabIndex={-1}>{!created.id ? "Transaction confirmed" : listed ? "Action listed" : "Action created"}</h1>
           {created.id ? (
             <>
-              <p>{!listing && "Unlisted. "}Verify the terms before granting permissions or transferring assets.</p>
+              <p>{!listed && "Unlisted. "}Verify the terms before granting permissions or transferring assets.</p>
               <dl className={styles.list}>
                 <dt>Action address</dt>
                 <dd>{native.actionAddress(created.id)}</dd>
               </dl>
               <div className={styles.actions}>
                 <Button size="medium" href={marketPath(ctx.d, "/action/" + String(created.id))}>
-                  {listing ? "View listing" : "View Action"}
+                  {listed ? "View listing" : "View Action"}
                 </Button>
-                {listing && <ShareListing id={created.id} />}
+                {listed && <ShareListing id={created.id} />}
               </div>
             </>
           ) : (
@@ -176,7 +183,7 @@ export function Create() {
         </>
       ) : issue ? (
         <>
-          <h1 ref={heading} tabIndex={-1}>{listing ? "Review listing" : "Review Action"}</h1>
+          <h1 ref={heading} tabIndex={-1}>{listed ? "Review listing" : "Review Action"}</h1>
           {issue.op.text && (
             <div className={styles.issuerText}>
               <strong><bdi>{issue.op.text.name}</bdi></strong>
@@ -186,7 +193,7 @@ export function Create() {
           <p>The contract call, usage terms and any published text are permanent.</p>
           <Invocation spec={issue.op.spec} signature={raw ? "" : form.signature} />
           <dl className={styles.list}>
-            <dt>{listing ? "Issuer, holder and seller" : issuingToSelf ? "Issuer and holder" : "Issuer"}</dt>
+            <dt>{listed ? "Issuer, holder and seller" : issuingToSelf ? "Issuer and holder" : "Issuer"}</dt>
             <dd>{issue.account}</dd>
             {!issuingToSelf && (
               <>
@@ -208,7 +215,7 @@ export function Create() {
                 <dd>{issue.op.spec.policy}</dd>
               </>
             )}
-            {listing && (
+            {listed && (
               <>
                 <dt>Listing</dt>
                 <dd>All units at {eth(issue.op.price)} each. Minimum {eth(issue.op.minNet)} each.</dd>
@@ -227,15 +234,20 @@ export function Create() {
             <dl className={styles.list}>
               <dt>Prepared at block</dt>
               <dd>{String(issue.prepared)}</dd>
-              <dt>Simulation passed at</dt>
+              <dt>Creation simulated at</dt>
               <dd>Block {String(issue.simulated)}</dd>
               <dt>Estimated gas</dt>
               <dd>{String(issue.gas)}</dd>
             </dl>
           </details>
-          {listing && (
-            <p>All units will be on sale immediately. Listing doesn’t grant the Action permissions or transfer assets to it.</p>
+          {issue.use !== "works" && (
+            <p role="alert">
+              {issue.use === "unknown" ? "Couldn’t test this call. Go back and review again, or continue without a test."
+                : listed ? "This call currently fails, so buyers couldn’t use it. If the contract has to give this Action permission or assets first, create it without listing."
+                : "This call currently fails, so this Action can’t be used yet."}
+            </p>
           )}
+          {listed && <p>All units will be on sale immediately.</p>}
           {!issuingToSelf && (
             <p className={styles.hint}>
               This address gets every unit. You can’t take them back as issuer.
@@ -266,13 +278,23 @@ export function Create() {
               Back
             </Button>
             <Button
+              variant={listed && issue.use === "fails" ? "secondary" : "primary"}
               disabled={busy || (!!issue.op.spec.deadline && !ack)}
               size="medium"
               busy={busy}
               onClick={create}
             >
-              {listing ? "List Action" : "Create Action"}
+              {!listed ? "Create Action" : issue.use === "fails" ? "List anyway" : "List Action"}
             </Button>
+            {listed && issue.use === "fails" && (
+              <Button size="medium" disabled={busy} onClick={() => {
+                setOwner(undefined);
+                setListing(false);
+                void prepare(false);
+              }}>
+                Create without listing
+              </Button>
+            )}
           </div>
         </>
       ) : (
@@ -487,7 +509,7 @@ export function Create() {
               </>
             )}
             <p className={styles.hint}>
-              The Action calls from its own address. {listing && "If it needs permissions or assets first, choose Create without listing under Advanced settings."}
+              The Action calls from its own address.
             </p>
             {rehearsal ? <p>This fork is read only.</p> : !account ? (
               <Button size="medium" onClick={openConnectModal}>
@@ -502,7 +524,7 @@ export function Create() {
                 disabled={
                   busy || (listing && otherHolder) || (raw ? !json.trim() : !supported(declaration(form.signature)) || !form.target)
                 }
-                onClick={prepare}
+                onClick={() => prepare()}
               >
                 {listing ? "Review listing" : "Review Action"}
               </Button>

@@ -27,9 +27,9 @@ const reverts: Record<string, string> = {
   "WrongValue()": "The cost changed. Review it again.",
   "InvalidQuantity()": "That quantity isn’t available.",
   "ExistingBid()": "You already have an offer here. Edit it instead.",
-  "Unavailable()": "This isn’t available right now.",
+  "Unavailable()": "This isn’t currently available.",
   "UnknownAction()": "This Action doesn’t exist on this Market.",
-  "PolicyRejected()": "This Action’s conditions aren’t met right now.",
+  "PolicyRejected()": "This Action’s conditions aren’t currently met.",
   "ExternalFailure()": "The contract this calls rejected it.",
   "Busy()": "Another transaction is using this. Try again in a moment.",
   "InvalidParty()": "Market can’t use that address. Choose another.",
@@ -37,8 +37,8 @@ const reverts: Record<string, string> = {
   "InvalidContext()": "Check the recipient, quantity and number.",
   "InvalidSpec()": "Market can’t create an Action with these terms.",
   "InvalidText()": "Check the name and description.",
-  "InvalidPayout()": "The fee or royalty can’t be paid, so this can’t sell right now.",
-  "InvalidRoyalty()": "The collection’s royalty can’t be read, so this can’t sell right now.",
+  "InvalidPayout()": "The fee or royalty can’t be paid, so this can’t currently sell.",
+  "InvalidRoyalty()": "The collection’s royalty can’t be read, so this can’t currently sell.",
   "InsufficientCredit()": "Your balance changed. Check it and try again.",
   "PaymentFailed()": "That address can’t receive ETH. Choose another.",
   "NotClaimable()": "This receipt was already claimed or belongs to another wallet.",
@@ -87,7 +87,7 @@ function describe(error: unknown, fallback: string) {
   const data = revertData(links);
   const known = data && bySelector.get(slice(data, 0, 4));
   if (known) return known;
-  if (reverted(links)) return "This would fail right now, so it wasn’t sent.";
+  if (reverted(links)) return "This would currently fail, so it wasn’t sent.";
   return own(error) ?? fallback + " Try again.";
 }
 

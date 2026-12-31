@@ -59,7 +59,7 @@ it("never shows library or node text", async () => {
   for (const failure of cases) for (const error of Object.values(await nodeFailure(failure))) {
     const text = rpcMessage(error, "Couldn’t prepare this transaction.");
     expect([
-      "This would fail right now, so it wasn’t sent.", "Couldn’t prepare this transaction. Try again.",
+      "This would currently fail, so it wasn’t sent.", "Couldn’t prepare this transaction. Try again.",
     ]).toContain(text);
     expect(readMessage(error, "Couldn’t load this Action.")).toBe("Couldn’t load this Action.");
   }
