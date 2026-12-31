@@ -1,0 +1,22 @@
+# UI brief
+
+Condensed from the owner's Market 1.1.0 simplification brief, December 31, 2026. Keep the status current.
+
+A person should find an item, understand what they get and for how much, buy or use it, and sell or
+manage it without learning how Market works inside. Keep the monochrome look. Keep old links working.
+Never drop a capability while simplifying.
+
+| Area | Required | Status |
+| --- | --- | --- |
+| Header | Logo, search, Sell and the connected wallet. No hamburger. The wallet opens the account, with disconnect there. "Yours" appears nowhere. | Built locally, needs owner review |
+| Home | One mixed list of live listings. No Listings / Offers / Collections tabs. No Table / Grid switch. Offers, collections, unlisted and past items stay reachable through small filters. | Not done |
+| Search | Keeps the query. Uses the same rows, artwork and prices as home. | Partly. No artwork or prices in results |
+| Item | One item page from every link, showing outcome, price, expiry and the next action. | Partly. Not reviewed against the brief |
+| Buy and use | Relevant choices with a live total, then one review. | Done |
+| Sell | One picker showing each NFT as itself, plus Create an Action. | Partly. Listed NFTs sit in a separate section |
+| NFT listing | Price, then what the seller receives. Quotes refresh by themselves. | Done |
+| New Action | Starts from what the buyer can do. List now or set up first. | Done |
+| Account | One inventory with listing as a state. Things that need the owner come first. No tabs and no large Advanced menu. | Not done. Four tabs and an Advanced section |
+| Cancel | Canceling an NFT listing returns the NFT by default. Keeping it in Market is a separate choice. | Done |
+| Offers and history | Handled in context. Market activity lives in the footer. | Partly. Activity is in the footer |
+| Every state | Browse without connecting. No raw errors. Show the verified result after a transaction. | Partly |
