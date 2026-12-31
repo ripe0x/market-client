@@ -5,7 +5,7 @@ import { CHAIN_ID, RPC_URL_OVERRIDE } from "./env";
 type Mainnet = typeof sepolia & { rehearsal: boolean };
 const candidate: Partial<Mainnet> = manifest;
 
-// The checked-in registry stays empty until seven finalized receipts are verified.
+// The production manifest is generated from the seven finalized deployment receipts.
 // A local fork has chain ID 1 too. Its manifest can only power a read-only local build.
 export const rehearsal = CHAIN_ID === 1 && candidate.rehearsal === true;
 function selected(): Mainnet | undefined {

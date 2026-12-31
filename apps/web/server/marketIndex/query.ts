@@ -1,6 +1,6 @@
 import { getAddress, isAddress, zeroAddress, type Address } from "viem";
-import manifest from "@/public/docs/sepolia-1.1.0.json";
-import { snapshot, type Snapshot } from "./snapshot";
+import { rehearsal } from "@/lib/mainnet";
+import { manifest, snapshot, type Snapshot } from "./snapshot";
 
 const ascending = (x: bigint, y: bigint) => x < y ? -1 : x > y ? 1 : 0;
 type Query = Record<string, string | undefined>;
@@ -80,8 +80,8 @@ function query(data: Snapshot, q: Query, collections: boolean, offset: number, l
   };
 }
 
-export async function respond(request: Request, collections: boolean) {
-  if (process.env.NEXT_PUBLIC_CHAIN_ID !== "11155111" ||
+export async function respond(request: Request, collections: boolean, chain: 1 | 11155111) {
+  if (rehearsal || manifest.chainId !== chain || Number(process.env.NEXT_PUBLIC_CHAIN_ID) !== chain ||
       process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS !== manifest.contracts.Market.address)
     return new Response(null, { status: 404 });
   const q: Query = Object.fromEntries(new URL(request.url).searchParams);
@@ -104,6 +104,6 @@ export async function respond(request: Request, collections: boolean) {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch {
-    return Response.json({ error: "Sepolia index unavailable" }, { status: 503 });
+    return Response.json({ error: "Market index unavailable" }, { status: 503 });
   }
 }

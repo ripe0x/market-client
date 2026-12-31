@@ -26,8 +26,8 @@ if (rehearsal) {
   if (process.env.CANDIDATE_RUN !== "1" || process.env.DATABASE_URL || process.env.NETLIFY ||
       !local(fork) || !local(index) || !local(site))
     throw new Error("Rehearsal requires a private loopback build without production services.");
-} else if (fork || !index || new URL(index).protocol !== "https:" || new URL(index).origin !== index) {
-  throw new Error("Provide MAINNET_INDEXER_URL as a public HTTPS origin.");
+} else if (fork || !index || (index !== "/api/mainnet" && (new URL(index).protocol !== "https:" || new URL(index).origin !== index))) {
+  throw new Error("Provide MAINNET_INDEXER_URL as /api/mainnet or a public HTTPS origin.");
 }
 const rpc = rehearsal ? fork : "https://mainnet.gateway.tenderly.co";
 const schema = rehearsal ? "market_fork_" + marketStartBlock : "market_eth_" + marketStartBlock;

@@ -4,20 +4,21 @@ import {
   createPublicClient, getAddress, isAddressEqual, keccak256, parseAbi, parseEventLogs, zeroAddress,
   type Address, type Hex, type Log,
 } from "viem";
-import { sepolia } from "viem/chains";
+import { mainnet, sepolia } from "viem/chains";
 import { RPC_URL_OVERRIDE, sepoliaRpc } from "@/lib/env";
 import { publicRpc } from "@/lib/publicRpc";
 import { fromManifest } from "@/lib/marketRelease";
-import manifest from "@/public/docs/sepolia-1.1.0.json";
+import { ethereum } from "@/lib/mainnet";
+import testnet from "@/public/docs/sepolia-1.1.0.json";
 
-// Read-only preview for the small Sepolia deployment. No request supplies an
-// RPC endpoint, contract, block range or input for a contract call.
+// One deployment per build. No request controls the RPC, contracts or block range.
+export const manifest = ethereum ?? testnet;
 const d = fromManifest(manifest);
 const payments = getAddress(manifest.contracts.Payments.address);
 const escrowAbi = parseAbi(["function totalBidEscrow() view returns (uint256)"]);
 const market = { address: d.market, abi: native.nativeMarketAbi } as const;
 const client = createPublicClient({
-  chain: sepolia, cacheTime: 0, batch: { multicall: { batchSize: 8192 } },
+  chain: ethereum ? mainnet : sepolia, cacheTime: 0, batch: { multicall: { batchSize: 8192 } },
   transport: publicRpc(d.chainId, RPC_URL_OVERRIDE ?? sepoliaRpc, { retryCount: 1, timeout: 4500 }),
 });
 type Event = {
@@ -155,7 +156,7 @@ async function project(logs: Log[], header: Header) {
       orders.reduce((n, o) => o.bid ? n + o.price * o.quantity : n, 0n) !== totalEscrow ||
       [...receipts.values()].some(r => (supplies.get(r.id) ?? 0n) !== (r.claimed ? 1n : 0n)) ||
       [...supplies.keys()].some(id => !created.has(id) && !receipts.has(id)))
-    throw new Error("Incomplete Sepolia history");
+    throw new Error("Incomplete Market history");
   const byId = new Map(items.map(i => [i.id, i]));
   const metadata = (id: bigint) => {
     const item = byId.get(id);
@@ -183,7 +184,7 @@ async function refresh() {
     client.getCode({ address: d.nftPolicy!.address, blockNumber }),
   ]);
   if (!isAddressEqual(vault, payments) || !code || keccak256(code) !== d.nftPolicy!.runtimeHash)
-    throw new Error("Wrong Sepolia deployment");
+    throw new Error("Wrong Market deployment");
   if (last?.header.hash === header.hash) return last.value;
   // Check ancestry before reusing a warm instance's logs. A cold start or
   // reorganization reconstructs the full history from the creation block.
@@ -203,7 +204,7 @@ async function refresh() {
     for (const row of rows) logs.push({ ...row, blockTimestamp: row.blockTimestamp ?? times.get(row.blockNumber) });
   }
   const value = await project(logs, header);
-  if ((await client.getBlock({ blockNumber })).hash !== header.hash) throw new Error("Sepolia head changed");
+  if ((await client.getBlock({ blockNumber })).hash !== header.hash) throw new Error("Market head changed");
   last = { header, logs, value };
   return value;
 }

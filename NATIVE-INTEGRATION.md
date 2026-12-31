@@ -1,12 +1,12 @@
 # Market V1 client
 
-The V1 marketplace supports Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49` and the original Sepolia 1.0.0 deployment. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
+The V1 marketplace supports Ethereum 1.1.0, Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49` and the original Sepolia 1.0.0 deployment. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
 
 ## Ethereum 1.1.0
 
-The production site stays in docs-only mode. The tracked [Ethereum release file](apps/web/data/mainnet.json) is empty until seven deployment receipts are finalized. The signing workflow and canary are separate. Never populate the client from predictions or publish a rehearsal file.
+The [Ethereum release file](apps/web/data/mainnet.json) comes from seven finalized deployment receipts. Market starts at block 26,747,430. The three-payment-call canary finalized through block 26,750,628. Never populate the client from predictions or publish a rehearsal file.
 
-After a separately authorized contract deployment, use the reviewed plan and public journal from the contracts repository. With Web3.py 7 installed, run the read-only verifier from the client root. It reads Ethereum through `https://mainnet.gateway.tenderly.co`.
+With Web3.py 7 installed, run the read-only verifier from the client root. It reads Ethereum through `https://mainnet.gateway.tenderly.co`.
 
 ```sh
 R="$MARKET_REPO/broadcast/market-1.1.0/mainnet-4db0738-ea194-4329"
@@ -17,10 +17,11 @@ At the end of deployment, the NFT fee must be 1%. The deployer `0xCB43078C32423F
 
 Review the output before placing it in `apps/web/data/mainnet.json`. Verify `rehearsal` is false. A different starting nonce, fee or holder requires a fresh deployment plan, review and matching plan digest in the verifier. Check canonical transaction inputs, all ten runtime hashes and the actual Market creation block. Track the reviewed JSON with the release. Both applications read this file.
 
-- Set `MAINNET_INDEXER_URL` to the dedicated HTTPS indexer origin without a trailing slash. Use a separate database or schema. The wrapper selects `market_eth_<creation block>` and the Market and Payments addresses. The web origin is `https://market.ripe.wtf`.
+- The production build on Netlify project `ripe-market-v1` uses `MAINNET_INDEXER_URL=/api/mainnet`. It reconstructs the order book from Ethereum events and checks supply, credits and bid escrow at one block. The endpoint is read-only and rejects requests for the other chain. Cold starts scan history from the creation block in 1,200-block windows. Monitor response time against the six-second UI timeout as the history grows.
+- To move to a persistent index, set `MAINNET_INDEXER_URL` to a dedicated HTTPS indexer origin without a trailing slash. Use a separate database or schema. The wrapper selects `market_eth_<creation block>` and the Market and Payments addresses. The web origin is `https://market.ripe.wtf`.
 - For a native Node indexer, the entry point is `node scripts/mainnet.mjs pnpm --filter @market/indexer start:v1`. For a container select the explicit `mainnet` target of `Dockerfile.indexer`. The default image remains Sepolia. Provision production Postgres separately and keep credentials server-side.
 - Before activating the site, compare the indexed chain, Market address, first block, role issuances, payment events and current tip with the finalized deployment and canary. Verify the withdrawal amount and recipient from the transaction receipt.
-- The production build is `node scripts/mainnet.mjs pnpm --filter @market/web build --webpack`. The Netlify build opts in only when `MARKET_ETHEREUM_VERSION=1.1.0` is explicitly configured. Check `/docs/mainnet-1.1.0.json`, the two role pages, name search, accounts, receipts and wallet network switching before public launch. Keep Sepolia on its own site. Versioned and unversioned Ethereum detail links must never resolve against Sepolia.
+- The local production build is `MAINNET_INDEXER_URL=/api/mainnet node scripts/mainnet.mjs pnpm --filter @market/web build --webpack`. The Ethereum site enables the app only in the production build context. Branch previews default to docs. Check `/docs/mainnet-1.1.0.json`, the two role pages, name search, accounts, receipts and wallet network switching before public launch. Keep Sepolia on its own site. Versioned and unversioned Ethereum detail links must never resolve against Sepolia.
 
 ### Private checks
 
