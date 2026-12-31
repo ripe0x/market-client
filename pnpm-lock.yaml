@@ -27,8 +27,8 @@ importers:
         specifier: 4.13.16
         version: 4.13.16
       ponder:
-        specifier: 0.18.3
-        version: 0.18.3(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(bufferutil@4.2.0)(esbuild@0.28.2)(hono@4.13.16)(tsx@4.23.15)(typescript@5.9.3)(utf-8-validate@5.0.10)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76)
+        specifier: 0.18.10
+        version: 0.18.10(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(bufferutil@4.2.0)(esbuild@0.28.2)(hono@4.13.16)(tsx@4.23.15)(typescript@5.9.3)(utf-8-validate@5.0.10)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76)
       viem:
         specifier: 2.57.14
         version: 2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76)
@@ -818,8 +818,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@ponder/utils@0.3.0':
-    resolution: {integrity: sha512-7FmIHAKG1mfHA9ptaqN0h9bfYRnqBGAFDfEgXsXS4rxAg513gVR8hGsp1AZon+OPUtIpNRrmhx7bsEk8auiqow==}
+  '@ponder/utils@0.3.1':
+    resolution: {integrity: sha512-2rhmxF3x6huFuiMPxqboaqnkrl3gbWI6fcjxnbhoKTYcou10wHP5z0fSlTh5P2dJ1GXailqJqWl+hUFgco/TjA==}
     peerDependencies:
       typescript: '>=5.4.0'
       viem: '>=2.35'
@@ -2800,8 +2800,8 @@ packages:
     resolution: {integrity: sha512-40QW5YalBNfQo5yRYmiw7Yz6TKKVr3h6970B2YE+3fQpsWcrbj1PzJgxeJ19DRQjhMbKPIuMY8rFaXc8moolVw==}
     engines: {node: '>=10.13.0'}
 
-  ponder@0.18.3:
-    resolution: {integrity: sha512-PHdPtPB7jCyZGpMkc2Bx7BD98JAjMRWb3qthOFFVCYZ7s18ugJUPznEnC6YnkrWal24SpsfK/LOgBH6lXIKGEA==}
+  ponder@0.18.10:
+    resolution: {integrity: sha512-YZRQdeBKkA7TtPyDQBZSCvcvGUIDLcQyd1JwooWBQnJZLicdq6BwPmy4n03LxzSZov6YTKnNu3f/3YKcd043fw==}
     engines: {node: '>=22.12'}
     hasBin: true
     peerDependencies:
@@ -4434,7 +4434,7 @@ snapshots:
     dependencies:
       playwright: 1.64.1
 
-  '@ponder/utils@0.3.0(typescript@5.9.3)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))':
+  '@ponder/utils@0.3.1(typescript@5.9.3)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))':
     dependencies:
       viem: 2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76)
     optionalDependencies:
@@ -7163,7 +7163,7 @@ snapshots:
 
   pngjs@5.0.0: {}
 
-  ponder@0.18.3(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(bufferutil@4.2.0)(esbuild@0.28.2)(hono@4.13.16)(tsx@4.23.15)(typescript@5.9.3)(utf-8-validate@5.0.10)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76):
+  ponder@0.18.10(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(bufferutil@4.2.0)(esbuild@0.28.2)(hono@4.13.16)(tsx@4.23.15)(typescript@5.9.3)(utf-8-validate@5.0.10)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))(zod@3.25.76):
     dependencies:
       '@babel/code-frame': 7.29.7
       '@commander-js/extra-typings': 12.1.0(commander@12.1.0)
@@ -7172,7 +7172,7 @@ snapshots:
       '@escape.tech/graphql-armor-max-depth': 2.4.2
       '@escape.tech/graphql-armor-max-tokens': 2.5.1
       '@hono/node-server': 1.19.5(hono@4.13.16)
-      '@ponder/utils': 0.3.0(typescript@5.9.3)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))
+      '@ponder/utils': 0.3.1(typescript@5.9.3)(viem@2.57.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76))
       abitype: 0.10.3(typescript@5.9.3)(zod@3.25.76)
       ansi-escapes: 7.3.0
       commander: 12.1.0
