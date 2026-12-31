@@ -37,7 +37,9 @@ function Line({ row, name, viewer }: { row: Activity; name?: string; viewer?: Ad
   const transfer = kind.startsWith("Transfer");
   const minted = transfer && isAddressEqual(row.from, zeroAddress), burned = transfer && isAddressEqual(row.to, zeroAddress);
   const actor = minted ? row.to : isAddressEqual(row.from, zeroAddress) ? row.to : row.from;
-  const verb = minted ? "received" : burned ? "used" : transfer ? "sent" : verbs[kind] ?? activityLabel(row).toLowerCase();
+  const plain = minted ? "received" : burned ? "used" : transfer ? "sent" : verbs[kind] ?? activityLabel(row).toLowerCase();
+  // Using an NFT's Action delivers the NFT.
+  const verb = plain === "used" && row.collection ? "collected" : plain;
   const many = BigInt(quantity) > 1n;
   const total = BigInt(row.amount);
   const each = many && total % BigInt(quantity) === 0n;
@@ -130,7 +132,7 @@ function ActivityEntry({ entry, owner, viewer, income, chainId, detail }: {
   const token = useToken(action.collection ?? null, action.tokenId ?? null);
   const name = action.collection
     ? token.data?.name || "NFT #" + action.tokenId + " · " + short(action.collection)
-    : action.name || (BigInt(id) >= receiptStart ? "Receipt #" + id :
+    : action.name || (BigInt(id) >= receiptStart ? "Receipt #…" + id.slice(-8) :
       id !== "0" ? actionLabel(native.actionAddress(BigInt(id))) : "");
   return (
     <article className={styles.entry}>

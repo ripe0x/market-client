@@ -10,7 +10,7 @@ import Link from "./MarketLink";
 import { useAccount } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
-import { toFunctionSelector, type Address, type Hex } from "viem";
+import { erc721Abi, isAddressEqual, toFunctionSelector, type Address, type Hex } from "viem";
 import { TxLink } from "./TxLink";
 import { native, shortAddress } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
@@ -254,6 +254,17 @@ function ActionPanel({
   const collection = nftId === undefined ? null : info!.spec.target;
   const meta = useToken(collection, nftId === undefined ? null : String(nftId));
   const collectionMeta = useToken(collection, null);
+  // After delivery the NFT is in someone's wallet. Say whose, so the owner can sell it again.
+  const delivered = !!collection && !info?.live && !info?.expired;
+  const holder = useQuery({
+    queryKey: ["market-v1", "nft-owner", d.chainId, collection, String(nftId)],
+    queryFn: () => ctx.pub.readContract({ address: collection!, abi: erc721Abi, functionName: "ownerOf", args: [nftId!] }),
+    enabled: delivered,
+    staleTime: 60_000,
+    retry: false,
+  });
+  // The index lists every maker. Hide the order book when it would only repeat the price and offer above.
+  const book = useBook({ id: String(id) }, "items", false).data?.pages[0]?.items.find(row => row.id === String(id));
   const best = info?.ask[1].orderId;
   const tested = useQuery({
     queryKey: ["market-v1", "use-test", d.chainId, d.market, String(id), String(best)],
@@ -336,7 +347,7 @@ function ActionPanel({
   const generic = !nft && !role;
   const listed = live && !!ask.orderId;
   const differentHolder = listed && seller.toLowerCase() !== issuer.toLowerCase();
-  const status = !live ? expired ? "Expired" : "Used"
+  const status = !live ? expired ? "Expired" : nft ? "Delivered" : "Used"
     : nft ? (custody ? "" : "Unavailable") : role ? "Market fee" : spec.consumable ? "Single use" : "Reusable";
   // An interface can load after an operation is chosen.
   const callSignature = selected?.signature || signature;
@@ -491,7 +502,16 @@ function ActionPanel({
                   </>
                 )}
               </dl>
-              {!live && (
+              {delivered && (
+                <p>
+                  This NFT has left Market.{" "}
+                  {holder.data && (account && isAddressEqual(holder.data, account)
+                    ? <Link href={"/sell?nft=" + spec.target + "&id=" + nftId}>Sell this NFT</Link>
+                    : <>Owner · <Link href={"/a/" + holder.data}>{shortAddress(holder.data, 8, 6)}</Link></>)}
+                  {offered && " Cancel your offer to get its ETH back."}
+                </p>
+              )}
+              {!live && !delivered && (
                 <p>
                   {expired
                     ? "Expired units can still be transferred. You can no longer use or trade them here."
@@ -570,7 +590,7 @@ function ActionPanel({
           ))}
         </div>
       </div>
-      {live && !selected && (
+      {live && !selected && (!book || book.asks.length > 1 || book.bids.length > 1) && (
         <details className={styles.fold} onToggle={(e) => setExpanded(e.currentTarget.open)}>
           <summary>All listings and offers</summary>
           {expanded && (

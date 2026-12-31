@@ -175,7 +175,7 @@ export function Position({ item: i, owner, mine, section, from, selling, show }:
           </span>
         </span>
         <span className={styles.prices}>
-          {!i.live ? <>{i.totalSupply === "0" ? "Used" : "Expired"}
+          {!i.live ? <>{i.totalSupply === "0" ? i.collection ? "Delivered" : "Used" : "Expired"}
             {offer && <small>Cancel your offer to get {amount(BigInt(offer.quantity) * BigInt(offer.price))} back</small>}</>
             : owner && offer && (show === "offers" || !held) ? <><strong>{amount(offer.price)}</strong>{offer.quantity !== "1" && " each"}</>
             : offers && shownBid ? <>{show === "received" ? "Offer" : "Top offer"} <strong>{amount(shownBid.price)}</strong>{shownBid.quantity !== "1" && <> each<small>For up to {shownBid.quantity}</small></>}</>
@@ -193,6 +193,25 @@ export function Position({ item: i, owner, mine, section, from, selling, show }:
           onClick={() => { save(); rememberIntent(i.id, intent); }}>{text}</Link>)}
       </div>}
     </div>
+  );
+}
+
+// Receipts sit under the activity of the Action that issued them.
+function ItemReceipts({ id }: { id: string }) {
+  const { address } = useAccount();
+  const claims = useBook({ id }, "receipts", false);
+  const receipts = claims.data?.pages.flatMap(p => p.receipts) ?? [];
+  return (
+    <>
+      {receipts.map((r) => (
+        <div key={r.id} className={s.line}>
+          <Link className={s.minor} href={hrefFor(r.id)} title={"Receipt #" + r.id}>Receipt · #…{r.id.slice(-8)}</Link>
+          <span>{r.claimed ? "Claimed" : "Not claimed"}</span>
+          {address && !r.claimed && isAddressEqual(r.holder, address) && <Claim id={BigInt(r.id)} />}
+        </div>
+      ))}
+      <Pager q={claims} label="Load more receipts" />
+    </>
   );
 }
 
@@ -371,6 +390,7 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
           </div>}
         </>}
         {history && <History pages={pages} id={id} />}
+        {section === "detail" && id && <ItemReceipts id={id} />}
         <Pager q={q} />
       </>}
       {me && !selling && <>

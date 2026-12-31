@@ -2,6 +2,10 @@
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
+**Item and history pass.** The item page hides All listings and offers when it would only repeat the price and offer above it. A delivered NFT says Delivered and This NFT has left Market, names its current owner, and gives the owner a Sell link that opens the listing form. History says collected for NFTs instead of used, shortens receipt numbers, and lists an Action's receipts under its activity with Claim for the holder.
+
+Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile on a fresh fork at block 12,438,865. Screenshots covered the item page as owner and visitor, a delivered NFT, item activity, an empty search, an empty account and a rejected wallet request. On a fork left idle the review can report that the time limit changed, because the fork's clock runs ahead of its last block. Mining a block cleared it. Live Sepolia mines every 12 seconds.
+
 **Shell and Sell pass.** The header adds Browse next to Sell. Home opens with a Listings title, one line on what Market is and a How it works link. Footer links sit together on the left with the version link on the right, and the header and footer line up with the 1440 pixel content column. On phones the wallet address shortens instead of wrapping. Search results use the home rows and prices. Sell is one picker: wallet NFTs, plus NFTs and Actions already in Market, which open their item page to list or edit the price. Help starts with what Market is.
 
 Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile at block 12,438,865. Header and home edges were measured at 2330, 1440 and 390 pixels wide. The mobile header and Sell tile fixes came after the fork run and were checked by screenshot.

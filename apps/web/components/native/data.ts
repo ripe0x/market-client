@@ -200,7 +200,7 @@ function misconfigured(page: { chainId: number; market: Address }) {
   return new Error("Market data is temporarily unavailable.");
 }
 const pageSize = 24;
-export function useBook(filter: Record<string, string>, results: "items" | "activity" | "receipts") {
+export function useBook(filter: Record<string, string>, results: "items" | "activity" | "receipts", poll: number | false = 8000) {
   const { d } = useMarket();
   const params = new URLSearchParams({ ...filter, part: results }).toString();
   return useInfiniteQuery({
@@ -216,7 +216,7 @@ export function useBook(filter: Record<string, string>, results: "items" | "acti
     // history alone must not add empty pages to the Actions tab.
     getNextPageParam: (page) =>
       !page.activityComplete && page[results].length < pageSize ? undefined : page.next ?? undefined,
-    refetchInterval: 8000,
+    refetchInterval: poll,
     retry: 1,
   });
 }
