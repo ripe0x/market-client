@@ -85,8 +85,9 @@ it("keeps the recovery instruction when the result is unknown", () => {
   expect(rpcMessage(new Error("Enter a price above zero."), "x")).toBe("Enter a price above zero.");
 });
 
-it("mentions the wallet only where something could have been sent", () => {
+it("says a busy network is safe to retry when nothing was sent", () => {
   const busy = Object.assign(new Error("slow down"), { status: 429 });
-  expect(rpcMessage(busy, "x")).toContain("check your wallet");
+  expect(rpcMessage(busy, "x")).toBe("The network is busy. Try again in a moment.");
+  expect(rpcMessage(new SubmissionUnknown(), "x")).toContain("Check it before trying again.");
   expect(readMessage(busy, "x")).toBe("The network is busy. Try again in a moment.");
 });

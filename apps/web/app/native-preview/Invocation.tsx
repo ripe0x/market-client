@@ -21,7 +21,7 @@ export function Invocation({
       <code>{call.rule}</code>
       <p className={styles.mono}>Target {spec.target}</p>
       {call.matched ? (
-        <p>Interpreted with the supplied ABI. Check target behavior separately.</p>
+        null
       ) : (
         <p>
           {signature.trim() ? "Declaration incompatible or unsupported. " : ""}Showing the selector and raw
@@ -73,20 +73,34 @@ export const emptyCreation: Creation = { target: "", surplus: "", signature: "",
 
 function checkedAddress(value: string, label: string) {
   const text = value.trim();
-  if (!isAddress(text, { strict: true })) throw new Error("Check the " + label + " address and checksum.");
+  if (!isAddress(text, { strict: true })) throw new Error("Enter a valid address for " + label + ".");
   return getAddress(text);
 }
 
-function argument(input: Input, type: string): actions.Argument {
+function argument(input: Input, type: string, name: string): actions.Argument {
   const { source, value, max } = input;
-  if (source === "Number") return actions.number(native.uintText(value), native.uintText(max));
+  if (source === "Number") {
+    let low: bigint, high: bigint;
+    try {
+      [low, high] = [native.uintText(value.trim()), native.uintText(max.trim())];
+    } catch {
+      throw new Error("Enter whole numbers for the lowest and highest " + name + ".");
+    }
+    if (low > high) throw new Error("The lowest " + name + " is above the highest.");
+    return actions.number(low, high);
+  }
   if (source !== "Fixed") return actions[source];
   const text = value.trim();
-  switch (actions.argumentKind(type)) {
+  const kind = actions.argumentKind(type);
+  switch (kind) {
     case "uint":
-      return native.uintText(text);
+      try {
+        return native.uintText(text);
+      } catch {
+        throw new Error("Enter a whole number for " + name + ".");
+      }
     case "address":
-      return checkedAddress(text, "literal");
+      return checkedAddress(text, name);
     case "bytes":
       if (isHex(text)) return text;
       break;
@@ -94,7 +108,7 @@ function argument(input: Input, type: string): actions.Argument {
       if (text === "true" || text === "false") return text === "true";
       break;
   }
-  throw new Error("Provide a valid " + type + " value.");
+  throw new Error(kind === "bool" ? "Choose true or false for " + name + "." : "Enter a " + type + " value for " + name + ".");
 }
 
 export async function buildTerms(
@@ -106,13 +120,13 @@ export async function buildTerms(
   >,
 ) {
   const fn = declaration(form.signature);
-  if (!fn) throw new Error("Enter a Solidity function declaration.");
-  const target = checkedAddress(form.target, "target");
-  const surplusRecipient = checkedAddress(form.surplus, "surplus recipient");
-  const args = fn.inputs.map(({ type }, i) => argument(form.inputs[i] ?? blank, type));
+  if (!fn) throw new Error("Choose a function or enter its declaration.");
+  const target = checkedAddress(form.target, "the contract");
+  const surplusRecipient = checkedAddress(form.surplus, "leftover ETH");
+  const args = fn.inputs.map(({ type, name }, i) => argument(form.inputs[i] ?? blank, type, name || "argument " + (i + 1)));
   const blockNumber = await native.nativeBlock(pub, deployment);
   const code = await pub.getCode({ address: target, blockNumber });
-  if (!code || code === "0x") throw new Error("No deployed code at this target.");
+  if (!code || code === "0x") throw new Error("There’s no contract at this address.");
   const spec = actions.defineAction({
     ...options,
     fn,
@@ -206,6 +220,15 @@ export function ArgumentFields({
       inputs[i] = { ...input, ...patch };
       change({ ...form, inputs });
     };
+    // Say what's wrong beside the field once there is something to check.
+    let problem = "";
+    if (input.source === "Number" ? input.value && input.max : input.source === "Fixed" && input.value) {
+      try {
+        argument(input, type, name || "argument " + (i + 1));
+      } catch (e) {
+        problem = e instanceof Error ? e.message : "";
+      }
+    }
     return (
       <fieldset key={i} className={styles.argument} disabled={busy}>
         <legend>
@@ -213,7 +236,7 @@ export function ArgumentFields({
         </legend>
         <div className={styles.fields}>
           <label>
-            Source
+            Who decides this?
             <select
               value={input.source}
               onChange={(e) => {
@@ -225,12 +248,12 @@ export function ArgumentFields({
                 );
               }}
             >
-              <option>Fixed</option>
+              <option value="Fixed">I set it now</option>
               {kind === "address" && (
                 <>
-                  <option value="Self">Action address</option>
-                  <option value="Holder">Holder address</option>
-                  <option value="Beneficiary">Beneficiary</option>
+                  <option value="Self">This Action’s address</option>
+                  <option value="Holder">Buyer’s wallet</option>
+                  <option value="Beneficiary">Buyer chooses</option>
                 </>
               )}
               {(kind === "uint" || kind === "bool") && (
@@ -238,15 +261,15 @@ export function ArgumentFields({
                   value="Number"
                   disabled={form.inputs.some((v, index) => index !== i && v?.source === "Number")}
                 >
-                  Number range
+                  Buyer chooses
                 </option>
               )}
-              {kind === "uint" && <option value="Units">Units used</option>}
+              {kind === "uint" && <option value="Units">Number of units used</option>}
             </select>
           </label>
           {input.source === "Fixed" && (
             <label>
-              Literal value
+              Value
               {kind === "bool" ? (
                 <select value={input.value} onChange={(e) => update({ value: e.target.value })}>
                   <option value="">Choose a value</option>
@@ -265,16 +288,17 @@ export function ArgumentFields({
           {input.source === "Number" && (
             <>
               <label>
-                Minimum
+                Lowest
                 <input value={input.value} onChange={(e) => update({ value: e.target.value })} />
               </label>
               <label>
-                Maximum
+                Highest
                 <input value={input.max} onChange={(e) => update({ max: e.target.value })} />
               </label>
             </>
           )}
         </div>
+        {problem && <p role="alert">{problem}</p>}
       </fieldset>
     );
   });

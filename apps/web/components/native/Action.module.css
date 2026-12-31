@@ -377,3 +377,14 @@
     padding-inline: var(--s-8);
   }
 }
+.choice {
+  display: grid;
+  gap: var(--s-12);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: var(--s-12);
+}

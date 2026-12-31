@@ -15,6 +15,19 @@ Checks: web type check, style check and 62 web tests. All 16 private Sepolia for
 
 The New Action test, expected result and item page warning came later. The full private fork selection then ran again with 20 checks on desktop and mobile. 19 passed. The last failed because the new preview check had funded an account the recovery check expects to be empty. After separating them, both passed on a fresh fork. Previews were also read on public Sepolia for three of the four named listings. The mainnet read route returned correctly for the exhausted canary Action. No live mainnet listing exists to test. The older chain 31337 creation check was updated but not run.
 
+**Second pass.**
+
+- **Transaction form.** Each operation shows one set of consequences and one summary. Cancel listing on an NFT returns it to the wallet by default, through the same use call that clears the listing. Keeping it in Market is a choice on that form, and review states which happens. An earlier Return NFT click opens the same form. Buttons say when to confirm in the wallet and link the sent transaction. The expiry checkbox became a dated line. Zero minimum and zero withdrawal still need confirmation.
+- **Sell.** Wallet NFTs, listed NFTs and Actions share one page. `?tab=actions` puts held items first and `?tab=new` still opens New Action. Amounts quote automatically. A changed quote refuses to list and shows the new amounts.
+- **New Action.** List now or Set up first is a visible choice. Argument errors name the field.
+- **Account.** Balance replaces credit. Withdraw fields start filled in. Deposits, batch transfers and operator approvals sit under Advanced on Yours. They did not move to the transaction inspector because it cannot send.
+- **Browse.** Per unit prices say each. Listed only replaces the sort option. Search keeps its query. Activity reads as sentences.
+- **Shared links.** Pages have their own titles. Item pages and `/api/share/` images show name, price and artwork, read from the chain with a six second limit. Social sites cache previews, so a shared price can be stale. WebP, AVIF and video artwork falls back to the name and price.
+
+Not done: listing active operator approvals on Yours needs approval events in the index.
+
+Checks: web type check, style check and 62 web tests. The 20 private Sepolia fork checks passed across two runs at block 12,438,865. The first passed 18, failed one on a link that appeared twice, and stopped before the last when the Mac app restarted. After removing the duplicate link, both passed on desktop and mobile on a fresh fork. Share previews were read on the fork for an Action and an NFT, both unlisted, so a price on the image is unchecked. The chain 31337 checks and the public read only suite were updated but not run. No production build was run. No public transaction was sent.
+
 # Sepolia marketplace UI · December 31, 2026
 
 The Sepolia-only UI revision keeps the Market 1.1.0 contracts and replaces the separate creation entry with Sell. Listings rank by the displayed purchase plus use cost. Existing versioned links and unversioned legacy receipt and Action lookups retain their network and release.

@@ -10,12 +10,13 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import { marketPath } from "@/lib/marketRelease";
 import { declaration, supported } from "@/lib/actionInterface";
-import { FunctionPicker, type Draft } from "./FunctionPicker";
+import { FunctionPicker, PasteAbi, type Draft } from "./FunctionPicker";
 import { ShareListing } from "./ShareListing";
-import { DraftCall } from "./ActionCall";
+import { ActionCall, DraftCall } from "./ActionCall";
 import { buildTerms, emptyCreation, Invocation } from "@/app/native-preview/Invocation";
 import { rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
+import { amount as amountOf } from "./listing";
 import { useActionTextSupport } from "./data";
 import { amount, Deadline, eth, Terms, validAddress } from "./Trade";
 import styles from "./Action.module.css";
@@ -27,9 +28,6 @@ const eventAbi = parseAbi([
 type Issue = {
   op: Extract<native.NativeOperation, { kind: "create" | "createAndAsk" }>;
   account: string;
-  gas: bigint;
-  prepared: bigint;
-  simulated: bigint;
   use: Awaited<ReturnType<typeof native.testNativeUse>>;
 };
 
@@ -86,7 +84,7 @@ export function Create() {
     try {
       const text = name || description ? { name, description } : undefined;
       if (text) native.validateActionText(text);
-      if (!raw && deadline && (!deadlineUTC || deadlineUTC < 0n)) throw new Error("Check the expiry date.");
+      if (!raw && deadline && (!deadlineUTC || deadlineUTC < 0n)) throw new Error("Enter a valid expiry date.");
       const spec = raw
         ? native.parseNativeSpec(json)
         : (
@@ -100,13 +98,13 @@ export function Create() {
           ).spec;
       if (!raw && form.runtimeHash && spec.targetHash !== form.runtimeHash)
         throw new Error(
-          "The contract code differs from the selected ABI. Check the target and choose the function again.",
+          "This contract changed since you chose the function. Choose it again.",
         );
       if (list && spec.policy !== zeroAddress)
-        throw new Error("Choose Create without listing under Advanced settings. Review policy deductions before you list.");
+        throw new Error("Actions with a policy can’t be listed here. Choose Set up first, then list from Sell to see the deductions.");
       const floor = list ? amount(price) : 0n;
       if (list && !floor)
-        throw new Error("Enter a price above zero or choose Create without listing under Advanced settings.");
+        throw new Error("Enter a price above zero, or choose Set up first.");
       const op: Issue["op"] = {
         kind: list ? "createAndAsk" : "create",
         text,
@@ -116,7 +114,7 @@ export function Create() {
         minNet: floor,
       };
       if (list && op.owner.toLowerCase() !== account.toLowerCase())
-        throw new Error("Only list for your own wallet. Issue to another holder without a listing.");
+        throw new Error("To give this to another wallet, choose Set up first.");
       const plan = await native.planNativeOperation(pub, d, account, op);
       const sim = await native.simulateNative(pub, d, plan.call);
       const use = await native.testNativeUse(pub, {
@@ -125,9 +123,6 @@ export function Create() {
       setIssue({
         op,
         account,
-        gas: sim.estimatedGas,
-        prepared: plan.call.blockNumber,
-        simulated: sim.blockNumber,
         use,
       });
       setAck(false);
@@ -167,7 +162,7 @@ export function Create() {
           <h1 ref={heading} tabIndex={-1}>{!created.id ? "Transaction confirmed" : listed ? "Action listed" : "Action created"}</h1>
           {created.id ? (
             <>
-              <p>{!listed && "Unlisted. "}Verify the terms before granting permissions or transferring assets.</p>
+              {!listed && issuingToSelf && <p>If it needs permission or assets, give them to this address before you list it.</p>}
               <dl className={styles.list}>
                 <dt>Action address</dt>
                 <dd>{native.actionAddress(created.id)}</dd>
@@ -192,59 +187,30 @@ export function Create() {
               {issue.op.text.description && <p dir="auto">{issue.op.text.description}</p>}
             </div>
           )}
-          <p>The contract call, usage terms and any published text are permanent.</p>
-          <Invocation spec={issue.op.spec} signature={raw ? "" : form.signature} />
+          <p>This can’t be edited later.</p>
+          <ActionCall spec={issue.op.spec} signature={raw ? "" : form.signature} origin="" withdrawal={false} />
           <dl className={styles.list}>
-            <dt>{listed ? "Issuer, holder and seller" : issuingToSelf ? "Issuer and holder" : "Issuer"}</dt>
-            <dd>{issue.account}</dd>
-            {!issuingToSelf && (
-              <>
-                <dt>Initial holder</dt>
-                <dd>{issue.op.owner}</dd>
-              </>
-            )}
+            {!issuingToSelf && <><dt>Goes to</dt><dd>{issue.op.owner}</dd></>}
             <dt>Quantity</dt>
-            <dd>{String(issue.op.spec.supply)} {issue.op.spec.consumable ? "single-use" : "reusable"} · Up to {String(issue.op.spec.maxUnits)} per call</dd>
-            <dt>Cost to use</dt>
-            <dd>{eth(issue.op.spec.valuePerUnit)} per unit</dd>
-            <dt>Expires</dt>
-            <dd>{issue.op.spec.deadline ? <Deadline deadline={issue.op.spec.deadline} /> : "Never"}</dd>
-            <dt>Surplus recipient</dt>
-            <dd>{issue.op.spec.surplusTo.toLowerCase() === issue.account.toLowerCase() ? "Your wallet" : issue.op.spec.surplusTo}</dd>
-            {issue.op.spec.policy !== zeroAddress && (
-              <>
-                <dt>Policy</dt>
-                <dd>{issue.op.spec.policy}</dd>
-              </>
+            <dd>{String(issue.op.spec.supply)} · {issue.op.spec.consumable ? "Single use" : "Reusable"}
+              {issue.op.spec.maxUnits > 1n && " · Up to " + issue.op.spec.maxUnits + " at once"}</dd>
+            {listed && <><dt>Price</dt><dd>{eth(issue.op.price)}{issue.op.spec.supply > 1n && " each"}</dd></>}
+            {issue.op.spec.valuePerUnit > 0n && (
+              <><dt>Cost to use</dt><dd>{eth(issue.op.spec.valuePerUnit)}{issue.op.spec.supply > 1n && " each"}, paid by the buyer</dd></>
             )}
-            {listed && (
-              <>
-                <dt>Listing</dt>
-                <dd>All units at {eth(issue.op.price)} each. Minimum {eth(issue.op.minNet)} each.</dd>
-                <dt>Buy and use</dt>
-                <dd>{eth(issue.op.price + issue.op.spec.valuePerUnit)} per unit before gas</dd>
-                <dt>Seller proceeds</dt>
-                <dd>{eth(issue.op.spec.supply * issue.op.price)} if all sell. No deductions.</dd>
-              </>
-            )}
-            <dt>You send</dt>
-            <dd>0 ETH before gas</dd>
+            {issue.op.spec.deadline > 0n && <><dt>Expires</dt><dd><Deadline deadline={issue.op.spec.deadline} /></dd></>}
+            {issue.op.spec.surplusTo.toLowerCase() !== issue.account.toLowerCase() &&
+              <><dt>Leftover ETH goes to</dt><dd>{issue.op.spec.surplusTo}</dd></>}
+            {issue.op.spec.policy !== zeroAddress && <><dt>Policy</dt><dd>{issue.op.spec.policy}</dd></>}
           </dl>
-          <details className={styles.disclosure}>
-            <summary>Contract terms and simulation</summary>
+          <details className={styles.disclosure} open={raw}>
+            <summary>Technical details</summary>
+            <Invocation spec={issue.op.spec} signature={raw ? "" : form.signature} />
             <Terms spec={issue.op.spec} />
-            <dl className={styles.list}>
-              <dt>Prepared at block</dt>
-              <dd>{String(issue.prepared)}</dd>
-              <dt>Creation simulated at</dt>
-              <dd>Block {String(issue.simulated)}</dd>
-              <dt>Estimated gas</dt>
-              <dd>{String(issue.gas)}</dd>
-            </dl>
           </details>
           {issue.use !== "works" && (
             <p role="alert">
-              {issue.use === "unknown" ? "Couldn’t test this call. Go back and review again, or continue without a test."
+              {issue.use === "unknown" ? "Couldn’t test this call. Edit and review again, or continue without a test."
                 : fails === "samples"
                   ? "This call failed with the " + (issue.op.spec.maxNumber === maxUint256 ? "lowest number" : "lowest and highest numbers") +
                     " a buyer can choose. Others may work. If the contract has to give this Action permission or assets first, create it without listing."
@@ -252,10 +218,10 @@ export function Create() {
                 : "This call currently fails, so this Action can’t be used yet."}
             </p>
           )}
-          {listed && <p>All units will be on sale immediately.</p>}
+          {listed && issue.op.spec.supply > 1n && <p>All units go on sale immediately.</p>}
           {!issuingToSelf && (
             <p className={styles.hint}>
-              This address gets every unit. You can’t take them back as issuer.
+              This wallet gets every unit. You can’t take them back.
             </p>
           )}
           {issue.op.spec.deadline > 0n && (
@@ -266,8 +232,8 @@ export function Create() {
                 onChange={(e) => setAck(e.target.checked)}
                 disabled={busy}
               />
-              I understand expiry gives no refund. Without independent recovery I accept that assets held by
-              this Action can be locked forever.
+              I understand that after it expires, there are no refunds, and anything still held by this Action
+              can be locked forever.
             </label>
           )}
           <div className={styles.actions}>
@@ -280,7 +246,7 @@ export function Create() {
                 setError("");
               }}
             >
-              Back
+              Edit
             </Button>
             <Button
               variant={listed && fails === "always" ? "secondary" : "primary"}
@@ -336,7 +302,7 @@ export function Create() {
               </div>
             )}
             <div className={styles.group}>
-              <h2>{raw ? "Specification" : "Contract"}</h2>
+              <h2>{raw ? "Raw specification" : "Contract"}</h2>
               {raw && (
                 <Button variant="text" disabled={busy} onClick={() => {
                   setRaw(false);
@@ -348,7 +314,7 @@ export function Create() {
               {raw ? (
                 <>
                   <label>
-                    V1 specification
+                    Specification JSON
                     <textarea
                       rows={14}
                       spellCheck={false}
@@ -357,17 +323,28 @@ export function Create() {
                       onChange={(e) => setJson(e.target.value)}
                     />
                   </label>
-                  <p>Use strings for integers except word sources. Include code hashes and policy data.</p>
+                  <p>Write integers as strings, except word sources. Include code hashes and policy data.</p>
                 </>
               ) : (
-                <FunctionPicker form={form} change={change} busy={busy} onRaw={() => {
-                  setRaw(true);
-                  setError("");
-                }} />
+                <FunctionPicker form={form} change={change} busy={busy} />
               )}
             </div>
             <div className={styles.group}>
-              <h2>{listing ? "Pricing" : "Create without listing"}</h2>
+              <h2>Sale</h2>
+              <fieldset className={styles.choice} disabled={busy}>
+                <legend>When does it go on sale?</legend>
+                <label className={styles.check}>
+                  <input type="radio" name="sale" checked={listing} onChange={() => { setOwner(undefined); setListing(true); }} />
+                  List now
+                </label>
+                <label className={styles.check}>
+                  <input type="radio" name="sale" checked={!listing} onChange={() => { setOwner(undefined); setListing(false); }} />
+                  Set up first
+                </label>
+              </fieldset>
+              {!listing && !otherHolder && (
+                <p className={styles.hint}>For Actions that need permission or assets before they work. List it from Sell when it’s ready.</p>
+              )}
               {listing && (
                 <label>
                   Price per unit (ETH)
@@ -402,37 +379,22 @@ export function Create() {
                   </label>
                 </div>
               )}
+              {!listing && (
+                <>
+                  <label>
+                    Who gets it?
+                    <input
+                      placeholder="Your wallet"
+                      value={owner}
+                      onChange={(e) => setOwner(e.target.value)}
+                      disabled={busy}
+                    />
+                  </label>
+                  {otherHolder && <p>This wallet gets every unit. You can’t take them back or list them.</p>}
+                </>
+              )}
               <details className={styles.disclosure}>
-                <summary>Advanced settings · {listing ? "Set up before listing" : "Listing and ownership"}</summary>
-                <label className={styles.check}>
-                  <input
-                    type="checkbox"
-                    disabled={busy}
-                    checked={!listing}
-                    onChange={(e) => {
-                      setOwner(undefined);
-                      setListing(!e.target.checked);
-                    }}
-                  />
-                  Create without listing
-                </label>
-                {!listing && !otherHolder && (
-                  <p className={styles.hint}>Set up assets and permissions first, then list from Your Actions.</p>
-                )}
-                {!listing && (
-                  <>
-                    <label>
-                      Initial holder
-                      <input
-                        placeholder="Your wallet"
-                        value={owner}
-                        onChange={(e) => setOwner(e.target.value)}
-                        disabled={busy}
-                      />
-                    </label>
-                    {otherHolder && <p>This wallet gets every unit. You can’t take them back or list them.</p>}
-                  </>
-                )}
+                <summary>Advanced settings</summary>
                 {!raw && (
                   <>
                     <div className={styles.fields}>
@@ -467,7 +429,7 @@ export function Create() {
                       />
                     </label>
                     <label>
-                      Surplus recipient
+                      Leftover ETH goes to
                       <input
                         placeholder="Your wallet"
                         value={form.surplus}
@@ -477,51 +439,45 @@ export function Create() {
                     </label>
                   </>
                 )}
+                {!raw && (
+                  <>
+                    <PasteAbi form={form} change={change} busy={busy} />
+                    <Button variant="text" disabled={busy} onClick={() => {
+                      setRaw(true);
+                      setError("");
+                    }}>Raw specification</Button>
+                  </>
+                )}
               </details>
             </div>
           </div>
           <aside className={styles.preview}>
             <h2>Preview</h2>
             {name && native.textBytes(name) <= native.actionTextLimits.name && <strong><bdi>{name}</bdi></strong>}
-            {raw ? (
-              <p>Review to inspect the complete call.</p>
-            ) : (
+            {!raw && (
               <>
                 <DraftCall form={form} />
                 <dl className={styles.list}>
                   <dt>Quantity</dt>
-                  <dd>
-                    {supply || "—"} {consumable ? "single-use" : "reusable"}
-                  </dd>
-                  <dt>Per call</dt>
-                  <dd>Up to {limit || "—"}</dd>
-                  <dt>Cost to use</dt>
-                  <dd>{cost || "—"} ETH per unit</dd>
+                  <dd>{supply || "0"} · {consumable ? "Single use" : "Reusable"}</dd>
+                  {listing && price && <><dt>Price</dt><dd>{price} ETH{supply !== "1" && " each"}</dd></>}
+                  {!!amountOf(cost) && <><dt>Cost to use</dt><dd>{cost} ETH{supply !== "1" && " each"}</dd></>}
                   {deadline && (
                     <>
                       <dt>Expires</dt>
                       <dd>{deadlineUTC !== undefined && deadlineUTC > 0n
-                        ? <Deadline deadline={deadlineUTC} /> : "Check the expiry date"}</dd>
-                    </>
-                  )}
-                  {listing && (
-                    <>
-                      <dt>Listing</dt>
-                      <dd>{price || "—"} ETH per unit</dd>
+                        ? <Deadline deadline={deadlineUTC} /> : "Enter a valid date"}</dd>
                     </>
                   )}
                 </dl>
               </>
             )}
-            <p className={styles.hint}>
-              The Action calls from its own address.
-            </p>
             {rehearsal ? <p>This fork is read only.</p> : !account ? (
               <Button size="medium" onClick={openConnectModal}>
                 Connect wallet to review
               </Button>
             ) : chainId !== d.chainId ? (
-              <p role="alert">Switch to the Market network to review.</p>
+              <p role="alert">Switch networks in your wallet to review.</p>
             ) : (
               <Button
                 size="medium"

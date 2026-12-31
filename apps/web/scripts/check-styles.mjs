@@ -30,7 +30,7 @@ const uiStrings = (line) =>
 // The OG image renders through next/og, which takes inline styles only. The contract docs name
 // contract functions and fields (execute, tokenURI), so the UI vocabulary does not apply there.
 const tsxHits = (line, file) => [
-  ...(!file.endsWith("opengraph-image.tsx") && tsxRule.test(line) ? ["inline style sets type, colour or spacing; use a module class"] : []),
+  ...(!/(?:opengraph-image|api\/share\/.*route)\.tsx$/.test(file) && tsxRule.test(line) ? ["inline style sets type, colour or spacing; use a module class"] : []),
   ...(!file.startsWith("app/docs/") && uiStrings(line).some((t) => retired.test(t)) ? ["UI string uses a retired word; see lib/words.ts"] : []),
 ];
 

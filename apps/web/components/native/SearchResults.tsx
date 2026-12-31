@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAddress, isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 import type { native } from "@market/protocol";
-import { Button, Hero } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { marketPath } from "@/lib/marketRelease";
 import Link from "./MarketLink";
 import { useMarket } from "./useMarket";
@@ -15,7 +15,7 @@ import s from "./Market.module.css";
 async function index(d: native.NativeDeployment, params: string, signal: AbortSignal) {
   const page = await read<V1>(d, "?" + params, signal);
   if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
-    throw new Error("Wrong Market index.");
+    throw new Error("Market data is temporarily unavailable.");
   return page;
 }
 
@@ -73,7 +73,7 @@ function AddressSearch({ query }: { query: string }) {
     Couldn’t look up this address. <button className={s.minor} onClick={() => q.refetch()}>Retry</button>
     {isAddress(query) && <> · <Link href={"/a/" + query}>View account</Link></>}
   </p>;
-  if (q.isPending || single) return <p role="status" className={s.notice}>Looking up address…</p>;
+  if (q.isPending || single) return <p role="status" className={s.notice}>Loading…</p>;
   if (!q.data.length) return <p className={s.notice}>No Ethereum address found for this name.</p>;
   return <Results heading="Matches" items={q.data} />;
 }
@@ -99,7 +99,7 @@ function NumberSearch({ id }: { id: string }) {
   if (q.isError) return <p className={s.notice} role="alert">
     Couldn’t check this ID. <Link href={hrefFor(id)}>Open Action</Link> · <Link href={"/search?q=%23" + id}>Find NFT</Link>
   </p>;
-  if (q.isPending || q.data) return <p role="status" className={s.notice}>Checking ID…</p>;
+  if (q.isPending || q.data) return <p role="status" className={s.notice}>Loading…</p>;
   return <Catalogue query={"#" + id} />;
 }
 
@@ -168,12 +168,12 @@ function Catalogue({ query }: { query: string }) {
     <Results heading="Collections" items={[...collections.values()]} />
     <Results heading="NFTs" items={[...nfts.values()]} />
     <Results heading="Actions" items={[...actions.values()]} />
-    {q.isFetching && <p className={s.notice} role="status">Searching…</p>}
+    {q.isFetching && <p className={s.notice} role="status">Loading…</p>}
     {q.isError && <p className={s.notice} role="alert">Search unavailable. <button className={s.minor} onClick={() => q.refetch()}>Retry</button></p>}
     {!count && !q.isFetching && !q.isError && <p className={s.notice}>
       {q.hasNextPage ? "No matches yet." : "No matches."} <Link href="/">Browse listings</Link>
     </p>}
-    {q.data?.pages.some(p => p.partial) && <p className={s.notice}>Some NFT names are unavailable. Try the collection address and NFT number.</p>}
+    {!count && !q.isFetching && q.data?.pages.some(p => p.partial) && <p className={s.notice}>Some NFT names couldn’t be read. Search by collection address and NFT number instead.</p>}
     {q.hasNextPage && <div className={s.more}><Button variant="secondary" disabled={q.isFetching} onClick={() => q.fetchNextPage()}>Search more items</Button></div>}
   </>;
 }
@@ -184,8 +184,7 @@ export function SearchResults({ query }: { query: string }) {
     return <p className={s.notice}>Enter a name, number or address in Search.</p>;
   const id = /^\d+$/.test(term) ? BigInt(term) : undefined;
   return <>
-    <Hero><h1 className={s.title}>Search</h1></Hero>
-    <p className={s.notice}>Results for “<bdi>{term}</bdi>”</p>
+    <h1 className={s.hidden}>Search results for <bdi>{term}</bdi></h1>
     {isAddress(term) || /\.eth$/i.test(term) ? <AddressSearch query={term} />
       : id && id < receiptStart ? <NumberSearch id={String(id)} />
       : <Catalogue query={term} />}

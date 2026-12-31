@@ -5,7 +5,7 @@ import { NAV } from "./pages";
 import { Sidebar } from "./Sidebar";
 import styles from "./Docs.module.css";
 
-export const metadata = { title: "Market V1 developer documentation" };
+export const metadata = { title: "Market developer documentation" };
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   if (process.env.NEXT_PUBLIC_MARKET_V1 === "1" && process.env.NEXT_PUBLIC_DOCS_ONLY !== "1")

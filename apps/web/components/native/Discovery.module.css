@@ -130,3 +130,4 @@
 
 .portfolio a:not([aria-current]) { color: var(--ink-3); }
 .portfolio a:hover { color: var(--ink-2); }
+.advanced > summary { padding: var(--s-16) var(--gutter); cursor: pointer; font-size: var(--t-body); }

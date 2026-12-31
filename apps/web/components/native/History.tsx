@@ -17,12 +17,40 @@ function Account({ address }: { address: Address }) {
 function Parties({ row }: { row: Activity }) {
   return (
     <>
-      {row.kind === "Created" && "Issuer "}
-      {(row.kind === "AskSet" || row.kind === "Traded") && "Holder "}
+      {row.kind === "Created" && "Creator "}
+      {(row.kind === "AskSet" || row.kind === "Traded") && "Seller "}
       {row.from !== zeroAddress && <Account address={row.from} />}
       {row.to !== zeroAddress && !isAddressEqual(row.from, row.to) && (
         <>{row.from !== zeroAddress && " → "}<Account address={row.to} /></>
       )}
+    </>
+  );
+}
+
+const verbs: Record<string, string> = {
+  Created: "created", AskSet: "listed", AskRemoved: "canceled the listing for", BidSet: "made an offer for",
+  BidCanceled: "canceled an offer for", Executed: "used", ReceiptClaimed: "claimed",
+};
+// "0x1018…C59F listed Settle Machine #33 for 0.001 ETH". On the item's own page the name is dropped.
+function Line({ row, name, viewer }: { row: Activity; name?: string; viewer?: Address }) {
+  const { kind, quantity } = row;
+  const transfer = kind.startsWith("Transfer");
+  const minted = transfer && isAddressEqual(row.from, zeroAddress), burned = transfer && isAddressEqual(row.to, zeroAddress);
+  const actor = minted ? row.to : isAddressEqual(row.from, zeroAddress) ? row.to : row.from;
+  const verb = minted ? "received" : burned ? "used" : transfer ? "sent" : verbs[kind] ?? activityLabel(row).toLowerCase();
+  const many = BigInt(quantity) > 1n;
+  const total = BigInt(row.amount);
+  const each = many && total % BigInt(quantity) === 0n;
+  const subject = name ?? (/ for$/.test(verb) ? "this" : "");
+  return (
+    <>
+      {viewer && isAddressEqual(actor, viewer) ? "You" : <Account address={actor} />} {verb}{" "}
+      {many && quantity + (subject ? " × " : " ")}
+      {subject && <Link href={hrefFor(row.id)}><bdi>{subject}</bdi></Link>}
+      {(kind === "AskSet" || kind === "BidSet") &&
+        (kind === "BidSet" ? " at " : " for ") + amount(each ? total / BigInt(quantity) : total) + (each ? " each" : many ? " total" : "")}
+      {kind === "BidCanceled" && total > 0n && " · " + amount(total) + " returned"}
+      {transfer && !minted && !burned && <> to <Account address={row.to} /></>}
     </>
   );
 }
@@ -49,8 +77,7 @@ function SaleLine({ sale, name, owner, viewer, income }: {
       </Link>
       {payout && (
         <p>
-          {amount(payout.total)} credited to{" "}
-          {viewer && isAddressEqual(recipient, viewer) ? "you" : <Account address={recipient} />}
+          {viewer && isAddressEqual(recipient, viewer) ? "You" : <Account address={recipient} />} received {amount(payout.total)}
           {payout.royalty && isAddressEqual(payout.royalty.to, recipient) &&
             ", including " + amount(payout.royalty.amount) + " royalty"}
         </p>
@@ -64,11 +91,11 @@ function Breakdown({ sale, income }: { sale: Sale; income?: Address }) {
   const payout = saleAmounts(sale, trade.from, income);
   return (
     <p>
-      <Parties row={trade} /> · Gross sale {amount(trade.amount)}
-      {trade.net != null && <> · Proceeds {amount(trade.net)} to <Account address={trade.from} /></>}
+      <Parties row={trade} /> · Price {amount(trade.amount)}
+      {trade.net != null && <> · {amount(trade.net)} to <Account address={trade.from} /></>}
       {payout?.payouts.map((c, i) => (
         <span key={i}>
-          {" · "}{c === payout.fee ? "NFT fee" : c === payout.royalty ? "Royalty" : "Policy payout"}{" "}
+          {" · "}{c === payout.fee ? "Market fee" : c === payout.royalty ? "Royalty" : "Policy payout"}{" "}
           {amount(c.amount)} to <Account address={c.to} />
         </span>
       ))}
@@ -93,8 +120,8 @@ function Log({ row }: { row: Activity }) {
   );
 }
 
-function ActivityEntry({ entry, owner, viewer, income, helper, chainId, detail }: {
-  entry: Entry; owner?: Address; viewer?: Address; income?: Address; helper?: Address; chainId: number; detail: boolean;
+function ActivityEntry({ entry, owner, viewer, income, chainId, detail }: {
+  entry: Entry; owner?: Address; viewer?: Address; income?: Address; chainId: number; detail: boolean;
 }) {
   const { rows, id } = entry;
   const { rows: visible, sales } = accountOutcomes(entry, owner);
@@ -105,43 +132,19 @@ function ActivityEntry({ entry, owner, viewer, income, helper, chainId, detail }
     ? token.data?.name || "NFT #" + action.tokenId + " · " + short(action.collection)
     : action.name || (BigInt(id) >= receiptStart ? "Receipt #" + id :
       id !== "0" ? actionLabel(native.actionAddress(BigInt(id))) : "");
-  const listing = sales[0]?.trade ?? (action.kind === "AskSet" ? action : undefined);
-  const issuer = action.issuer ?? rows.find(r => r.kind === "Created")?.from;
-  const differentIssuer = listing && issuer && !isAddressEqual(issuer, listing.from) &&
-    !(helper && isAddressEqual(issuer, helper));
-  const headline = (
-    <>
-      {activityLabel(action)}
-      {!detail && <> · <bdi>{name}</bdi></>}
-      {action.quantity !== "0" && action.quantity !== "1" && " × " + action.quantity}
-      {(action.kind === "AskSet" || action.kind === "BidSet") && " for " + amount(action.amount)}
-      {action.kind === "BidCanceled" && " · Released " + amount(action.amount)}
-    </>
-  );
   return (
     <article className={styles.entry}>
       <div>
         {sales.map((sale, i) => (
           <SaleLine key={i} sale={sale} name={name} owner={owner} viewer={viewer} income={income} />
         ))}
-        {!sales.length && id !== "0" && (
-          <>
-            {detail ? headline : <Link href={hrefFor(id)}>{headline}</Link>}
-            {!differentIssuer && <p><Parties row={action} /></p>}
-          </>
-        )}
+        {!sales.length && id !== "0" && <Line row={action} name={detail ? undefined : name} viewer={viewer} />}
         {id === "0" && visible.map((row, i) => (
           <div key={i} className={styles.outcome}>
             {activityLabel(row)} · {amount(row.amount)}
             <p><Parties row={row} /></p>
           </div>
         ))}
-        {differentIssuer && (
-          <p>
-            Issuer <Account address={issuer} /> · Holder <Account address={listing.from} />
-            <span className={styles.note}>The holder may not have set this price.</span>
-          </p>
-        )}
       </div>
       <time>{when(first.timestamp)}</time>
       <details>
@@ -175,7 +178,7 @@ export function History({ pages, owner, id }: {
       {entries.map(entry => (
         <ActivityEntry key={entry.rows[0]!.tx + ":" + entry.id} detail={!!id}
           entry={entry} owner={owner} viewer={address} income={income ? getAddress(income) : undefined}
-          helper={d?.nftListings?.address} chainId={page.chainId} />
+          chainId={page.chainId} />
       ))}
     </div>
   );

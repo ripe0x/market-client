@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { isAddress, type Hex } from "viem";
-import { Button } from "@/components/ui";
 import { ArgumentFields, type Creation } from "@/app/native-preview/Invocation";
 import { declaration, functionsFromAbi, supported } from "@/lib/actionInterface";
 import { useInterface } from "./useInterface";
@@ -21,12 +20,10 @@ export function FunctionPicker({
   form,
   change,
   busy,
-  onRaw,
 }: {
   form: Draft;
   change: (next: Draft) => void;
   busy: boolean;
-  onRaw: () => void;
 }) {
   const { abi } = form;
   const lookup = useInterface(form.target);
@@ -41,7 +38,7 @@ export function FunctionPicker({
         : lookup.isFetching
           ? "Looking up the contract…"
           : (lookup.data?.source ??
-            (lookup.isError ? "No ABI available. Enter a function or import an ABI under Advanced options." : ""));
+            (lookup.isError ? "No ABI available. Enter the function below, or paste an ABI under Advanced settings." : ""));
   const selected =
     (pasted || form.runtimeHash === lookup.data?.runtimeHash) && signatures?.includes(form.signature)
       ? form.signature
@@ -70,7 +67,7 @@ export function FunctionPicker({
           }}
         />
       </label>
-      {form.target && !isAddress(form.target) && <p>Check the contract address and checksum.</p>}
+      {form.target && !isAddress(form.target) && <p>Enter a valid contract address.</p>}
       {message && (
         <p className={s.hint} aria-live="polite">
           {message}
@@ -109,37 +106,17 @@ export function FunctionPicker({
           />
         </label>
       )}
-      <details className={s.disclosure}>
-        <summary>Advanced options</summary>
-        <details className={s.disclosure}>
-          <summary>Paste contract ABI</summary>
-          <label>
-            ABI JSON
-            <textarea
-              rows={4}
-              disabled={busy}
-              spellCheck={false}
-              maxLength={500000}
-              value={abi}
-              onChange={(e) => {
-                change({ ...form, abi: e.target.value, signature: "", inputs: [], runtimeHash: undefined });
-              }}
-            />
-          </label>
-        </details>
-        <Button variant="text" disabled={busy} onClick={onRaw}>Spec JSON</Button>
-      </details>
       {(fn?.stateMutability === "view" || fn?.stateMutability === "pure") && (
         <p className={s.hint}>
-          This is a read-only function. A successful call still consumes any single-use units.
+          This is a read-only function. Using it still spends a single-use unit.
         </p>
       )}
       {form.signature && !supported(fn) && (
-        <p>Use up to eight address, bool, uint or fixed bytes inputs. Other layouts require a raw spec.</p>
+        <p>Use up to eight address, bool, uint or fixed bytes inputs. For anything else, use Raw specification under Advanced settings.</p>
       )}
       {supported(fn) && (
         <>
-          {!fn.inputs.length && <p>This function takes no arguments.</p>}
+          {!fn.inputs.length && <p>This function has no inputs.</p>}
           <ArgumentFields
             fn={fn}
             form={form}
@@ -149,5 +126,27 @@ export function FunctionPicker({
         </>
       )}
     </>
+  );
+}
+
+/** For contracts whose interface can't be looked up. */
+export function PasteAbi({ form, change, busy }: { form: Draft; change: (next: Draft) => void; busy: boolean }) {
+  return (
+    <details className={s.disclosure}>
+      <summary>Paste contract ABI</summary>
+      <label>
+        ABI JSON
+        <textarea
+          rows={4}
+          disabled={busy}
+          spellCheck={false}
+          maxLength={500000}
+          value={form.abi}
+          onChange={(e) => {
+            change({ ...form, abi: e.target.value, signature: "", inputs: [], runtimeHash: undefined });
+          }}
+        />
+      </label>
+    </details>
   );
 }

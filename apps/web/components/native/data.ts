@@ -174,7 +174,10 @@ export const when = (n: string) =>
 
 export async function read<T>(d: native.NativeDeployment, path: string, signal: AbortSignal): Promise<T> {
   const INDEXER_URL = marketIndex(d);
-  if (!INDEXER_URL) throw new Error("Configure the V1 indexer to browse Market.");
+  if (!INDEXER_URL) {
+    console.error("NEXT_PUBLIC_INDEXER_URL is not set.");
+    throw new Error("Market data is temporarily unavailable.");
+  }
   // A pending fetch also blocks React Query's next poll. Bound the body read as well.
   const timeout = AbortSignal.timeout(6_000);
   const request = AbortSignal.any([signal, timeout]);
@@ -192,6 +195,10 @@ export async function read<T>(d: native.NativeDeployment, path: string, signal: 
 // outage between attempts instead of alternating with a loading message.
 export const unavailable = (q: { data: unknown; failureCount: number; errorUpdateCount: number }) =>
   q.data === undefined && (q.failureCount > 0 || q.errorUpdateCount > 0);
+function misconfigured(page: { chainId: number; market: Address }) {
+  console.error("The indexer is tracking a different Market.", page.chainId, page.market);
+  return new Error("Market data is temporarily unavailable.");
+}
 const pageSize = 24;
 export function useBook(filter: Record<string, string>, results: "items" | "activity" | "receipts") {
   const { d } = useMarket();
@@ -202,7 +209,7 @@ export function useBook(filter: Record<string, string>, results: "items" | "acti
     queryFn: async ({ pageParam, signal }) => {
       const page = await read<V1>(d, "?limit=" + pageSize + "&offset=" + pageParam + "&" + params, signal);
       if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
-        throw new Error("The indexer is tracking a different Market. Check the deployment.");
+        throw misconfigured(page);
       return page;
     },
     // The index paginates events, receipts, and Actions together. A full event
@@ -222,7 +229,7 @@ export function useCollections(enabled = true) {
     queryFn: async ({ pageParam, signal }) => {
       const page = await read<Collections>(d, "/collections?limit=40&offset=" + pageParam, signal);
       if (page.chainId !== d.chainId || !isAddressEqual(page.market, d.market))
-        throw new Error("Wrong Market index.");
+        throw misconfigured(page);
       return page;
     },
     getNextPageParam: (page) => page.next ?? undefined,

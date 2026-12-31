@@ -15,7 +15,7 @@ import { isV110, marketPath } from "@/lib/marketRelease";
 import { History } from "./History";
 import { type PositionFilter } from "./portfolio";
 import { Transfers } from "./Transfers";
-import { Claim, Credits } from "./Account";
+import { Claim, Credits, Deposit } from "./Account";
 import { expiry } from "./Trade";
 import { actionLabel, unavailable, useBook, useToken, useCollections, amount, short, hrefFor, type Item } from "./data";
 import s from "./Market.module.css";
@@ -85,7 +85,7 @@ export function Collections() {
   const q = useCollections();
   return <>
     <MarketplaceTabs active="collections" />
-    {q.isPending && !unavailable(q) && <p className={s.notice}>Reading collections…</p>}
+    {q.isPending && !unavailable(q) && <p className={s.notice}>Loading…</p>}
     <IndexError q={q} />
     {q.data?.pages[0]?.items.length === 0 && <p className={s.notice}>No collections yet. <Link href="/sell">List an NFT</Link></p>}
     {q.data?.pages.flatMap(p => p.items).map(i =>
@@ -117,11 +117,10 @@ function Position({ item: i, grid, owner, mine, section, from, selling, tab }: {
   if (mine) {
     if (i.live && held && tab !== "offers") {
       if (tab !== "received") {
-        if (!selling && tab !== "listed") actions.push(i.collection
-          ? ["collect", listing ? "Return NFT to wallet" : "Collect NFT"] : ["use", "Use Action"]);
+        if (!selling && tab !== "listed" && !(i.collection && listing)) actions.push(i.collection
+          ? ["collect", "Collect NFT"] : ["use", "Use Action"]);
         actions.push(listing ? ["edit", "Edit price"] : ["list", "List for sale"]);
-        if (listing) actions.push(["cancel", "Remove listing"]);
-        if (listing && i.collection && tab === "listed") actions.push(["collect", "Return NFT to wallet"]);
+        if (listing) actions.push(["cancel", "Cancel listing"]);
       }
       if (incoming && bid && !maker(bid)) actions.push(["accept", "Accept offer"]);
     }
@@ -144,21 +143,20 @@ function Position({ item: i, grid, owner, mine, section, from, selling, tab }: {
             {!i.collection && i.description && <small className={s.summary} dir="auto">{i.description}</small>}
             {!i.consumable && <small>Reusable</small>}
             {i.live && i.deadline !== "0" && <small>Expires {expiry(BigInt(i.deadline))}</small>}
-            {owner && held && <small>{i.balance} held</small>}
-            {listing && i.live && <small>Listed {listing.quantity} × <strong>{amount(listing.price)}</strong></small>}
-            {offer && tab === "offers" && <small>{offer.quantity} × {amount(offer.price)} · {amount(BigInt(offer.quantity) * BigInt(offer.price))} in escrow</small>}
+            {owner && held && i.totalSupply !== "1" && <small>{i.balance} held</small>}
+            {listing && i.live && <small>{listing.quantity !== "1" ? "Listed " + listing.quantity + " at " : "Listed for "}<strong>{amount(listing.price)}</strong>{listing.quantity !== "1" && " each"}</small>}
+            {offer && tab === "offers" && <small>{offer.quantity !== "1" && "Offer for " + offer.quantity + " · "}{amount(BigInt(offer.quantity) * BigInt(offer.price))} held</small>}
           </span>
         </span>
         <span className={styles.prices}>
           {!i.live ? <>{i.totalSupply === "0" ? "Used" : "Expired"}
-            {offer && <small>Cancel offer to release {amount(BigInt(offer.quantity) * BigInt(offer.price))}</small>}</>
-            : tab === "offers" && offer ? <strong>{amount(offer.price)} each</strong>
-            : offers && shownBid ? <>{tab === "received" ? "Offer" : "Top offer"} <strong>{amount(shownBid.price)}</strong>
-              {shownBid.quantity !== "1" && <small>{shownBid.quantity} requested</small>}</>
+            {offer && <small>Cancel your offer to get {amount(BigInt(offer.quantity) * BigInt(offer.price))} back</small>}</>
+            : tab === "offers" && offer ? <><strong>{amount(offer.price)}</strong>{offer.quantity !== "1" && " each"}</>
+            : offers && shownBid ? <>{tab === "received" ? "Offer" : "Top offer"} <strong>{amount(shownBid.price)}</strong>{shownBid.quantity !== "1" && <> each<small>For up to {shownBid.quantity}</small></>}</>
             : owner && listing ? <>{incoming ? <>Offer <strong>{amount(incoming.price)}</strong></> : null}</>
             : ask ? <>
               {cost > 0n && "Buy and use "}{i.asks.length > 1 && "From "}
-              <strong>{amount(BigInt(ask.price) + cost)}</strong>
+              <strong>{amount(BigInt(ask.price) + cost)}</strong>{i.totalSupply !== "1" && " each"}
               {i.totalSupply !== "1" && <small>{ask.quantity} available{i.asks.length > 1 && " at this price"}</small>}
               {incoming && <small>Offer {amount(incoming.price)}</small>}
             </> : bid ? <>Top offer <strong>{amount(bid.price)}</strong></> : "Unlisted"}
@@ -186,11 +184,11 @@ function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
             <bdi>{r.name || (r.collection ? short(r.collection) + " #" + r.tokenId : "Receipt")}</bdi>
             {" · #…" + r.id.slice(-8)}
           </Link>
-          <span>{r.balance === "1" ? "Held" : r.claimed ? "Claimed elsewhere" : "Optional collectible"}</span>
+          <span>{r.balance === "1" ? "Yours" : r.claimed ? "Claimed" : "Not claimed"}</span>
           {me && !r.claimed && isAddressEqual(r.holder, owner) && <Claim id={BigInt(r.id)} />}
         </div>
       ))}
-      {claims.isPending && !unavailable(claims) && <p className={s.notice}>Reading receipts…</p>}
+      {claims.isPending && !unavailable(claims) && <p className={s.notice}>Loading…</p>}
       <IndexError q={claims} />
       <Pager q={claims} label="Load more receipts" />
       {(events.data?.pages.some(p => p.activity.length) || events.error || unavailable(events) || events.hasNextPage) && (
@@ -201,7 +199,7 @@ function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
         </>
       )}
       {events.data && !events.data.pages.some(p => p.activity.length) && !receipts.length && !claims.isPending && !events.hasNextPage && <p className={s.notice}>No activity yet.</p>}
-      {events.isPending && !unavailable(events) && <p className={s.notice}>Reading activity…</p>}
+      {events.isPending && !unavailable(events) && <p className={s.notice}>Loading…</p>}
       <Pager q={events} label="Load more activity" />
     </>
   );
@@ -280,11 +278,11 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
           </h1>
         </Hero>
       )}
-      {search && <p className={s.notice}>Action names matching “<bdi>{search}</bdi>” · <Link href="/actions">Clear search</Link></p>}
+      {search && <p className={s.notice}>Actions named “<bdi>{search}</bdi>” · <Link href="/actions">Clear</Link></p>}
       {owner && !selling && <>
         {!me && <p className={s.notice + " " + styles.address}>{owner}</p>}
         <Credits key={owner + ":" + address} owner={owner} portfolio={pages?.[0]?.portfolio}
-          indexedBlock={pages?.[0]?.block} indexedCredit={pages?.[0]?.credit} stale={!!q.error}
+          indexedCredit={pages?.[0]?.credit} stale={!!q.error}
           filter={position ?? (tab === "offers" ? "offers" : undefined)} onFilter={onFilter} />
         {me && received && Number(received) > 0 && tab !== "received" &&
           <p className={s.notice}><Link href={ownTab("received")}>Offers on {received} {received === "1" ? "item" : "items"} ↗</Link></p>}
@@ -316,13 +314,13 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
               <input type="checkbox" aria-label="Include past Actions" key={String(includePast)} defaultChecked={includePast}
                 onChange={e => change({ past: e.target.checked ? "1" : "0" })} />Include past
             </label>}
-            {section === "listings" && <select aria-label="Sort listings" value={sort} onChange={e => e.target.value === "unlisted"
-                ? router.push(marketPath(d, "/actions" + (scope === "all" ? "" : "?type=" + scope)))
-                : change({ sort: e.target.value })}>
+            {section === "listings" && <select aria-label="Sort listings" value={sort} onChange={e => change({ sort: e.target.value })}>
               <option value="newest">Newest listings</option><option value="lowest">Price ↑</option><option value="highest">Price ↓</option>
-              <option value="unlisted">Include unlisted</option>
             </select>}
-            {section === "actions" && <Link className={s.minor} href="/">Listed only</Link>}
+            {(section === "listings" || (section === "actions" && !search)) && <label className={s.includePast}>
+              <input type="checkbox" checked={section === "listings"} onChange={e =>
+                router.push(marketPath(d, (e.target.checked ? "/" : "/actions") + (scope === "all" ? "" : "?type=" + scope)))} />Listed only
+            </label>}
           </div>
         } right={items.length > 0 ? <ViewToggle value={view} onChange={v => change({ view: v })} /> : null} />
       )}
@@ -339,12 +337,12 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
               : section === "offers" ? "No open offers." : section === "listings" ? "No open listings."
               : discover && !includePast ? "No live Actions. Include past Actions to see earlier activity."
               : owner ? tab === "offers" ? "No open offers." : tab === "received" ? "No offers received."
-              : tab === "listed" ? "No listings." : "No items here yet." : "No matching Actions."}</p>
+              : tab === "listed" ? "No listings." : selling ? "No Actions or listed NFTs yet." : "Nothing here yet." : "No matching Actions."}</p>
             <div className={s.actions}>
               {scope !== "all" || position ? <button className={s.minor} onClick={() => change({ type: "", filter: "" })}>Clear filter</button>
-              : section === "listings" ? <><Link href="/sell">Sell</Link><Link href="/actions">Explore unlisted items</Link></>
+              : section === "listings" ? <><Link href="/sell">Sell</Link><Link href="/actions">Show unlisted</Link></>
               : section === "offers" ? <Link href="/actions">Find an item to make an offer</Link>
-              : selling ? <Link href="/sell?tab=new">New Action</Link>
+              : selling ? null
               : me && tab === "listed" ? <Link href="/sell">Sell</Link> : <Link href="/">Browse listings</Link>}
             </div>
           </div>}
@@ -352,7 +350,11 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
         {history && <History pages={pages} id={id} />}
         <Pager q={q} />
       </>}
-      {me && !selling && tab === "owned" && <Transfers />}
+      {me && !selling && tab === "owned" && <details className={styles.advanced}>
+        <summary>Advanced</summary>
+        <Deposit owner={owner} />
+        <Transfers />
+      </details>}
     </>
   );
 }
@@ -372,9 +374,9 @@ export function Token({ collection, tokenId }: { collection: Address; tokenId: s
   useEffect(() => {
     if (id) router.replace(marketPath(d, hrefFor(String(id))));
   }, [d, id, router]);
-  if (q.isPending || id) return <div className={s.notice}>Checking NFT custody…</div>;
+  if (q.isPending || id) return <div className={s.notice}>Loading…</div>;
   return <>
-    {q.error && <p role="alert" className={s.notice}>Couldn’t verify current custody. <button className={s.minor} onClick={() => q.refetch()}>Retry</button></p>}
+    {q.error && <p role="alert" className={s.notice}>Couldn’t check whether this NFT is in Market. <button className={s.minor} onClick={() => q.refetch()}>Retry</button></p>}
     <Browse section="collection" collection={collection} tokenId={tokenId} />
   </>;
 }

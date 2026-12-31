@@ -25,20 +25,20 @@ export function paidAmount(
 const labels: Record<string, string> = {
   Created: "Created",
   AskSet: "Listed",
-  AskRemoved: "Listing removed",
+  AskRemoved: "Listing canceled",
   BidSet: "Offered",
   BidCanceled: "Offer canceled",
   Traded: "Sale",
   Executed: "Used",
   ReceiptClaimed: "Receipt claimed",
-  Credited: "Credit received",
+  Credited: "Added to balance",
   Withdrawn: "Withdrew",
 };
 
 export function activityLabel(row: { kind: string; from: Address; to: Address }) {
   if (row.kind === "TransferSingle" || row.kind === "TransferBatch") {
-    if (BigInt(row.from) === 0n) return "Issued";
-    if (BigInt(row.to) === 0n) return "Burned";
+    if (BigInt(row.from) === 0n) return "Received";
+    if (BigInt(row.to) === 0n) return "Used";
     return "Transfer";
   }
   return labels[row.kind] ?? row.kind;

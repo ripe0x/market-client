@@ -19,7 +19,7 @@ import { Help } from "./Help";
 import { Browse, Collections, Token } from "./Browse";
 import { NativeFrame } from "./NativeFrame";
 import { Receipt } from "./Account";
-import { deployment } from "./useMarket";
+import { deployment } from "@/lib/nativeDeployment";
 import { receiptStart } from "./data";
 import s from "./Market.module.css";
 
@@ -62,7 +62,6 @@ function Screen({ path }: { path: string[] }) {
               <h1 className={s.title}>Yours</h1>
               <Button onClick={openConnectModal}>Connect wallet</Button>
             </Hero>
-            <p className={s.notice}>Connect to see your Actions, manage offers and withdraw proceeds.</p>
           </>
         );
       case "create": return <Sell create />;
@@ -105,7 +104,8 @@ export function Market({ path }: { path: string[] }) {
   try {
     ({ d, path } = marketRoute(deployment(), path));
   } catch (e) {
-    error = e instanceof Error ? e.message : "Missing V1 deployment.";
+    console.error("Market configuration", e);
+    error = e instanceof Error && e.message.startsWith("This version") ? e.message : "Try again later.";
   }
   return (
     <MarketContext.Provider key={d?.market} value={d}>

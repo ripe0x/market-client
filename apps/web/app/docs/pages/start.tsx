@@ -8,7 +8,7 @@ import lifecycle from "../diagrams/lifecycle.svg";
 import contracts from "../diagrams/contracts.svg";
 
 const overview: Doc = {
-  slug: "", title: "Market V1", group: "Getting started",
+  slug: "", title: "Market", group: "Getting started",
   lead: "Market lets wallets and contracts create, trade, and exercise rights to call contracts on Ethereum. Each Action has an address, an immutable call definition, and a supply of ERC1155 units.",
   sections: [
     {

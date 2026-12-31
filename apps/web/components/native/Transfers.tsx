@@ -99,14 +99,14 @@ export function Transfers() {
       </fieldset>
       <p>
         {mode === "batch"
-          ? "Sending units removes your listings for those Actions."
+          ? "Sending these cancels your listings for them."
           : mode === "grant"
             ? "This operator can transfer all your current and future Market units and receipts, including NFT delivery units, until revoked."
             : "Revocation stops future transfers by this operator."}
       </p>
       {review && (
         <p>
-          {review.plan.description} Destination · {recipient} · 0 ETH before gas
+          {mode === "batch" ? "Send to " : "Operator "}{recipient}
         </p>
       )}
       <div className={s.actions}>
@@ -119,7 +119,7 @@ export function Transfers() {
               setStatus("");
             }}
           >
-            Back
+            Edit
           </Button>
         )}
         <Button disabled={busy} onClick={submit}>
@@ -129,7 +129,7 @@ export function Transfers() {
               : mode === "batch"
                 ? "Confirm batch transfer"
                 : "Revoke operator"
-            : "Review operation"}
+            : "Review"}
         </Button>
       </div>
       <p role="status">{status}</p>

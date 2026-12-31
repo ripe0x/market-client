@@ -12,9 +12,9 @@ describe("account activity", () => {
 
   it("distinguishes transfers, issuance and burns and preserves unknown event names", () => {
     for (const kind of ["TransferBatch", "TransferSingle"]) {
-      expect(activityLabel({ kind, from: zeroAddress, to: owner })).toBe("Issued");
+      expect(activityLabel({ kind, from: zeroAddress, to: owner })).toBe("Received");
       expect(activityLabel({ kind, from: owner, to: other })).toBe("Transfer");
-      expect(activityLabel({ kind, from: owner, to: zeroAddress })).toBe("Burned");
+      expect(activityLabel({ kind, from: owner, to: zeroAddress })).toBe("Used");
     }
     expect(activityLabel({ kind: "AskSet", from: owner, to: zeroAddress })).toBe("Listed");
     expect(activityLabel({ kind: "NewEvent", from: owner, to: other })).toBe("NewEvent");

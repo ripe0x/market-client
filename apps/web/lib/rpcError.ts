@@ -91,13 +91,15 @@ function describe(error: unknown, fallback: string) {
   return own(error) ?? fallback + " Try again.";
 }
 
+const busy = "The network is busy. Try again in a moment.";
+
 /** For anything that can end in a wallet request. */
 export function rpcMessage(error: unknown, fallback: string) {
-  if (throttled(error)) return "The network is busy. If you approved a transaction, check your wallet before trying again.";
-  return describe(error, fallback);
+  // Anything that fails after the wallet opens arrives as SubmissionUnknown or ConfirmationUnknown.
+  return throttled(error) ? busy : describe(error, fallback);
 }
 
 /** For page reads, where nothing was sent. */
 export function readMessage(error: unknown, fallback: string) {
-  return throttled(error) ? "The network is busy. Try again in a moment." : own(error) ?? fallback;
+  return throttled(error) ? busy : own(error) ?? fallback;
 }

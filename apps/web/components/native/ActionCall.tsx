@@ -9,20 +9,20 @@ type Row = { name: string; type: string; source: string; value: string };
 
 function numberRange(min: string, max: string) {
   if (min && min === max) return "Always " + min;
-  if (max === String(maxUint256)) return "Holder chooses " + min + " or more";
-  return "Holder chooses " + (min || "?") + " – " + (max || "?");
+  if (max === String(maxUint256)) return "Chosen when used, " + min + " or more";
+  return "Chosen when used, " + (min || "?") + " to " + (max || "?");
 }
 
 function sourceValue(row: Row) {
   switch (row.source) {
     case "Self":
-      return "Action address";
+      return "This Action’s address";
     case "Holder":
-      return "Holder address";
+      return "The user’s wallet";
     case "Beneficiary":
-      return "Holder chooses an address";
+      return "Chosen when used";
     case "Units":
-      return "Units used";
+      return "Number of units used";
     default:
       return row.value;
   }
@@ -39,9 +39,6 @@ function Call({ name, rows, origin }: { name: string; rows: Row[]; origin: strin
         {name}
         {!rows.length && origin !== "Raw selector" && "()"}
       </code>
-      {origin === "Entered declaration" && (
-        <p>Your declaration matches the call format. Check the contract to confirm what the function does.</p>
-      )}
       {!!rows.length && (
         <dl>
           {rows.map((row, i) => (
@@ -93,7 +90,7 @@ export function ActionCall({
     if (slot.source !== "Number") return row;
     const show = (value: bigint) => withdrawal ? formatEther(value) + " ETH" : String(value);
     const range = withdrawal && spec.maxNumber === maxUint256
-      ? "Holder chooses at least " + show(spec.minNumber) + ", up to the available credit"
+      ? "Chosen when used, " + show(spec.minNumber) + " or more, up to the balance"
       : numberRange(show(spec.minNumber), show(spec.maxNumber));
     return { ...row, value: range };
   });

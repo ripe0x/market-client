@@ -4,7 +4,6 @@ import { rehearsal } from "@/lib/mainnet";
 import { marketView, sharedViews } from "@/lib/marketView";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "./MarketLink";
 import { useQuery } from "@tanstack/react-query";
 import { isAddressEqual, isAddress, zeroAddress, type Address, parseEther, formatEther } from "viem";
@@ -13,72 +12,149 @@ import { Button, Hero } from "@/components/ui";
 import { readMessage, rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
 import { amount, hrefFor, short, useActionText, usePublicSource, useToken, when, type Portfolio } from "./data";
-import { isV110, marketPath, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
+import { isV110, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
 import { deliveryNftId } from "./receiptSource";
 import { paidAmount, type PositionFilter } from "./portfolio";
+import { TxLink } from "./TxLink";
 import styles from "./Portfolio.module.css";
 import s from "./Market.module.css";
 
-function destination(text: string, owner: Address) {
-  const address = text.trim() || owner;
+function destination(text: string) {
+  const address = text.trim();
   if (!isAddress(address) || address === zeroAddress) throw new Error("Enter a valid recipient.");
   return address;
 }
 const message = (e: unknown) => rpcMessage(e, "Couldn’t complete this transaction.");
 
-function WalletLookup({ d }: { d: native.NativeDeployment }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [wallet, setWallet] = useState("");
-  const [invalid, setInvalid] = useState(false);
+type Vault = ReturnType<typeof native.optionalNativeIdentity>;
+
+/** Withdraw from or deposit into the connected wallet's balance. Amount and recipient start filled in. */
+function useFunds({ mode, balance, payments, vault, refetch }: {
+  mode: "withdraw" | "deposit"; balance?: bigint; payments?: Address; vault: Vault; refetch: () => Promise<unknown>;
+}) {
+  const { pub, d, account, run, pending } = useMarket();
+  const [typedSize, setSize] = useState<string>();
+  const [typedRecipient, setRecipient] = useState<string>();
+  const [status, setStatus] = useState("");
+  const [warning, setWarning] = useState("");
+  const size = typedSize ?? (mode === "withdraw" && balance ? formatEther(balance) : "");
+  const recipient = typedRecipient ?? account ?? "";
+  function reset() {
+    setWarning("");
+    setSize(undefined);
+    setRecipient(undefined);
+    setStatus("");
+  }
+  async function submit() {
+    if (!account || balance === undefined) return;
+    let reviewKey = "";
+    try {
+      if (!/^\d+(?:\.\d{1,18})?$/.test(size.trim()))
+        throw new Error("Enter an ETH amount with up to 18 decimals.");
+      const value = parseEther(size.trim());
+      const to = destination(recipient);
+      if (value <= 0n) throw new Error("Enter an amount above zero.");
+      if (mode === "withdraw" && value > balance) throw new Error("Your balance is " + amount(balance) + ".");
+      setStatus("Checking…");
+      const tx = await run(
+        async () => {
+          const plan = await native.planNativeOperation(pub, d, account, { kind: mode, amount: value, recipient: to });
+          if (mode === "withdraw" && (value > (plan.credit ?? 0n) || (typedSize === undefined && balance !== plan.credit)))
+            throw new Error("Your balance changed. Check it and try again.");
+          if (!isAddressEqual(to, account)) {
+            const local = await native.registeredAction(pub, d, to, plan.call.blockNumber);
+            const external = !local && await otherMarketAction(pub, d, to, plan.call.blockNumber);
+            const key = [mode, to, value, local, external].join("/");
+            if (warning !== key) {
+              reviewKey = key;
+              const review = (mode === "withdraw" ? "Withdraw " : "Deposit ") + amount(value) + " to " + to + ". ";
+              if (mode === "deposit" && external)
+                throw new Error(review + "This Action belongs to a different Market. Its usual withdrawal won’t reach this deposit." +
+                  (vault ? " Anyone can send the balance to the Action, where it can be swept to its surplus recipient." : " This balance may be inaccessible."));
+              if (local || external)
+                throw new Error(review + (mode === "withdraw"
+                  ? "Anyone can sweep this ETH to the Action’s fixed surplus recipient. It won’t become a Market balance."
+                  : "The Action will own this balance. Check that its terms allow the intended payout."));
+              throw new Error(review + (mode === "withdraw"
+                ? "Check the full address. This payment can’t be recalled."
+                : "Only this recipient can withdraw it. Check the full address."));
+            }
+          }
+          setStatus("Confirm in your wallet");
+          return plan;
+        },
+        mode === "withdraw" ? "Withdraw balance" : "Deposit ETH",
+      );
+      if (mode === "withdraw" && (!payments || paidAmount(tx, payments, account, to) !== value))
+        throw new Error("Couldn’t confirm the withdrawal amount. Check History before trying again.");
+      reset();
+      setStatus((mode === "withdraw" ? "Withdrew " : "Deposited ") + amount(value) + " to " +
+        (isAddressEqual(to, account) ? "your " + (mode === "withdraw" ? "wallet" : "balance") : to) + ".");
+    } catch (e) {
+      setWarning(reviewKey);
+      setStatus(message(e));
+    } finally {
+      await refetch();
+    }
+  }
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setWarning("");
+    setStatus("");
+  };
+  return { size, recipient, setSize: edit(setSize), setRecipient: edit(setRecipient), status, warning, submit, reset, pending };
+}
+
+function FundsForm({ funds, mode, disabled }: { funds: ReturnType<typeof useFunds>; mode: "withdraw" | "deposit"; disabled: boolean }) {
+  const { account } = useMarket();
+  const redirected = funds.recipient.trim().toLowerCase() !== account?.toLowerCase();
+  const verb = mode === "withdraw" ? "Withdraw" : "Deposit";
   return (
-    <div className={styles.options}>
-      <button type="button" className={s.minor} aria-expanded={open} onClick={() => setOpen(!open)}>
-        Look up another wallet
-      </button>
-      {open && (
-        <form className={s.fields} onSubmit={(event) => {
-          event.preventDefault();
-          const address = wallet.trim();
-          if (!isAddress(address) || address === zeroAddress) return setInvalid(true);
-          router.push(marketPath(d, "/a/" + address));
-        }}>
-          <label>
-            Wallet address
-            <input placeholder="0x…" value={wallet} aria-invalid={invalid} onChange={(event) => {
-              setWallet(event.target.value);
-              setInvalid(false);
-            }} />
-          </label>
-          <Button variant="secondary" type="submit">View wallet</Button>
-          {invalid && <span role="alert">Enter a valid wallet address.</span>}
-        </form>
-      )}
-    </div>
+    <>
+      <fieldset className={s.fields} disabled={funds.pending}>
+        <label>
+          Amount (ETH)
+          <input inputMode="decimal" value={funds.size} placeholder="0.00" onChange={(e) => funds.setSize(e.target.value)} />
+        </label>
+        <label>
+          {mode === "withdraw" ? "Send to" : "Add to the balance of"}
+          <input spellCheck={false} value={funds.recipient} onChange={(e) => funds.setRecipient(e.target.value)} />
+        </label>
+        <Button disabled={disabled || funds.pending} onClick={funds.submit}>
+          {funds.warning ? "Continue to wallet" : redirected ? "Review" : verb}
+        </Button>
+      </fieldset>
+      <p role="status">{funds.status}</p>
+    </>
   );
 }
 
-export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter, onFilter, stale }: {
-  owner: Address;
-  portfolio?: Portfolio;
-  indexedBlock?: string;
-  indexedCredit?: string;
-  filter?: PositionFilter;
-  onFilter: (position: PositionFilter) => void;
-  stale: boolean;
-}) {
-  const { pub, d, account, run, pending } = useMarket();
-  const mine = account && isAddressEqual(owner, account);
+/** Adds ETH to a balance. Offers never need this, so it sits with the other advanced tools. */
+export function Deposit({ owner }: { owner: Address }) {
+  const { pub, d } = useMarket();
+  const vault = useVault(d);
+  const query = useBalance(owner);
+  const funds = useFunds({ mode: "deposit", balance: query.data?.credit, payments: query.data?.payments, vault, refetch: query.refetch });
+  return pub && (
+    <details className={s.info}>
+      <summary>Add to a balance</summary>
+      <p>The recipient can withdraw it. You can’t take it back. Offers don’t use your balance.</p>
+      <FundsForm funds={funds} mode="deposit" disabled={query.data === undefined} />
+    </details>
+  );
+}
+
+function useVault(d: native.NativeDeployment) {
   const identity = isV110(d) ? releaseManifest(d)?.contracts.Payments : undefined;
-  const vault = native.optionalNativeIdentity(identity?.address, identity?.runtimeHash);
-  const [options, setOptions] = useState(false);
-  const [mode, setMode] = useState<"withdraw" | "deposit">("withdraw");
-  const [recipient, setRecipient] = useState("");
-  const [size, setSize] = useState("");
-  const [status, setStatus] = useState("");
-  const [warning, setWarning] = useState("");
-  const query = useQuery({
-    queryKey: ["market-v1", "credit", d.chainId, d.market, owner, !!mine, vault?.runtimeHash],
+  return native.optionalNativeIdentity(identity?.address, identity?.runtimeHash);
+}
+
+function useBalance(owner: Address) {
+  const { pub, d, account } = useMarket();
+  const mine = !!account && isAddressEqual(owner, account);
+  const vault = useVault(d);
+  return useQuery({
+    queryKey: ["market-v1", "credit", d.chainId, d.market, owner, mine, vault?.runtimeHash],
     refetchInterval: 8000,
     queryFn: () => marketView(d, "credit/" + owner, async () => {
       const current = await native.inspectNativeCredits(pub, d, owner);
@@ -90,8 +166,27 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
       return { ...current, action, earlier };
     }),
   });
+}
+
+export function Credits({ owner, portfolio, indexedCredit, filter, onFilter, stale }: {
+  owner: Address;
+  portfolio?: Portfolio;
+  indexedCredit?: string;
+  filter?: PositionFilter;
+  onFilter: (position: PositionFilter) => void;
+  stale: boolean;
+}) {
+  const { pub, d, account, run, pending } = useMarket();
+  const mine = account && isAddressEqual(owner, account);
+  const vault = useVault(d);
+  const [options, setOptions] = useState(false);
+  const [paid, setPaid] = useState("");
+  const query = useBalance(owner);
   const current = query.error ? undefined : query.data;
   const balance = current?.credit;
+  const funds = useFunds({ mode: "withdraw", balance, payments: current?.payments, vault, refetch: query.refetch });
+  const busy = pending || funds.pending;
+  const status = paid || funds.status;
   const last = portfolio?.lastWithdrawal;
   const creditChanged = current && indexedCredit !== undefined && indexedCredit !== String(current.credit);
   const release = portfolio && BigInt(portfolio.releaseWei) > 0n;
@@ -99,82 +194,22 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
     balance === 0n && !Number(portfolio?.escrowWei) && !Number(portfolio?.nfts);
   const canPay = !!vault && !!balance && !mine && !current?.action
     && !isAddressEqual(owner, vault.address) && !isAddressEqual(owner, d.market);
-  function clearFields() {
-    setWarning("");
-    setSize("");
-    setRecipient("");
-    setStatus("");
-  }
   async function payOwner() {
     if (!vault || !canPay || !account || !balance) return;
     try {
-      setStatus("Checking credit…");
+      setPaid("Checking…");
       const tx = await run(
         () => native.planNativeOperation(pub, d, account, {
           kind: "withdrawFor", owner, expectedCredit: balance, payments: vault,
         }),
-        "Send credit to this wallet",
+        "Pay out balance",
       );
-      const paid = paidAmount(tx, vault.address, owner, owner);
-      setStatus(paid
-        ? "Paid " + amount(paid) + " to " + owner + "."
-        : "No payout was recorded in this transaction. Check recent activity.");
+      const sent = paidAmount(tx, vault.address, owner, owner);
+      setPaid(sent
+        ? "Paid " + amount(sent) + " to " + owner + "."
+        : "Couldn’t confirm the payout. Check Activity before trying again.");
     } catch (e) {
-      setStatus(message(e));
-    } finally {
-      await query.refetch();
-    }
-  }
-  async function submit() {
-    if (!account || !current || balance === undefined || !mine) return;
-    let reviewKey = "";
-    try {
-      if (size && !/^\d+(?:\.\d{1,18})?$/.test(size))
-        throw new Error("Enter an ETH amount with up to 18 decimals.");
-      const value = size ? parseEther(size) : mode === "withdraw" ? balance : 0n;
-      const to = destination(recipient, account);
-      if (value <= 0n || (mode === "withdraw" && value > balance))
-        throw new Error("Check your amount and available credit.");
-      setStatus("Checking credit…");
-      const tx = await run(
-        async () => {
-          const plan = await native.planNativeOperation(pub, d, account, { kind: mode, amount: value, recipient: to });
-          if (mode === "withdraw" && (value > (plan.credit ?? 0n) || (!size && balance !== plan.credit)))
-            throw new Error("Credit changed. Check the latest balance and payouts.");
-          if (recipient.trim()) {
-            const redirected = !isAddressEqual(to, account);
-            const local = redirected && await native.registeredAction(pub, d, to, plan.call.blockNumber);
-            const external = redirected && !local && await otherMarketAction(pub, d, to, plan.call.blockNumber);
-            const key = [mode, to, value, local, external].join("/");
-            if (warning !== key) {
-              reviewKey = key;
-              const review = (mode === "withdraw" ? "Withdraw " : "Deposit ") + amount(value) + " to " + to + ". ";
-              if (mode === "deposit" && external)
-                throw new Error(review + "This Action belongs to a different Market. Its usual withdrawal won’t reach this deposit." +
-                  (vault ? " Anyone can send the balance to the Action, where it can be swept to its surplus recipient." : " This credit may be inaccessible."));
-              if (local || external)
-                throw new Error(review + (mode === "withdraw"
-                  ? "Anyone can sweep this ETH to the Action’s fixed surplus recipient. It won’t become Market credit."
-                  : "The Action will own this credit. Check that its terms allow the intended payout."));
-              throw new Error(review + (mode === "withdraw"
-                ? "Check the full address. This payment can’t be recalled."
-                : "Only this recipient can direct the credit. Check the full address."));
-            }
-          }
-          setStatus("Confirm in your wallet…");
-          return plan;
-        },
-        mode === "withdraw" ? "Withdraw credit" : "Deposit ETH",
-      );
-      if (mode === "withdraw" && paidAmount(tx, current.payments, account, to) !== value)
-        throw new Error("Could not confirm the withdrawal amount. Check activity before retrying.");
-      setStatus((mode === "withdraw" ? "Withdrew " : "Deposited ") + amount(value) + " to " + to + ".");
-      setWarning("");
-      setSize("");
-      setRecipient("");
-    } catch (e) {
-      setWarning(reviewKey);
-      setStatus(message(e));
+      setPaid(message(e));
     } finally {
       await query.refetch();
     }
@@ -193,121 +228,67 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
       {!empty && (
         <div className={styles.summary}>
           {(!!balance || options || stale || balance === undefined) && <div>
-            <h2>Available credit</h2>
-            <strong>{balance === undefined ? "—" : amount(balance)}</strong>
+            <h2>Balance</h2>
+            <strong>{balance === undefined ? query.error ? "—" : "Loading…" : amount(balance)}</strong>
           </div>}
-          {(identity || portfolio) && (
+          {portfolio && (
             <>
-              {portfolio && portfolio.escrowWei !== "0" && stat("offers", "In offers", amount(portfolio.escrowWei))}
-              {portfolio && portfolio.nfts !== "0" && stat("nfts", "NFTs in custody", portfolio.nfts)}
+              {portfolio.escrowWei !== "0" && stat("offers", "In offers", amount(portfolio.escrowWei))}
+              {portfolio.nfts !== "0" && stat("nfts", "NFTs in Market", portfolio.nfts)}
             </>
           )}
         </div>
       )}
       {mine && !options && !!balance && (
-        <Button className={styles.withdraw} disabled={pending} onClick={submit}>
+        <Button className={styles.withdraw} disabled={busy} onClick={funds.submit}>
           Withdraw {amount(balance)} to my wallet
         </Button>
       )}
-      {current && (stale || creditChanged) && (
-        <p className={styles.note}>
-          Credit at block {String(current.blockNumber)}
-          {portfolio && indexedBlock && " · Offers and holdings at block " + indexedBlock}
-          {creditChanged && " · Credit changed. Indexed payouts and offers may be out of date."}
-        </p>
-      )}
-      {stale && portfolio && <p role="alert">Offer and holding totals may be out of date.</p>}
+      {(stale || creditChanged) && <p role="alert" className={styles.note}>Offers and holdings below may be out of date.</p>}
       {portfolio && release && !stale && (
         <p className={styles.note}>
-          Ready to release · {amount(portfolio.releaseWei)} of the ETH in offers is on expired or spent Actions.{" "}
+          {amount(portfolio.releaseWei)} of your offers can’t fill. Cancel them to get the ETH back.{" "}
           <button type="button" className={s.minor} aria-pressed={filter === "release"} disabled={stale}
             onClick={() => onFilter("release")}>
-            {filter === "release" ? "Show all positions" : "Find offers to cancel"}
+            {filter === "release" ? "Show all" : "Show these offers"}
           </button>
         </p>
       )}
-      {last && (options || !!status) && (
+      {last && (options || !!status) && !stale && !creditChanged && (
         <p className={styles.note}>
-          {(stale || creditChanged) ? "Last indexed payout" : "Last payout"} · {amount(last.amount)} to{" "}
+          Last withdrawal · {amount(last.amount)} to{" "}
           <Link href={"/a/" + last.to}>{short(last.to)}</Link> ·{" "}
-          {d.chainId === 31337 ? when(last.timestamp) : (
-            <a href={"https://evm.now/tx/" + last.tx + "?chainId=" + d.chainId}>{when(last.timestamp)}</a>
-          )}
+          <TxLink chainId={d.chainId} hash={last.tx}>{when(last.timestamp)}</TxLink>
         </p>
       )}
-      {query.error && <p role="alert">{readMessage(query.error, "Couldn’t check credit.")}</p>}
+      {query.error && <p role="alert">{readMessage(query.error, "Couldn’t check this balance.")}</p>}
       {query.data?.action && (
-        <p>This credit follows the Action’s terms. A third party can’t trigger a payout.{" "}
+        <p>This belongs to an Action. Only its holder can withdraw it.{" "}
           <Link href={hrefFor(String(BigInt(owner)))}>View Action</Link>
         </p>
       )}
       {canPay && (
         <>
           <p className={styles.note}>
-            The full balance goes to {short(owner)}. The amount can change before confirmation.
+            Sends the full balance to {short(owner)}.
             {!rehearsal && (account ? " You pay only gas." : " Connect a wallet to pay the gas.")}
           </p>
-          {current?.earlier && <p role="alert">This is a 1.0.0 Action. Only 1.1.0 Actions are excluded here. Its surplus recipient can receive this ETH.</p>}
-          {account && <Button disabled={pending} onClick={payOwner}>Send credit to this wallet</Button>}
+          {current?.earlier && <p role="alert">This is a 1.0.0 Action. Its surplus recipient can receive this ETH.</p>}
+          {account && <Button disabled={busy} onClick={payOwner}>Pay out balance</Button>}
         </>
       )}
-      {mine && (
+      {mine && (!!balance || options) && (
         <div className={styles.options}>
-          <button type="button" className={s.minor} aria-expanded={options} disabled={pending} onClick={() => {
-            setMode("withdraw");
-            clearFields();
+          <button type="button" className={s.minor} aria-expanded={options} disabled={busy} onClick={() => {
+            funds.reset();
             setOptions(!options);
           }}>
-            Withdrawal options and deposits
+            Withdraw another amount or to another wallet
           </button>
-          {options && (
-            <>
-              <fieldset className={s.fields} disabled={pending} onChangeCapture={() => {
-                setWarning("");
-                setStatus("");
-              }}>
-                <label>
-                  Transaction
-                  <select value={mode} onChange={(e) => {
-                    setMode(e.target.value === "deposit" ? "deposit" : "withdraw");
-                    clearFields();
-                  }}>
-                    <option value="withdraw">Withdraw to wallet</option>
-                    <option value="deposit">Deposit into credit</option>
-                  </select>
-                </label>
-                <label>
-                  Amount (ETH)
-                  <input
-                    inputMode="decimal"
-                    value={size}
-                    onChange={(e) => setSize(e.target.value)}
-                    placeholder={mode === "withdraw" && balance !== undefined ? formatEther(balance) : "0"}
-                  />
-                </label>
-                <label>
-                  Recipient
-                  <input placeholder={owner} value={recipient} onChange={(e) => setRecipient(e.target.value)} />
-                </label>
-                {warning && <span className={styles.review} role="status">{status}</span>}
-                <Button disabled={balance === undefined || (mode === "withdraw" && !balance) || pending} onClick={submit}>
-                  {warning ? "Continue to wallet" : recipient.trim()
-                    ? mode === "withdraw" ? "Review withdrawal" : "Review deposit"
-                    : mode === "withdraw" ? "Withdraw" : "Deposit"}
-                </Button>
-              </fieldset>
-              <p>
-                {mode === "withdraw"
-                  ? "An empty amount withdraws all credit. An empty recipient sends it to your wallet." +
-                    (vault ? " Anyone can send the full balance to your wallet. Only you can choose another recipient." : "")
-                  : "Deposits belong to the recipient and can’t be recalled. Offers are funded separately."}
-              </p>
-            </>
-          )}
+          {options && <FundsForm funds={funds} mode="withdraw" disabled={!balance} />}
         </div>
       )}
-      {!warning && <p role="status">{status}</p>}
-      <WalletLookup d={d} />
+      {!options && <p role="status">{status}</p>}
     </section>
   );
 }
@@ -329,13 +310,13 @@ export function Claim({
     if (!account) return;
     try {
       if (transfer && !to.trim()) throw new Error("Enter a recipient for this receipt.");
-      const recipient = destination(to, account);
-      setStatus("Confirm in your wallet…");
+      const recipient = destination(to.trim() || account);
+      setStatus("Confirm in your wallet");
       await run(
         async () => {
           const record = await native.inspectNativeReceipt(pub, d, id, account);
           if (transfer ? !record.balance : record.supply || !isAddressEqual(record.holder, account))
-            throw new Error("Receipt ownership changed. Refresh this record.");
+            throw new Error("This receipt changed. Refresh the page.");
           return native.planNativeOperation(
             pub,
             d,
@@ -422,7 +403,7 @@ export function Receipt({ id }: { id: bigint }) {
   });
   const nft = sharedViews(d) ? shared?.nft : source.data;
   const collection = useToken(nft?.collection ?? null, null);
-  if (!r) return <p className={s.notice}>{error ? readMessage(error, "Couldn’t load this receipt.") : "Reading receipt…"}</p>;
+  if (!r) return <p className={s.notice}>{error ? readMessage(error, "Couldn’t load this receipt.") : "Loading…"}</p>;
 
   const claimed = r.supply > 0n;
   const canClaim = !claimed && account && isAddressEqual(account, r.holder);
@@ -431,8 +412,8 @@ export function Receipt({ id }: { id: bigint }) {
   const title = nft
     ? (collection.data?.name || "NFT") + " #" + nft.id
     : text?.name || "Action " + short(native.actionAddress(r.source));
-  const beneficiary = account && isAddressEqual(account, r.beneficiary)
-    ? "Your wallet" : short(r.beneficiary);
+  const who = (a: Address) => account && isAddressEqual(a, account) ? "you" : short(a);
+  const spent = r.quantity > 1n ? String(r.quantity) : undefined;
   return (
     <>
       <Hero>
@@ -440,34 +421,21 @@ export function Receipt({ id }: { id: bigint }) {
       </Hero>
       <section className={s.info}>
         <h2 className={styles.source}><Link href={actionHref}><bdi>{title}</bdi></Link></h2>
-        {nft && <p>NFT delivery · <Link href={"/c/" + nft.collection}>{short(nft.collection)}</Link></p>}
-        {!nft && text?.name && <p>Named by the issuer</p>}
+        {spent && <p>{spent} units used</p>}
+        <p>Used by <Link href={"/a/" + r.holder}>{who(r.holder)}</Link>
+          {!isAddressEqual(r.beneficiary, zeroAddress) && !isAddressEqual(r.beneficiary, r.holder) &&
+            <> for <Link href={"/a/" + r.beneficiary}>{who(r.beneficiary)}</Link></>}</p>
+        {error && <p role="alert">Couldn’t refresh this receipt.</p>}
         <p>
-          {String(r.quantity)} {r.quantity === 1n ? "unit" : "units"} used · Beneficiary{" "}
-          {beneficiary ? <Link href={"/a/" + r.beneficiary}>{beneficiary}</Link> : "None"}
-        </p>
-        {error && <p role="alert">Couldn’t refresh this receipt. Showing block {String(r.blockNumber)}.</p>}
-        <p>
-          <strong>{claimed ? "Claimed" : "Optional collectible"}</strong>
           {claimed
-            ? owns ? " · You own this receipt." : account ? " · Another wallet holds this receipt." : " · Connect a wallet to check ownership."
-            : canClaim ? " · You can mint this receipt."
-              : <> · Only <Link href={"/a/" + r.holder}>{short(r.holder)}</Link>, the holder at use, can claim it.</>}
-        </p>
-        <p>
-          This collectible is transferable. It grants no credit or additional uses.
+            ? owns ? "You own this collectible receipt." : "Claimed."
+            : canClaim ? "Claim an optional collectible receipt. It doesn’t include another use." : "Not claimed."}
         </p>
         {!error && account && (canClaim || owns) && (
           <Claim key={String(claimed) + account} id={id} custom transfer={owns} />
         )}
-        <p>
-          {nft
-            ? "This records the delivery call. The NFT may have changed hands since."
-            : "The call succeeded. Check the result with the target contract."}
-        </p>
         <details className={styles.details}>
-          <summary>Receipt details</summary>
-          <p>Receipt checked at block {String(r.blockNumber)}</p>
+          <summary>Technical details</summary>
           <CopyFact label="Market" value={d.market} />
           <CopyFact label="Receipt ID" value={String(id)} />
           <CopyFact label="Action" href={actionHref} value={String(r.source)} />

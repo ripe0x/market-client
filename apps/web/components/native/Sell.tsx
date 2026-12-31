@@ -1,14 +1,13 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import Link from "./MarketLink";
 import { useSearchParams } from "next/navigation";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatEther, getAddress, isAddress, type Address } from "viem";
 import { native, shortAddress } from "@market/protocol";
-import { OrderFrame } from "@/components/order";
-import { ConnectWallet } from "@/components/screens/ConnectWallet";
-import { Button, GiantTabs, Hero, TokenMedia } from "@/components/ui";
+import { Button, Hero, TokenMedia } from "@/components/ui";
 import { marketPath } from "@/lib/marketRelease";
 import { Browse } from "./Browse";
 import { Create } from "./Create";
@@ -31,7 +30,7 @@ import form from "@/components/screens/CreateListingForm.module.css";
 import styles from "./Sell.module.css";
 
 type NFT = Selection & { name?: string | null; collectionName?: string | null; image?: string | null };
-type Reviewed = ListingQuote & { minimum: string; confirmed: boolean };
+type Reviewed = ListingQuote & { minimum: string; custom: boolean; confirmed: boolean };
 
 function parseSelection(collection: string, tokenId: string): Selection | undefined {
   if (isAddress(collection) && /^\d{1,78}$/.test(tokenId) && BigInt(tokenId) < 2n ** 256n) {
@@ -86,36 +85,43 @@ function Wallet({ create }: { create: boolean }) {
   const market = useMarket();
   const { d, account } = market;
   const tab = create ? "new" : params.get("tab");
-  const actions = tab === "actions";
-  const compose = tab === "new";
+  const { openConnectModal } = useConnectModal();
+  if (tab === "new") return (
+    <>
+      <Hero className={styles.hero}>
+        <h1 className={marketStyles.title}>New Action</h1>
+        <Link className={marketStyles.minor} href="/sell">Sell something you own</Link>
+      </Hero>
+      <div className="gutter"><Create /></div>
+    </>
+  );
+  // Listed NFTs and Actions sit in Market rather than the wallet, so they come from the index.
+  const held = account && (
+    <section key="held">
+      <h2 className={marketStyles.section}>Actions and listed NFTs</h2>
+      <Browse section="account" owner={account} selling />
+    </section>
+  );
+  const nfts = account && (
+    <div key="nfts" className={marketStyles.sell}>
+      <Listing
+        key={[d.chainId, d.market, account, params].join(":")}
+        market={market}
+        account={account}
+        collectionHint={params.get("nft") ?? ""}
+        initial={parseSelection(params.get("nft") ?? "", params.get("id") ?? "")}
+      />
+    </div>
+  );
   return (
     <>
       <Hero className={styles.hero}>
-        <nav aria-label="Sell">
-          <GiantTabs className={styles.tabs} tabs={[
-            { label: "Your NFTs", href: marketPath(d, "/sell"), active: !actions && !compose },
-            { label: "Your Actions", href: marketPath(d, "/sell?tab=actions"), active: actions },
-            { label: "New Action", href: marketPath(d, "/sell?tab=new"), active: compose },
-          ]} />
-        </nav>
+        <h1 className={marketStyles.title}>Sell</h1>
+        <Link className={marketStyles.minor} href="/sell?tab=new">Create an Action</Link>
       </Hero>
-      {compose ? (
-        <div className="gutter"><Create /></div>
-      ) : !account ? (
-        <ConnectWallet to={actions ? "list an Action you own" : "select NFTs to sell"} />
-      ) : actions ? (
-        <Browse section="account" owner={account} selling />
-      ) : (
-        <div className={marketStyles.sell}>
-          <Listing
-            key={[d.chainId, d.market, account, params].join(":")}
-            market={market}
-            account={account}
-            collectionHint={params.get("nft") ?? ""}
-            initial={parseSelection(params.get("nft") ?? "", params.get("id") ?? "")}
-          />
-        </div>
-      )}
+      {!account ? (
+        <div className={marketStyles.notice}><Button onClick={openConnectModal}>Connect wallet</Button></div>
+      ) : tab === "actions" ? [held, nfts] : [nfts, held]}
     </>
   );
 }
@@ -140,15 +146,15 @@ function Listing({
   const [rows, setRows] = useState<Reviewed[]>([]);
   const [listed, setListed] = useState<Record<string, bigint>>({});
   const [separate, setSeparate] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const busy = pending || !!status;
   const transfers = holdings.data?.pages[0]?.transfers;
-  const discovered = new Set<string>();
   const wallet = new Map(selection.map(nft => [keyOf(nft), nft]));
   for (const nft of holdings.data?.pages.flatMap(page => page.items) ?? []) {
     const key = keyOf(nft);
-    discovered.add(key);
     if (!wallet.get(key)?.image) wallet.set(key, nft);
   }
   const remaining = rows.filter((row) => !listed[keyOf(row)]);
@@ -170,32 +176,38 @@ function Listing({
     else if (!active && !listed[key]) setSelection([...selection.filter((n) => !listed[keyOf(n)]), nft]);
   }
 
-  async function review() {
-    setStatus("Checking ownership and proceeds…");
-    setError("");
-    try {
-      const gross = amount(price);
-      if (gross === undefined) throw new Error("Enter an ETH amount with at most 18 decimal places.");
-      const fresh = await quoteListings(
-        pub,
-        d,
-        account,
-        selection.filter((n) => !listed[keyOf(n)]),
-        gross,
-      );
-      setRows(
-        fresh.map((row) => {
-          // Keep the prior floor visible on refresh even if the new royalty makes it unfillable.
-          const previous = rows.find((old) => keyOf(old) === keyOf(row));
-          return { ...row, minimum: previous?.minimum ?? formatEther(row.net), confirmed: false };
-        }),
-      );
-    } catch (e) {
-      setError(rpcMessage(e, "Couldn’t calculate your proceeds."));
-    } finally {
-      setStatus("");
-    }
-  }
+  const gross = price.trim() ? amount(price.trim()) : undefined;
+  const chosen = selection.filter((n) => !listed[keyOf(n)]);
+  const wanted = chosen.map(keyOf).join(",");
+  const quoteReady = gross !== undefined && !!wanted && !busy;
+  useEffect(() => {
+    if (!quoteReady) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      setQuoting(true);
+      try {
+        const fresh = await quoteListings(pub, d, account, chosen, gross);
+        if (!current) return;
+        setRows(old => fresh.map(row => {
+          // Keep a minimum the seller typed, even if a new royalty means the listing can't meet it.
+          const previous = old.find(r => keyOf(r) === keyOf(row));
+          return previous?.custom ? { ...row, minimum: previous.minimum, custom: true, confirmed: false }
+            : { ...row, minimum: formatEther(row.net), custom: false, confirmed: false };
+        }));
+      } catch (e) {
+        if (current) setError(rpcMessage(e, "Couldn’t calculate what you receive."));
+      } finally {
+        if (current) setQuoting(false);
+      }
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      setQuoting(false);
+    };
+    // The selection and price identify a quote. A new array of the same NFTs doesn't need another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, gross, attempt, quoteReady, account, d, pub]);
 
   async function submit() {
     if (!remaining.length || !valid || busy) return;
@@ -219,11 +231,11 @@ function Listing({
           if (!todo.length) return [];
           const fresh = await quoteListings(pub, d, account, todo, todo[0]!.price);
           const index = rows.findIndex((row) => keyOf(row) === keyOf(todo[0]!));
-          setStatus(only ? `Listing ${index + 1} of ${rows.length} · Confirm in wallet` : "Confirm in wallet…");
+          setStatus(only ? `Listing ${index + 1} of ${rows.length} · Confirm in your wallet` : "Confirm in your wallet");
           return Promise.all(
             todo.map(async (item, i) => {
               if (!sameQuote(item, fresh[i]!))
-                throw new Error("The deductions changed. Review the new amounts before listing.");
+                throw new Error("The amount you receive changed. Check it and list again.");
               const { collection, tokenId, price, feeBps } = item;
               const plan = await native.planNativeOperation(pub, d, account, {
                 kind: "listNFT",
@@ -246,6 +258,7 @@ function Listing({
       const message = rpcMessage(e, "Couldn’t complete the listing.");
       setError(message);
       await reconcile().catch(() => setError(message + " Check Yours before retrying."));
+      setAttempt(n => n + 1);
     } finally {
       void holdings.refetch();
       setStatus("");
@@ -256,27 +269,27 @@ function Listing({
     setRows(rows.map((row) => (row === item ? { ...row, ...changes } : row)));
   }
 
-  const chosen = selection.filter((n) => !listed[keyOf(n)]);
   const asset = chosen.length === 1 ? wallet.get(keyOf(chosen[0]!)) : undefined;
   const heading = asset ? asset.name || "NFT #" + asset.tokenId : chosen.length + " NFTs";
   const showOrder = chosen.length > 0 || rows.length > 0;
-  const proceeds = remaining.reduce((total, row) => total + row.net, 0n);
+  const proceeds = remaining.reduce((total, row) => total + row.net +
+    (row.artist.toLowerCase() === account.toLowerCase() ? row.royalty : 0n), 0n);
   return (
     <div className={showOrder ? form.layout : styles.picker}>
       <section className={showOrder ? form.left + " " + styles.afterSelection : undefined}>
         <div className={form.walletHead}>
-          <h1 className={styles.heading}>Select NFTs to sell</h1>
+          <h2 className={styles.heading}>Your NFTs</h2>
           {!!chosen.length && <span className={form.muted}>{chosen.length} selected</span>}
         </div>
         {holdings.isError && !holdings.isFetchNextPageError && (
-          <p className={styles.hint}>Couldn’t load holdings. Enter the contract and NFT ID below.</p>
+          <p className={styles.hint}>Couldn’t load your NFTs. Enter one below.</p>
         )}
-        {holdings.isLoading && <p className={styles.hint}>Loading holdings…</p>}
+        {holdings.isLoading && <p className={styles.hint}>Loading…</p>}
         {!wallet.size && holdings.isSuccess && !holdings.hasNextPage && (
           <p className={styles.hint}>No NFTs found{transfers ? " in recent transfers" : ""}. Enter one below.</p>
         )}
         {transfers && !!wallet.size && (
-          <p className={styles.hint}>Recent transfers only. You can add other NFTs manually.</p>
+          <p className={styles.hint}>Showing recent transfers only. Enter other NFTs below.</p>
         )}
         <div className={form.nftGrid + " " + styles.wallet} role="group" aria-label="Wallet NFTs">
           {[...wallet].map(([key, nft]) => {
@@ -297,7 +310,7 @@ function Listing({
                     {nft.collectionName || shortAddress(nft.collection)}{" "}
                     <span className={form.nftId}>#{nft.tokenId.toString()}</span>
                   </span>
-                  {listed[key] ? "Listed" : !discovered.has(key) && !rows.some(r => keyOf(r) === key) && "Check ownership at review"}
+                  {listed[key] && "Listed"}
                 </span>
               </button>
             );
@@ -352,16 +365,15 @@ function Listing({
         {!showOrder && error && <p role="alert" className={styles.hint}>{error}</p>}
       </section>
       {showOrder && (
-        <OrderFrame noun="Listing" draft>
           <section className={form.panel}>
             <div className={styles.selected}>
               {asset && (
                 <TokenMedia nft={asset.collection} tokenId={String(asset.tokenId)} src={asset.image} size={64} />
               )}
               <div>
-                <h1 className={form.title}>
+                <h2 className={form.title}>
                   {!chosen.length && remaining.length === 0 && rows.length ? "Listed" : <bdi>{heading}</bdi>}
-                </h1>
+                </h2>
                 {asset && (
                   <span title={asset.collection} className={styles.address}>
                     {shortAddress(asset.collection, 8, 6)}{asset.name && " · #" + asset.tokenId}
@@ -375,6 +387,7 @@ function Listing({
                   Price in ETH{chosen.length > 1 && " per NFT"}
                   <input
                     aria-label="Price in ETH"
+                    aria-invalid={!!price.trim() && gross === undefined}
                     disabled={busy}
                     inputMode="decimal"
                     value={price}
@@ -385,64 +398,48 @@ function Listing({
                     }}
                   />
                 </label>
-                {!!remaining.length && (
-                  <p className={form.copy}>
-                    Each NFT moves into an Action you control until it sells. Removing the listing leaves it there.
-                    To retrieve it while listed, choose Return NFT to wallet in <Link className={styles.link} href="/yours">Yours</Link>.
-                  </p>
-                )}
               </>
             )}
+            {!!price.trim() && gross === undefined && <p className={styles.message}>Enter ETH with up to 18 decimal places.</p>}
             {remaining.map((row) => {
               const min = amount(row.minimum);
+              const own = row.artist.toLowerCase() === account.toLowerCase() ? row.royalty : 0n;
+              const problem = min === undefined || min > row.net;
               return (
                 <div key={keyOf(row)} className={styles.quote}>
-                  <strong>
-                    #{row.tokenId.toString()} · {formatEther(row.price)} ETH
-                  </strong>
-                  <span className={styles.address}>{row.collection}</span>
+                  {rows.length > 1 && <strong>{wallet.get(keyOf(row))?.name || "#" + row.tokenId}</strong>}
+                  <div className={form.srow}>
+                    <strong>You receive</strong>
+                    <strong>{formatEther(row.net + own)} ETH</strong>
+                  </div>
+                  {own > 0n && <span className={styles.address}>Including {formatEther(own)} ETH royalty</span>}
                   {row.fee > 0n && (
                     <div className={form.srow}>
                       <span>Market fee</span>
                       <span>{formatEther(row.fee)} ETH</span>
                     </div>
                   )}
-                  {row.royalty > 0n && (
+                  {row.royalty > own && (
                     <div className={form.srow}>
                       <span>Royalty</span>
                       <span>{formatEther(row.royalty)} ETH</span>
                     </div>
                   )}
-                  <div className={form.srow}>
-                    <strong>Seller proceeds</strong>
-                    <strong>{formatEther(row.net)} ETH</strong>
-                  </div>
-                  {row.royalty > 0n && row.artist.toLowerCase() === account.toLowerCase() && (
-                    <div className={form.srow}>
-                      <span>Your credit including royalty</span>
-                      <span>{formatEther(row.net + row.royalty)} ETH</span>
-                    </div>
-                  )}
-                  {(row.fee > 0n || row.royalty > 0n) && (
-                    <details className={styles.recipients}>
-                      <summary>Payment recipients</summary>
-                      <p>Seller · {account}</p>
-                      {row.fee > 0n && <p>Market fee · {row.income}</p>}
-                      {row.royalty > 0n && <p>Royalty · {row.artist}</p>}
-                    </details>
-                  )}
-                  <label className={styles.field}>
-                    Minimum proceeds in ETH
-                    <input
-                      disabled={busy}
-                      aria-label={`Minimum proceeds for #${row.tokenId} in ETH`}
-                      inputMode="decimal"
-                      value={row.minimum}
-                      onChange={(event) => update(row, { minimum: event.target.value, confirmed: false })}
-                    />
-                  </label>
-                  {min === undefined || min > row.net ? (
-                    <p>Enter a minimum between 0 and {formatEther(row.net)} ETH.</p>
+                  <details className={styles.recipients} open={row.custom && (problem || min !== row.net)}>
+                    <summary>Set a custom minimum</summary>
+                    <label className={styles.field}>
+                      Minimum you receive{own > 0n && ", before royalty"} (ETH)
+                      <input
+                        disabled={busy}
+                        aria-label={`Minimum you receive for #${row.tokenId} in ETH`}
+                        inputMode="decimal"
+                        value={row.minimum}
+                        onChange={(event) => update(row, { minimum: event.target.value, custom: true, confirmed: false })}
+                      />
+                    </label>
+                  </details>
+                  {problem ? (
+                    <p role="alert">Enter a minimum between 0 and {formatEther(row.net)} ETH.</p>
                   ) : min === 0n ? (
                     <label className={styles.check}>
                       <input
@@ -461,7 +458,7 @@ function Listing({
             })}
             {remaining.length > 1 && (
               <div className={styles.quote}>
-                <strong>Total seller proceeds if all sell · {formatEther(proceeds)} ETH</strong>
+                <div className={form.srow}><strong>You receive if all sell</strong><strong>{formatEther(proceeds)} ETH</strong></div>
               </div>
             )}
             {Object.entries(listed).map(([key, id]) => (
@@ -484,13 +481,20 @@ function Listing({
             {!!remaining.length && (
               <>
                 <p className={form.copy}>
+                  {remaining.length === 1 ? "The NFT moves into Market until it sells or you take it back."
+                    : "Each NFT moves into Market until it sells or you take it back."}
+                </p>
+                <p className={form.copy}>
                   Up to {remaining.length * 2} wallet confirmations for approvals and listings.
                   If you stop, confirmed approvals and listings stay active.
                 </p>
                 <details className={styles.options}>
                   <summary>Approval and wallet options</summary>
-                  <p>The listing helper issues the Action. You’re the seller.</p>
-                  <span className={styles.address}>Listing helper · {d.nftListings?.address}</span>
+                  <span className={styles.address}>Contract you approve · {d.nftListings?.address}</span>
+                  {remaining.map(row => <div key={keyOf(row)}>
+                    {row.fee > 0n && <p>Market fee goes to {row.income}</p>}
+                    {row.royalty > 0n && <p>Royalty for #{String(row.tokenId)} goes to {row.artist}</p>}
+                  </div>)}
                   <label className={styles.check}>
                     <input
                       disabled={busy}
@@ -502,25 +506,16 @@ function Listing({
                   </label>
                   <p>Choose this if your wallet rejects grouped requests.</p>
                 </details>
-                <Button block size="medium" disabled={busy || !valid} onClick={submit}>
-                  {remaining.length === 1 ? "List NFT" : `List ${remaining.length} NFTs`}
-                </Button>
               </>
             )}
-            {!!chosen.length && (
-              <Button
-                block
-                size="medium"
-                className={remaining.length ? styles.refresh : undefined}
-                variant={remaining.length ? "text" : "primary"}
-                disabled={busy || !price}
-                onClick={review}
-              >
-                {remaining.length ? "Refresh proceeds" : "Review listing"}
+            {!!chosen.length && (!remaining.length && error && !quoting && gross !== undefined ? (
+              <Button block size="medium" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Try again</Button>
+            ) : (
+              <Button block size="medium" disabled={busy || quoting || !remaining.length || !valid} onClick={submit}>
+                {quoting ? "Checking…" : chosen.length === 1 ? "List NFT" : `List ${chosen.length} NFTs`}
               </Button>
-            )}
+            ))}
           </section>
-        </OrderFrame>
       )}
     </div>
   );

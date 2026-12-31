@@ -5,7 +5,7 @@ import { actorKey, demo } from "@/lib/localDemo";
 import Link, { useDeployment } from "./MarketLink";
 import { ethereum, rehearsal } from "@/lib/mainnet";
 import { fromManifest, isV110, marketPath, releaseManifest } from "@/lib/marketRelease";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { isAddress, zeroAddress, maxUint256 } from "viem";
@@ -36,6 +36,8 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
     if (expanded) input.current?.focus();
   }, [expanded]);
   const router = useRouter();
+  const path = usePathname();
+  const params = useSearchParams();
   const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
   const go = (href: string) => {
     setError("");
@@ -43,6 +45,8 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
     router.push(marketPath(d, href));
   };
   const [error, setError] = useState("");
+  // Keep the query in the box while its results are showing.
+  const query = path.endsWith("/search") ? params.get("q") ?? "" : "";
   return (
     <form
       id="market-search"
@@ -72,6 +76,8 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
       <input
         ref={input}
         type="search"
+        key={query}
+        defaultValue={query}
         className={field.input}
         name="query"
         autoComplete="off"
@@ -179,7 +185,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
                   <Button className={s.accountButton} onClick={openChainModal}>Switch network</Button>
                 ) : (
                   <Button className={s.accountButton} variant="secondary" onClick={openAccountModal}>
-                    <span>{account.ensName || short(account.address)}</span>
+                    <span data-name={account.ensName ? "" : undefined}>{account.ensName || short(account.address)}</span>
                   </Button>
                 )
               }
@@ -195,7 +201,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       )}
       {dual && version === "1.0.0" && (
         <div className={s.previous}>
-          <span>Market 1.0.0 · Your orders, receipts and credit stay here.</span>
+          <span>Market 1.0.0 · Your orders, receipts and balance stay here.</span>
           <Link href="/1.1.0">Open 1.1.0 ↗</Link>
         </div>
       )}
@@ -206,8 +212,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
         {!docsOnly && (
           <>
             {dual && <Link href={"/" + other + (path === "/yours" ? "/yours" : "")}>Market {other} ↗</Link>}
-
-            <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 11155111 ? "Sepolia testnet" : CHAIN_ID === 1 ? (rehearsal ? "Ethereum fork" : "Ethereum") + (version ? " " + version : "") : "Chain " + CHAIN_ID}</span>
+            {CHAIN_ID !== 11155111 && <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 1 ? (rehearsal ? "Ethereum fork" : "Ethereum") + (version ? " " + version : "") : "Chain " + CHAIN_ID}</span>}
           </>
         )}
       </footer>

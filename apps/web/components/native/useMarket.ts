@@ -19,33 +19,14 @@ import { native, gasWithHeadroom } from "@market/protocol";
 import { useDeployment } from "./MarketLink";
 import { ConfirmationUnknown, refusedBeforeSending, SubmissionUnknown } from "@/lib/rpcError";
 import { rehearsal } from "@/lib/mainnet";
-import { CHAIN_ID } from "@/lib/env";
-
-export function deployment() {
-  const d = native.nativeDeployment(
-    process.env.NEXT_PUBLIC_NATIVE_MARKET_CHAIN_ID,
-    process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS,
-    process.env.NEXT_PUBLIC_NATIVE_MARKET_RUNTIME_HASH,
-    {
-      nftPolicy: native.optionalNativeIdentity(
-        process.env.NEXT_PUBLIC_NATIVE_NFT_POLICY_ADDRESS,
-        process.env.NEXT_PUBLIC_NATIVE_NFT_POLICY_RUNTIME_HASH,
-      ),
-      nftListings: native.optionalNativeIdentity(
-        process.env.NEXT_PUBLIC_NATIVE_NFT_LISTINGS_ADDRESS,
-        process.env.NEXT_PUBLIC_NATIVE_NFT_LISTINGS_RUNTIME_HASH,
-      ),
-    },
-  );
-  if (d.chainId !== CHAIN_ID) throw new Error("Market and wallet networks differ.");
-  return d;
-}
+import { deployment } from "@/lib/nativeDeployment";
 
 type Listing = { collection: Address; tokenId: bigint; plan: native.NativePlan };
 type RawCall = { to: Address; data: Hex; value: bigint };
 const raw = ({ to, data, value }: RawCall) => ({ to, data, value });
 const policyAbi = parseAbi(["function policy() view returns(address)"]);
 
+export type Stage = { step: "wallet" } | { step: "confirming"; hash: Hex };
 export function useMarket() {
   const pub = usePublicClient() as PublicClient;
   const { address: account, chainId } = useAccount();
@@ -54,6 +35,7 @@ export function useMarket() {
   const cache = useQueryClient();
   const [pending, setPending] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [stage, setStage] = useState<Stage>();
   const lock = useRef(false);
   const d = useDeployment() ?? deployment();
 
@@ -86,6 +68,7 @@ export function useMarket() {
     };
     async function confirmed(hash: Hex) {
       recent({ hash, description: label });
+      setStage({ step: "confirming", hash });
       const receipt = await pub.waitForTransactionReceipt({ hash }).catch(() => {
         throw new ConfirmationUnknown(hash);
       });
@@ -96,6 +79,7 @@ export function useMarket() {
     async function send(call: RawCall, estimate?: bigint) {
       const gas = gasWithHeadroom(estimate ?? (await pub.estimateGas({ ...raw(call), account: address })));
       await check();
+      setStage({ step: "wallet" });
       const hash = await client.sendTransaction({ ...raw(call), gas, account: address, chain: client.chain }).catch(submitted);
       return confirmed(hash);
     }
@@ -111,6 +95,7 @@ export function useMarket() {
       if (!sim || sim.results.length !== calls.length || sim.results.some((r) => r.status !== "success"))
         throw new Error("Batch simulation failed. Review the listings or choose separate transactions.");
       await check();
+      setStage({ step: "wallet" });
       const { id } = await client.sendCalls({ account: address, chain: client.chain, calls, forceAtomic: true }).catch(submitted);
       const status = await client.waitForCallsStatus({ id, timeout: 180_000 }).catch(() => {
         throw new ConfirmationUnknown(id);
@@ -126,6 +111,7 @@ export function useMarket() {
       return await work({ address, send, batch });
     } finally {
       lock.current = false;
+      setStage(undefined);
       setPending(false);
       setRefresh((n) => n + 1);
       void cache.invalidateQueries({ queryKey: ["market-v1"] });
@@ -221,5 +207,5 @@ export function useMarket() {
       return receipts ?? staged;
     });
   }
-  return { pub, d, account, run, list, transact, pending, refresh };
+  return { pub, d, account, run, list, transact, pending, stage, refresh };
 }
