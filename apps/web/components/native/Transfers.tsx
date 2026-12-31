@@ -4,6 +4,7 @@ import { useState } from "react";
 import { isAddressEqual } from "viem";
 import { native } from "@market/protocol";
 import { Button } from "@/components/ui";
+import { rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
 import { validAddress } from "./Trade";
 import s from "./Market.module.css";
@@ -61,7 +62,7 @@ export function Transfers() {
       await native.simulateNative(pub, d, plan.call);
       setReview({ op, plan });
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : "Transaction failed.");
+      setStatus(rpcMessage(e, "Couldn’t complete this transaction."));
     } finally {
       setLoading(false);
     }

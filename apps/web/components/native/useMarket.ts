@@ -17,7 +17,7 @@ import {
 } from "viem";
 import { native, gasWithHeadroom } from "@market/protocol";
 import { useDeployment } from "./MarketLink";
-import { ConfirmationUnknown } from "@/lib/rpcError";
+import { ConfirmationUnknown, refusedBeforeSending, SubmissionUnknown } from "@/lib/rpcError";
 import { rehearsal } from "@/lib/mainnet";
 import { CHAIN_ID } from "@/lib/env";
 
@@ -80,6 +80,10 @@ export function useMarket() {
       )
         throw new Error("Account or network changed. Review again.");
     };
+    // A wallet can broadcast and still fail to answer. Only a clear refusal is safe to retry.
+    const submitted = (error: unknown): never => {
+      throw refusedBeforeSending(error) ? error : new SubmissionUnknown();
+    };
     async function confirmed(hash: Hex) {
       recent({ hash, description: label });
       const receipt = await pub.waitForTransactionReceipt({ hash }).catch(() => {
@@ -92,7 +96,7 @@ export function useMarket() {
     async function send(call: RawCall, estimate?: bigint) {
       const gas = gasWithHeadroom(estimate ?? (await pub.estimateGas({ ...raw(call), account: address })));
       await check();
-      const hash = await client.sendTransaction({ ...raw(call), gas, account: address, chain: client.chain });
+      const hash = await client.sendTransaction({ ...raw(call), gas, account: address, chain: client.chain }).catch(submitted);
       return confirmed(hash);
     }
     async function batch(calls: RawCall[]) {
@@ -107,8 +111,10 @@ export function useMarket() {
       if (!sim || sim.results.length !== calls.length || sim.results.some((r) => r.status !== "success"))
         throw new Error("Batch simulation failed. Review the listings or choose separate transactions.");
       await check();
-      const { id } = await client.sendCalls({ account: address, chain: client.chain, calls, forceAtomic: true });
-      const status = await client.waitForCallsStatus({ id, timeout: 180_000 });
+      const { id } = await client.sendCalls({ account: address, chain: client.chain, calls, forceAtomic: true }).catch(submitted);
+      const status = await client.waitForCallsStatus({ id, timeout: 180_000 }).catch(() => {
+        throw new ConfirmationUnknown(id);
+      });
       if (status.status !== "success" || !status.receipts?.length)
         throw new Error("Batch did not confirm. Check your wallet before retrying.");
       return Promise.all(status.receipts.map((r) => confirmed(r.transactionHash)));

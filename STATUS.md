@@ -1,3 +1,15 @@
+# Interface copy fixes · December 31, 2026
+
+Local branch `claude/copy-review`, based on `c9028ef`. Not pushed or deployed. `CLAUDE.md` holds the copy rules.
+
+- **Errors.** Contract, wallet and RPC errors go through `apps/web/lib/rpcError.ts`. Raw library text no longer reaches the main app. The transaction inspector is unchanged. If a wallet fails without clearly refusing, the app says to check the wallet before trying again.
+- **Unknown calls.** The warning moved from every item and form to the review step. It still appears for every call the app can't match to a verified interface.
+- **Buyer review.** The fee and royalty moved into the seller details. Labels are Market fee and Royalty.
+- **Index outages.** The first failed read shows that data is unavailable. The page keeps retrying without returning to a loading message.
+- **Accuracy.** Help says the creator writes the description. Buying to use later says the units are kept if a use fails.
+
+Checks: web type check, style check and 62 web tests. All 16 private Sepolia fork checks passed on desktop and mobile at block 12,438,865, then the test NFT flow ran again after a final fix to its error handling. A hung index was simulated in a browser. The local protocol suite that asserts the two labels was updated but not run. No public transaction was sent.
+
 # Sepolia marketplace UI · December 31, 2026
 
 The Sepolia-only UI revision keeps the Market 1.1.0 contracts and replaces the separate creation entry with Sell. Listings rank by the displayed purchase plus use cost. Existing versioned links and unversioned legacy receipt and Action lookups retain their network and release.

@@ -17,19 +17,21 @@ import { type PositionFilter } from "./portfolio";
 import { Transfers } from "./Transfers";
 import { Claim, Credits } from "./Account";
 import { expiry } from "./Trade";
-import { actionLabel, useBook, useToken, useCollections, amount, short, hrefFor, type Item } from "./data";
+import { actionLabel, unavailable, useBook, useToken, useCollections, amount, short, hrefFor, type Item } from "./data";
 import s from "./Market.module.css";
 import styles from "./Discovery.module.css";
 
 type IndexQuery = ReturnType<typeof useBook> | ReturnType<typeof useCollections>;
 
 function IndexError({ q }: { q: IndexQuery }) {
-  if (!q.error || q.isFetchNextPageError) return null;
+  const down = unavailable(q);
+  if (!down && (!q.error || q.isFetchNextPageError)) return null;
   return (
     <div className={s.notice} role="alert">
-      {q.error.message} {q.data && "Showing the last successful update. "}
+      {(q.error ?? q.failureReason)?.message ?? "Market data is temporarily unavailable."}{" "}
+      {q.data && "Showing the last successful update. "}
       <button className={s.minor} disabled={q.isFetching} onClick={() => q.refetch()}>
-        Retry
+        {q.isFetching ? "Retrying…" : "Retry"}
       </button>
     </div>
   );
@@ -83,7 +85,7 @@ export function Collections() {
   const q = useCollections();
   return <>
     <MarketplaceTabs active="collections" />
-    {q.isPending && <p className={s.notice}>Reading collections…</p>}
+    {q.isPending && !unavailable(q) && <p className={s.notice}>Reading collections…</p>}
     <IndexError q={q} />
     {q.data?.pages[0]?.items.length === 0 && <p className={s.notice}>No collections yet. <Link href="/sell">List an NFT</Link></p>}
     {q.data?.pages.flatMap(p => p.items).map(i =>
@@ -177,7 +179,7 @@ function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
   const receipts = claims.data?.pages.flatMap(p => p.receipts) ?? [];
   return (
     <>
-      {(receipts.length > 0 || claims.error || claims.hasNextPage) && <h2 className={s.section}>Collectible receipts</h2>}
+      {(receipts.length > 0 || claims.error || unavailable(claims) || claims.hasNextPage) && <h2 className={s.section}>Collectible receipts</h2>}
       {receipts.map((r) => (
         <div key={r.id} className={s.line}>
           <Link className={s.minor} href={hrefFor(r.id)} title={"Receipt #" + r.id}>
@@ -188,10 +190,10 @@ function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
           {me && !r.claimed && isAddressEqual(r.holder, owner) && <Claim id={BigInt(r.id)} />}
         </div>
       ))}
-      {claims.isPending && <p className={s.notice}>Reading receipts…</p>}
+      {claims.isPending && !unavailable(claims) && <p className={s.notice}>Reading receipts…</p>}
       <IndexError q={claims} />
       <Pager q={claims} label="Load more receipts" />
-      {(events.data?.pages.some(p => p.activity.length) || events.error || events.hasNextPage) && (
+      {(events.data?.pages.some(p => p.activity.length) || events.error || unavailable(events) || events.hasNextPage) && (
         <>
           <h2 className={s.section}>Activity</h2>
           <IndexError q={events} />
@@ -199,7 +201,7 @@ function AccountHistory({ owner, me }: { owner: Address; me: boolean }) {
         </>
       )}
       {events.data && !events.data.pages.some(p => p.activity.length) && !receipts.length && !claims.isPending && !events.hasNextPage && <p className={s.notice}>No activity yet.</p>}
-      {events.isPending && <p className={s.notice}>Reading activity…</p>}
+      {events.isPending && !unavailable(events) && <p className={s.notice}>Reading activity…</p>}
       <Pager q={events} label="Load more activity" />
     </>
   );
@@ -324,7 +326,7 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
           </div>
         } right={items.length > 0 ? <ViewToggle value={view} onChange={v => change({ view: v })} /> : null} />
       )}
-      {q.isPending && <p role="status" className={s.notice}>Loading…</p>}
+      {q.isPending && !unavailable(q) && <p role="status" className={s.notice}>Loading…</p>}
       <IndexError q={q} />
       {owner && tab === "history" ? <AccountHistory owner={owner} me={me} /> : pages && <>
         {!history && <>

@@ -123,7 +123,7 @@ export function Create() {
       });
       setAck(false);
     } catch (e) {
-      setError(rpcMessage(e, "Check the supplied terms."));
+      setError(rpcMessage(e, "Couldn’t check these terms."));
     } finally {
       setLoading(false);
     }
@@ -146,7 +146,7 @@ export function Create() {
       );
       setCreated({ id: created?.args.id });
     } catch (e) {
-      setError(rpcMessage(e, "Could not create the Action."));
+      setError(rpcMessage(e, "Couldn’t create the Action."));
     }
   }
 

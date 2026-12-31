@@ -180,16 +180,18 @@ export async function read<T>(d: native.NativeDeployment, path: string, signal: 
   const request = AbortSignal.any([signal, timeout]);
   try {
     const r = await fetch(INDEXER_URL.replace(/\/$/, "") + "/v1" + path, { signal: request, cache: "no-store" });
-    if (!r.ok)
-      throw new Error(
-        r.status === 503 ? "Market is indexing the latest blocks." : "Unable to load the Market index.",
-      );
+    if (!r.ok) throw new Error("Index returned " + r.status);
     return await r.json();
-  } catch (error) {
-    if (timeout.aborted && !signal.aborted) throw new Error("The Market index took too long to respond.");
-    throw error;
+  } catch (cause) {
+    if (signal.aborted) throw cause;
+    throw new Error("Market data is temporarily unavailable.", { cause });
   }
 }
+
+// Polling an index that has never answered puts the query back to pending. Keep reporting the
+// outage between attempts instead of alternating with a loading message.
+export const unavailable = (q: { data: unknown; failureCount: number; errorUpdateCount: number }) =>
+  q.data === undefined && (q.failureCount > 0 || q.errorUpdateCount > 0);
 const pageSize = 24;
 export function useBook(filter: Record<string, string>, results: "items" | "activity" | "receipts") {
   const { d } = useMarket();

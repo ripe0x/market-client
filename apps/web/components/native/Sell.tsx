@@ -191,7 +191,7 @@ function Listing({
         }),
       );
     } catch (e) {
-      setError(rpcMessage(e, "Could not verify proceeds."));
+      setError(rpcMessage(e, "Couldn’t calculate your proceeds."));
     } finally {
       setStatus("");
     }
@@ -243,7 +243,7 @@ function Listing({
       if ((await reconcile()).length)
         throw new Error("Could not verify all listings. Check Yours before retrying.");
     } catch (e) {
-      const message = rpcMessage(e, "Could not complete listing.");
+      const message = rpcMessage(e, "Couldn’t complete the listing.");
       setError(message);
       await reconcile().catch(() => setError(message + " Check Yours before retrying."));
     } finally {

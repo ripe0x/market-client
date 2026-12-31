@@ -7,10 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import { useConnectModal, useAddRecentTransaction } from "@rainbow-me/rainbowkit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { BaseError, encodeFunctionData, getAddress, isAddress, isAddressEqual, parseEventLogs, zeroAddress, type Address, type PublicClient } from "viem";
+import { encodeFunctionData, getAddress, isAddress, isAddressEqual, parseEventLogs, zeroAddress, type Address, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
 import { gasWithHeadroom } from "@market/protocol";
 import { marketPrintsAbi as abi, marketPrintsBytecode, marketPrintsRuntime } from "../../../../test-assets/MarketPrints";
+import { ConfirmationUnknown, refusedBeforeSending, rpcMessage, SubmissionUnknown } from "@/lib/rpcError";
 import { Button } from "@/components/ui";
 import s from "./Market.module.css";
 
@@ -71,9 +72,11 @@ export default function Prints({ collection }: { collection: string }) {
       if ((await wallet.getChainId()) !== sepolia.id ||
           (await wallet.getAddresses())[0]?.toLowerCase() !== account.toLowerCase())
         throw new Error("Wallet or network changed. Review again.");
-      const hash = await wallet.sendTransaction({ account, chain: sepolia, ...call, gas, value: 0n });
+      const hash = await wallet.sendTransaction({ account, chain: sepolia, ...call, gas, value: 0n })
+        .catch((e: unknown) => { throw refusedBeforeSending(e) ? e : new SubmissionUnknown(); });
       recent({ hash, description: address ? "Mint Market Print" : "Deploy Market Prints" });
-      const receipt = await pub.waitForTransactionReceipt({ hash });
+      const receipt = await pub.waitForTransactionReceipt({ hash })
+        .catch(() => { throw new ConfirmationUnknown(hash); });
       if (receipt.status !== "success" || receipt.transactionHash !== hash || !isAddressEqual(receipt.from, account))
         throw new Error("Transaction failed or was replaced. Check your wallet before retrying.");
       if (!address) {
@@ -93,7 +96,7 @@ export default function Prints({ collection }: { collection: string }) {
       setToken(transfer.args.tokenId);
       void cache.invalidateQueries({ queryKey: ["sell-holdings"] });
     } catch (e) {
-      setError(e instanceof BaseError ? e.shortMessage : e instanceof Error ? e.message : "Check your wallet.");
+      setError(rpcMessage(e, "Couldn’t complete this transaction."));
     } finally {
       lock.current = false;
       setBusy(false);

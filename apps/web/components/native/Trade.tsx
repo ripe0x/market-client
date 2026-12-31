@@ -16,7 +16,7 @@ import { actions, native, shortAddress } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
 import { feeAbi, feeInput, feePercent, type FeeRole } from "@/lib/feeRoles";
 import { knownAction } from "@/lib/marketRelease";
-import { ConfirmationUnknown, rpcMessage } from "@/lib/rpcError";
+import { ConfirmationUnknown, rpcMessage, SubmissionUnknown } from "@/lib/rpcError";
 import { controls, declaration } from "@/lib/actionInterface";
 import { Button } from "@/components/ui";
 import type { useMarket } from "./useMarket";
@@ -148,6 +148,7 @@ export function Trade({
   selected,
   nftId,
   signature,
+  caution,
   draft,
   onDraft,
   onConnect,
@@ -161,6 +162,7 @@ export function Trade({
   selected: Selection;
   nftId?: bigint;
   signature: string;
+  caution?: string;
   draft?: TradeDraft;
   onDraft: (draft: TradeDraft) => void;
   onConnect: () => void;
@@ -452,8 +454,8 @@ export function Trade({
       }
       onDone(msg, receiptId);
     } catch (e) {
-      if (e instanceof ConfirmationUnknown) setUnconfirmed(e.message);
-      else setError(rpcMessage(e, "The transaction could not be prepared."));
+      if (e instanceof ConfirmationUnknown || e instanceof SubmissionUnknown) setUnconfirmed(e.message);
+      else setError(rpcMessage(e, "Couldn’t prepare this transaction."));
     } finally {
       setLoading(false);
     }
@@ -482,6 +484,15 @@ export function Trade({
   const preview = plan?.invocation && !role && nftId === undefined
     ? actions.describeAction(spec, declaration(previewSignature), plan.invocation)
     : undefined;
+  // These come out of the seller's price. In a buyer's main summary they read as added charges.
+  const deductions = plan?.deductions?.map((row, i) => (
+    <div className={styles.pair} key={i}>
+      <dt>{row.label}</dt>
+      <dd>
+        {eth(row.amount)} to {row.recipient}
+      </dd>
+    </div>
+  ));
   let unitCount = 0n;
   let quantity = 0n;
   try {
@@ -533,10 +544,11 @@ export function Trade({
                 <dd>{eth(order.minNetPerUnit)}</dd>
                 {plan?.net !== undefined && (
                   <>
-                    <dt>Expected seller net</dt>
+                    <dt>Seller receives</dt>
                     <dd>{eth(plan.net)}</dd>
                   </>
                 )}
+                {deductions}
               </>
             )}
             <dt>Order</dt>
@@ -560,15 +572,14 @@ export function Trade({
       {kind === "buy" && !role && (
         <p>
           {nftId !== undefined
-            ? "The NFT stays in custody until you collect it in a separate transaction. Payment can settle while delivery is paused."
-            : "You buy units now and use them later."}{" "}
-          If the call fails later, you won’t get a refund.
+            ? "The NFT stays in custody until you collect it in a separate transaction. If collecting fails, you can try again, but the purchase isn’t refunded."
+            : "You buy units now and use them later. If a later use fails, you keep the units, but the purchase isn’t refunded."}
         </p>
       )}
       {kind === "bid" && (
         <p>
           Your ETH stays in escrow until the offer fills or you cancel.
-          {nftId === undefined && " If accepted, you receive the Action to use later."}
+          {nftId === undefined && " If accepted, you receive the Action to use later. It isn’t tested until you use it."}
         </p>
       )}
       {kind === "replaceBid" && (
@@ -780,7 +791,7 @@ export function Trade({
                 <dd>{feePercent(Number(feeInput(number)))}</dd>
               </>
             )}
-            {using && !role && (
+            {using && !role && nftId === undefined && (
               <>
                 <dt>{spec.consumable ? "Units consumed" : "Units reused"}</dt>
                 <dd>{unitsText}</dd>
@@ -804,20 +815,13 @@ export function Trade({
                 <dd>{optional && recipient === account ? "Your wallet" : recipient}</dd>
               </>
             )}
-            {plan?.gross !== undefined && (
+            {plan?.gross !== undefined && (!buying || !!plan.executionValue) && (
               <>
                 <dt>{buying ? "Purchase price" : "Gross"}</dt>
                 <dd>{eth(plan.gross)}</dd>
               </>
             )}
-            {plan?.deductions?.map((row, i) => (
-              <div className={styles.pair} key={i}>
-                <dt>{row.label}</dt>
-                <dd>
-                  {eth(row.amount)} to {row.recipient}
-                </dd>
-              </div>
-            ))}
+            {!buying && deductions}
             {!buying && plan?.net !== undefined && (
               <>
                 <dt>Expected seller net</dt>
@@ -896,12 +900,13 @@ export function Trade({
           {kind === "ask" && spec.supply > 1n && (
             <p>Expected net assumes a full fill. Partial fills use the displayed minimum per unit.</p>
           )}
+          {caution && <p>{caution}</p>}
           {preview && (
             <div className={styles.call}>
               {preview.matched && preview.resolved ? (
                 <code>{preview.resolved}</code>
               ) : (
-                <p>Unknown function · {spec.selector}. Check the contract call before signing.</p>
+                <p>Function {spec.selector}</p>
               )}
               <p className={styles.mono}>Target · {spec.target}</p>
             </div>

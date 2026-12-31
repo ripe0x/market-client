@@ -10,8 +10,8 @@ export function Help() {
       <h2>Buy an NFT</h2>
       <p>Choose <b>Buy NFT</b> to receive it in the same transaction. If delivery fails, the purchase also fails. You may still pay gas.</p>
       <h2>Buy an Action</h2>
-      <p>An Action lets its holder make a specific call to a contract. Check what you can choose, who receives the result and what it costs to use. The seller writes the description. Check the actual call before paying.</p>
-      <p>Choose <b>Buy and use</b> to do both together. If you buy and hold instead, you can use or resell later, subject to availability and expiry. A failed later use doesn’t refund the purchase.</p>
+      <p>An Action lets its holder make a specific call to a contract. Check what you can choose, who receives the result and what it costs to use. The creator writes the description, and resellers can’t change it.</p>
+      <p>Choose <b>Buy and use</b> to do both together. If you buy and hold instead, you can use or resell later, subject to availability and expiry. If a later use fails, you keep it, but the purchase isn’t refunded.</p>
       <h2>Make an offer</h2>
       <p>Your ETH is held until the offer fills or you cancel it. If your offer for an NFT fills, collect it from <Link href="/yours">Yours</Link>. Cancel unfilled offers, including expired ones, to release the ETH to your Market balance.</p>
       <h2>Sell</h2>

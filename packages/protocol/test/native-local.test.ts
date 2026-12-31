@@ -269,7 +269,7 @@ describe("native client against a disposable canonical deployment",()=>{
     const ask=await native.nativeOrder(pub,d,predicted,"ask",seller);
     const plan=await native.planNativeBuy(pub,d,{id:predicted,account:buyer,seller,quantity:1n,orderId:ask.order.orderId,expectedGross:price,deadline:0n,useUnits:1n,beneficiary:buyer,number:0n});
     expect(plan.net).toBe(parseEther("0.94"));
-    expect(plan.deductions.map(p=>[p.label,p.amount])).toEqual([["Native NFT fee",parseEther("0.01")],["Native NFT royalty",parseEther("0.05")]]);
+    expect(plan.deductions.map(p=>[p.label,p.amount])).toEqual([["Market fee",parseEther("0.01")],["Royalty",parseEther("0.05")]]);
     expect(plan.deductions[1]!.recipient.toLowerCase()).toBe(royalty.toLowerCase());
     expect((await native.simulateNative(pub,d,plan.call)).estimatedGas).toBeGreaterThan(0n);
     const listed=await native.inspectNativeAction(pub,d,predicted,seller);

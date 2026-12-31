@@ -21,7 +21,7 @@ import { marketView, sharedViews } from "@/lib/marketView";
 import { ActionCall } from "./ActionCall";
 import dynamic from "next/dynamic";
 import { useInterface } from "./useInterface";
-import { rpcMessage, throttled } from "@/lib/rpcError";
+import { readMessage, throttled } from "@/lib/rpcError";
 import { actionLabel, useActionText, useBook, useToken } from "./data";
 import { useMarket } from "./useMarket";
 import { readArtwork, readDetail } from "./readViews";
@@ -263,7 +263,7 @@ function ActionPanel({
         title="Action unavailable"
         note={
           <>
-            {rpcMessage(q.error, "Could not read this Action.")}{" "}
+            {readMessage(q.error, "Couldn’t load this Action.")}{" "}
             {preparing && <Button variant="text" onClick={() => setSelected(undefined)}>Back</Button>}
             <Button variant="text" onClick={() => q.refetch()}>
               Try again
@@ -327,6 +327,14 @@ function ActionPanel({
   const differentHolder = listed && seller.toLowerCase() !== issuer.toLowerCase();
   const status = !live ? expired ? "Expired" : "Used"
     : nft ? (custody ? "In custody" : "Custody unconfirmed") : role ? "Market fee" : spec.consumable ? "Single use" : "Reusable";
+  // An interface can load after an operation is chosen.
+  const callSignature = selected?.signature || signature;
+  // Shown once, on review. Anything the app can't match to a verified interface needs it.
+  const caution = !generic || !selected || !["buy", "useOnBuy", "use", "bid", "replaceBid"].includes(selected.kind)
+    ? undefined
+    : !matchingSignature(spec, [callSignature])
+      ? text?.name ? "Market can’t confirm that this call matches the description." : "Market can’t confirm what this call does."
+      : manual.trim() ? "This uses the function you entered. Market can’t confirm it." : undefined;
   const resumedUnavailable = selected?.draft && (
     !ready || (selected.kind === "bid" ? !choices.offer || offered :
       selected.maker?.toLowerCase() === account?.toLowerCase() ||
@@ -388,16 +396,6 @@ function ActionPanel({
                 </dd>
               </dl>
             </>
-          )}
-          {live && callable && generic &&
-            (!selected || ["buy", "useOnBuy", "use", "bid", "replaceBid"].includes(selected.kind)) && (
-            <p className={styles.hint}>
-              {!matchingSignature(spec, [selected?.signature ?? signature])
-                ? "Market couldn’t identify this function. The call may do something different from the description. Check Technical details before paying."
-                : manual.trim()
-                  ? "Using your declaration. Check the target before paying."
-                  : "Check the Action’s permissions on the target before paying."}
-            </p>
           )}
           {success && (
             <p role="status" id="trade-success" tabIndex={-1}>
@@ -513,7 +511,7 @@ function ActionPanel({
                       <summary>More options</summary>
                       {canBuy && (
                         <p className={styles.hint}>
-                          {nft ? "Pay now and collect the NFT in a separate transaction." : "Buy now and use later."} No refund if {nft ? "delivery" : "use"} fails later.
+                          {nft ? "Pay now and collect the NFT in a separate transaction." : "Buy now and use later."} The purchase isn’t refunded if {nft ? "collecting" : "a later use"} fails.
                         </p>
                       )}
                       <div className={styles.actions}>
@@ -542,7 +540,8 @@ function ActionPanel({
               ctx={ctx}
               info={info}
               nftId={nftId}
-              signature={selected.signature}
+              signature={callSignature}
+              caution={caution}
               selected={selected}
               onBack={() => {
                 setResume();
@@ -588,7 +587,7 @@ function ActionPanel({
         {generic ? (
           <ActionCall
             spec={spec}
-            signature={selected?.signature ?? signature}
+            signature={callSignature}
             withdrawal={info.availableCredit !== undefined}
             origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
           >

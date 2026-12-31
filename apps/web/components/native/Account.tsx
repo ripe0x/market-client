@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { isAddressEqual, isAddress, zeroAddress, type Address, parseEther, formatEther } from "viem";
 import { native } from "@market/protocol";
 import { Button, Hero } from "@/components/ui";
-import { rpcMessage } from "@/lib/rpcError";
+import { readMessage, rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
 import { amount, hrefFor, short, useActionText, usePublicSource, useToken, when, type Portfolio } from "./data";
 import { isV110, marketPath, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
@@ -24,7 +24,7 @@ function destination(text: string, owner: Address) {
   if (!isAddress(address) || address === zeroAddress) throw new Error("Enter a valid recipient.");
   return address;
 }
-const message = (e: unknown) => rpcMessage(e, "Transaction failed.");
+const message = (e: unknown) => rpcMessage(e, "Couldn’t complete this transaction.");
 
 function WalletLookup({ d }: { d: native.NativeDeployment }) {
   const router = useRouter();
@@ -235,7 +235,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
           )}
         </p>
       )}
-      {query.error && <p role="alert">{rpcMessage(query.error, "Couldn’t check credit.")}</p>}
+      {query.error && <p role="alert">{readMessage(query.error, "Couldn’t check credit.")}</p>}
       {query.data?.action && (
         <p>This credit follows the Action’s terms. A third party can’t trigger a payout.{" "}
           <Link href={hrefFor(String(BigInt(owner)))}>View Action</Link>
@@ -422,7 +422,7 @@ export function Receipt({ id }: { id: bigint }) {
   });
   const nft = sharedViews(d) ? shared?.nft : source.data;
   const collection = useToken(nft?.collection ?? null, null);
-  if (!r) return <p className={s.notice}>{error ? rpcMessage(error, "Couldn’t read this receipt.") : "Reading receipt…"}</p>;
+  if (!r) return <p className={s.notice}>{error ? readMessage(error, "Couldn’t load this receipt.") : "Reading receipt…"}</p>;
 
   const claimed = r.supply > 0n;
   const canClaim = !claimed && account && isAddressEqual(account, r.holder);

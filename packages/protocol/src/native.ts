@@ -260,7 +260,7 @@ async function readTradeTerms(pub:PublicClient,d:NativeDeployment,action:Address
     const m=await pub.readContract({address:d.nftPolicy!.address,abi:nativeNftPolicyAbi,functionName:"market",blockNumber});
     if(m.toLowerCase()!==d.market.toLowerCase())throw new Error("NFT policy Market binding differs.");
   }
-  const deductions=payouts.map((p,i)=>({recipient:p.recipient,amount:p.amount,label:canonical?(i===0?"Native NFT fee":"Native NFT royalty"):"Policy deduction "+(i+1)})).filter(p=>p.amount!==0n);
+  const deductions=payouts.map((p,i)=>({recipient:p.recipient,amount:p.amount,label:canonical?(i===0?"Market fee":"Royalty"):"Policy deduction "+(i+1)})).filter(p=>p.amount!==0n);
   return {spec,deductions};
 }
 export async function nativeOrders(pub:PublicClient,d:NativeDeployment,id:bigint,side:"ask"|"bid",cursor=0n){
