@@ -8,11 +8,11 @@ export function Help() {
     <Hero><h1 className={s.title}>About Market</h1></Hero>
     <div className={styles.guide}>
       <h2>Why Market is</h2>
-      <p>On Ethereum, being allowed to do something usually comes with owning something else. Market separates the two. An Action is permission to make one specific contract call, and it can change hands any number of times before anyone uses it.</p>
-      <p>Say an artist lets one Action change an artwork’s background color once. You could buy that edit today, hold it for ten years, then sell it. The artwork looks exactly the same until someone uses it.</p>
-      <p>Each Action has its own address. The contract it calls decides what that address may do, and only the holder can use the Action. An Action can be used once or many times, have one unit or many, and expire or last indefinitely.</p>
-      <p>Contracts can use Market too. Other contracts can already see whether a CryptoPunk is for sale, read its price and buy it. Market works the same way for NFTs and Actions: a contract can read the terms, check what’s listed, and buy and use an Action in one transaction.</p>
-      <p>Market’s core contract can’t be changed and has no administrator. Anyone can create a new kind of Action without approval, and the contract it calls still decides what it allows.</p>
+      <p>Market makes permission tradable. An Action is permission to make one contract call, and it can change hands any number of times before anyone uses it.</p>
+      <p>An artist could let one Action change an artwork’s background color once. Buy it today, sell it in ten years. The artwork doesn’t change until someone uses it.</p>
+      <p>The contract being called decides what an Action may do. Only the holder can use it.</p>
+      <p>Other contracts can read listings, then buy and use an Action in one transaction, the way they can buy from the CryptoPunks market.</p>
+      <p>The core can’t be changed and has no administrator. Anyone can create a new kind of Action.</p>
       <h2>What Market is</h2>
       <p>Market is a marketplace on Ethereum for NFTs and Actions. An Action might mint a print, change a setting or withdraw fees. The creator decides the call when they make the Action, and it can’t be changed after. Each Action can be bought, sold, given away and used.</p>
       <h2>Buy an NFT</h2>
