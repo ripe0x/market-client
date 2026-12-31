@@ -1,7 +1,7 @@
 "use client";
 
 import { demo } from "@/lib/localDemo";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { native } from "@market/protocol";
 import {
   type Address, type Hex, ContractFunctionRevertedError, ContractFunctionZeroDataError,
@@ -37,13 +37,14 @@ export type Item = {
   bids: Order[];
 };
 export type Portfolio = {
+  received?: string;
   nfts: string;
   liveActions: string;
   escrowWei: string;
   releaseWei: string;
   lastWithdrawal: { to: Address; amount: string; tx: Hex; timestamp: string } | null;
 };
-type V1 = {
+export type V1 = {
   portfolio?: Portfolio;
   chainId: number;
   market: Address;
@@ -171,7 +172,7 @@ export const hrefFor = (id: string) => (BigInt(id) >= receiptStart ? "/receipt/"
 export const when = (n: string) =>
   BigInt(n) > 8640000000000n ? n + " Unix seconds" : new Date(Number(n) * 1000).toLocaleString();
 
-async function read<T>(d: native.NativeDeployment, path: string, signal: AbortSignal): Promise<T> {
+export async function read<T>(d: native.NativeDeployment, path: string, signal: AbortSignal): Promise<T> {
   const INDEXER_URL = marketIndex(d);
   if (!INDEXER_URL) throw new Error("Configure the V1 indexer to browse Market.");
   // A pending fetch also blocks React Query's next poll. Bound the body read as well.
@@ -227,8 +228,8 @@ export function useCollections(enabled = true) {
     staleTime: 20_000,
   });
 }
-export function useToken(collection: Address | null, id: string | null) {
-  return useQuery({
+export function tokenOptions(collection: Address | null, id: string | null) {
+  return queryOptions({
     queryKey: ["token", collection, id],
     enabled: !!collection,
     staleTime: 60_000,
@@ -241,4 +242,8 @@ export function useToken(collection: Address | null, id: string | null) {
       return (await response.json()) as { name?: string; image?: string };
     },
   });
+}
+
+export function useToken(collection: Address | null, id: string | null) {
+  return useQuery(tokenOptions(collection, id));
 }

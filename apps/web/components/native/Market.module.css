@@ -77,7 +77,7 @@
 }
 @media (min-width: 1121px) {
   .links {
-    min-width: 440px;
+    min-width: max-content;
     justify-content: flex-end;
     flex-wrap: nowrap;
   }

@@ -57,7 +57,10 @@ export function publicRpc(chainId: number, url: string | undefined,
               (e instanceof RpcRequestError && (e.status ?? 0) >= 500));
             if (!offline && !native.throttled(error)) throw error;
             backup.network = undefined;
-            backup.until = Date.now() + 15_000;
+            // A failed connection to Sepolia's only fallback must not
+            // suppress an immediate user retry. Keep rate-limit cooldowns.
+            backup.until = backups.length === 1 && offline && !native.throttled(error)
+              ? 0 : Date.now() + 15_000;
           }
         }
         primaryUntil = 0;

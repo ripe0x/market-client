@@ -23,16 +23,16 @@ export function paidAmount(
 }
 
 const labels: Record<string, string> = {
-  Created: "Action created",
-  AskSet: "Listing set",
+  Created: "Created",
+  AskSet: "Listed",
   AskRemoved: "Listing removed",
-  BidSet: "Offer set",
+  BidSet: "Offered",
   BidCanceled: "Offer canceled",
   Traded: "Sale",
-  Executed: "Action used",
+  Executed: "Used",
   ReceiptClaimed: "Receipt claimed",
   Credited: "Credit received",
-  Withdrawn: "Payout",
+  Withdrawn: "Withdrew",
 };
 
 export function activityLabel(row: { kind: string; from: Address; to: Address }) {

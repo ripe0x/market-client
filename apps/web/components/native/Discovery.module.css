@@ -104,3 +104,29 @@
     gap: var(--s-12);
   }
 }
+.entry { min-width: 0; }
+.manage, .directions {
+  display: flex;
+  gap: var(--s-16);
+  flex-wrap: wrap;
+  padding: var(--s-16) var(--gutter);
+  font-size: var(--t-small);
+  border-bottom: 1px solid var(--line);
+}
+.entry:has(.manage) .row { border-bottom: none; padding-bottom: 0; }
+.entry .card + .manage { padding-inline: 0; }
+.directions a:not([aria-current]) { color: var(--ink-2); }
+.directions [aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+.portfolio { padding: var(--s-24) var(--gutter); border-bottom: 1px solid var(--line); }
+.portfolio > div { font-size: clamp(var(--t-title), 6.5vw, var(--t-section)); gap: var(--s-16); }
+.guide { max-width: 72ch; margin: var(--s-32) var(--gutter); line-height: 1.55; }
+.guide h2 { font-weight: 600; margin-top: var(--s-24); }
+.guide p { margin-block: var(--s-12); color: var(--ink-2); }
+.guide a { color: var(--ink); text-decoration: underline; }
+@media (max-width: 767px) {
+  .hero.hero > div { font-size: clamp(var(--t-title), 6vw, var(--t-figure)); gap: var(--s-12); flex-wrap: nowrap; }
+  .portfolio > div { gap: var(--s-12); }
+}
+
+.portfolio a:not([aria-current]) { color: var(--ink-3); }
+.portfolio a:hover { color: var(--ink-2); }

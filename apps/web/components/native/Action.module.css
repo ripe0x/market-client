@@ -90,19 +90,9 @@
 .content {
   margin-top: var(--s-20);
 }
-.intro {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-16);
-  align-items: flex-start;
-}
 .intro h1 {
   margin-top: var(--s-8);
 }
-.thumbnail {
-  flex: 0 0 64px;
-}
-.thumbnail:empty,
 .list:empty {
   display: none;
 }

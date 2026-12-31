@@ -5,7 +5,7 @@ import { rehearsal } from "@/lib/mainnet";
 import { useSearchParams } from "next/navigation";
 import { demo } from "@/lib/localDemo";
 import Link, { MarketContext, useDeployment } from "./MarketLink";
-import { isV110, marketPath, marketRoute } from "@/lib/marketRelease";
+import { isV110, marketRoute } from "@/lib/marketRelease";
 import dynamic from "next/dynamic";
 import { CHAIN_ID } from "@/lib/env";
 import { useAccount } from "wagmi";
@@ -14,7 +14,8 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button, Hero } from "@/components/ui";
 import { Detail } from "./Detail";
 import { Sell } from "./Sell";
-import { Create } from "./Create";
+import { SearchResults } from "./SearchResults";
+import { Help } from "./Help";
 import { Browse, Collections, Token } from "./Browse";
 import { NativeFrame } from "./NativeFrame";
 import { Receipt } from "./Account";
@@ -29,7 +30,8 @@ function Screen({ path }: { path: string[] }) {
   const { address } = useAccount();
   const d = useDeployment();
   const { openConnectModal } = useConnectModal();
-  const search = useSearchParams().get("name")?.trim();
+  const params = useSearchParams();
+  const search = params.get("name")?.trim();
   const [route = "", key = "", token = ""] = path;
   if (rehearsal && ["sell", "yours", "positions"].includes(route))
     return <p className={s.notice}>This fork is read only. <Link href="/actions">Browse Actions</Link></p>;
@@ -63,24 +65,11 @@ function Screen({ path }: { path: string[] }) {
             <p className={s.notice}>Connect to see your Actions, manage offers and withdraw proceeds.</p>
           </>
         );
-      case "create":
-        return (
-          <div className="gutter">
-            <Create />
-          </div>
-        );
-      case "sell":
-        return (
-          <div className={s.sell}>
-            <Sell />
-          </div>
-        );
-      case "faq":
-        return (
-          <div className={s.notice}>
-            <Link href="/docs">How Market works</Link>
-          </div>
-        );
+      case "create": return <Sell create />;
+      case "sell": return <Sell />;
+      case "help":
+      case "faq": return <Help />;
+      case "search": return <SearchResults key={params.get("q")} query={params.get("q")?.trim() ?? ""} />;
     }
   }
   if (path.length === 2 && /^\d{1,78}$/.test(key)) {
@@ -97,20 +86,7 @@ function Screen({ path }: { path: string[] }) {
     if (path.length === 2) {
       if (route === "a") return <Browse section="account" owner={key} />;
       if (route === "c") return <Browse section="collection" collection={key} />;
-      if (route === "lookup")
-        return (
-          <>
-            <Hero>
-              <h1 className={s.title}>Find address</h1>
-            </Hero>
-            <p className={s.notice}>{key}</p>
-            <div className={"gutter " + s.actions}>
-              <Button href={marketPath(d, "/a/" + key)}>Account</Button>
-              <Button href={marketPath(d, "/c/" + key)}>NFT collection</Button>
-              <Button href={marketPath(d, "/action/" + BigInt(key))}>Action contract</Button>
-            </div>
-          </>
-        );
+      if (route === "lookup") return <SearchResults query={key} />;
     }
     if (path.length === 3 && route === "c" && /^\d{1,78}$/.test(token) && BigInt(token) <= maxUint256)
       return <Token collection={key} tokenId={String(BigInt(token))} />;
@@ -139,7 +115,7 @@ export function Market({ path }: { path: string[] }) {
           Market unavailable. {error}
         </p>
       ) : (
-        <Screen key={(path[0] === "create" || path[0] === "action" ? "" : address) + ":" + path.join("/")} path={path} />
+        <Screen key={(["create","action","sell","c"].includes(path[0] ?? "") ? "" : address) + ":" + path.join("/")} path={path} />
       )}
     </NativeFrame>
     </MarketContext.Provider>

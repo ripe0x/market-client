@@ -186,3 +186,25 @@
   padding-block: var(--s-8);
 }
 .options[open] summary { margin-bottom: var(--s-12); }
+
+.hero {
+  border-bottom: 1px solid var(--line);
+}
+.tabs.tabs {
+  font-size: min(var(--t-display), 6vw);
+  gap: min(var(--s-40), 4vw);
+}
+.tabs a:not([aria-current]) {
+  color: var(--ink-3);
+}
+.tabs a:not([aria-current]):is(:hover, :focus-visible) {
+  color: var(--ink-2);
+}
+@media (max-width: 767px) {
+  .tabs.tabs {
+    font-size: min(var(--t-figure), 6.4vw);
+    gap: var(--s-12);
+  }
+}
+
+.refresh { margin-top: var(--s-16); }

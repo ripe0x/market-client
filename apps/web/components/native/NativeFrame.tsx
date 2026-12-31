@@ -11,14 +11,12 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { isAddress, zeroAddress, maxUint256 } from "viem";
 import { Button, Logo } from "@/components/ui";
 import { CHAIN_ID } from "@/lib/env";
-import { short, hrefFor } from "./data";
+import { short, hrefFor, receiptStart } from "./data";
 import field from "@/components/chrome/SearchField.module.css";
 import s from "./Market.module.css";
 
 const links = [
   ["Sell", "/sell"],
-  ["Create Action", "/create"],
-  ["Collections", "/collections"],
   ["Activity", "/activity"],
   ["Yours", "/yours"],
 ] as const;
@@ -39,7 +37,6 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
   }, [expanded]);
   const router = useRouter();
   const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
-  const byName = d && isV110(d);
   const go = (href: string) => {
     setError("");
     onNavigate();
@@ -53,18 +50,23 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
       onSubmit={(e) => {
         e.preventDefault();
         const query = String(new FormData(e.currentTarget).get("query")).trim();
-        if (/^\d{1,78}$/.test(query) && BigInt(query) > 0n && BigInt(query) <= maxUint256)
-          return go(hrefFor(query));
+        if (!query || query.length > 128 || query.includes("\0"))
+          return setError("Enter a name, number or address up to 128 characters.");
+        if (/^\d+$/.test(query)) {
+          const id = BigInt(query);
+          if (id > maxUint256) return setError("This number is too large.");
+          if (id >= receiptStart) return go(hrefFor(String(id)));
+        }
         const parts = query.split(/[\s/#:]+/);
         const [address, id] = parts;
-        if (address && isAddress(address) && address !== zeroAddress) {
-          if (parts.length === 1) return go("/lookup/" + address);
-          if (parts.length === 2 && id && /^\d{1,78}$/.test(id) && BigInt(id) <= maxUint256)
-            return go("/c/" + address + "/" + id);
+        if (/^0x/i.test(query)) {
+          if (!address || !isAddress(address) || address === zeroAddress)
+            return setError("Check the address.");
+          if (parts.length === 2 && id && /^\d+$/.test(id) && BigInt(id) <= maxUint256)
+            return go("/c/" + address + "/" + BigInt(id));
+          if (parts.length !== 1) return setError("Enter an address or a collection address and NFT number.");
         }
-        if (byName && query && query.length <= 128 && !/^(?:0x|[0-9]+$)/i.test(query))
-          return go("/actions?name=" + encodeURIComponent(query));
-        setError(byName ? "Use an Action name, ID, address or collection address #NFT." : "Use a numeric ID, address or collection address #NFT.");
+        go("/search?q=" + encodeURIComponent(query));
       }}
     >
       <input
@@ -76,7 +78,7 @@ function Search({ expanded, onNavigate }: { expanded: boolean; onNavigate: () =>
         aria-invalid={!!error}
         aria-describedby={error ? "search-error" : undefined}
         aria-label="Find an Action, receipt, wallet or NFT"
-        placeholder={byName ? "Action name, ID or address" : "ID, address or NFT"}
+        placeholder="Search"
         onChange={() => setError("")}
       />
       <button type="submit" aria-label="Find">
@@ -199,6 +201,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       )}
       <main className="page">{children}</main>
       <footer className={s.bottom}>
+        {!docsOnly && <Link href="/help">How it works</Link>}
         <Link href="/docs">Market docs</Link>
         {!docsOnly && (
           <>

@@ -2,7 +2,7 @@
 
 import { rehearsal } from "@/lib/mainnet";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseAbi, parseEventLogs, zeroAddress } from "viem";
 import { native } from "@market/protocol";
 import { Button } from "@/components/ui";
@@ -11,6 +11,7 @@ import { useAccount } from "wagmi";
 import { marketPath } from "@/lib/marketRelease";
 import { declaration, supported } from "@/lib/actionInterface";
 import { FunctionPicker, type Draft } from "./FunctionPicker";
+import { ShareListing } from "./ShareListing";
 import { DraftCall } from "./ActionCall";
 import { buildTerms, emptyCreation, Invocation } from "@/app/native-preview/Invocation";
 import { rpcMessage } from "@/lib/rpcError";
@@ -42,7 +43,8 @@ export function Create() {
   const [draft, change] = useState<Draft>({ ...emptyCreation, abi: "" });
   const [holder, setOwner] = useState<string>();
   const [surplus, setSurplus] = useState<string>();
-  const owner = holder ?? account ?? "";
+  const [listing, setListing] = useState(true);
+  const owner = (listing ? account : holder ?? account) ?? "";
   const form = { ...draft, surplus: surplus ?? account ?? "" };
   const [raw, setRaw] = useState(false);
   const [json, setJson] = useState("");
@@ -53,7 +55,6 @@ export function Create() {
   const deadlineSeconds = deadline ? new Date(deadline).getTime() / 1000 : 0;
   const deadlineUTC = Number.isFinite(deadlineSeconds) ? BigInt(Math.floor(deadlineSeconds)) : undefined;
   const [consumable, setConsumable] = useState(true);
-  const [listing, setListing] = useState(false);
   const otherHolder = !!account && owner.trim().toLowerCase() !== account.toLowerCase();
   const [price, setPrice] = useState("");
   const [ack, setAck] = useState(false);
@@ -64,6 +65,13 @@ export function Create() {
   const issuingToSelf = issue && issue.op.owner.toLowerCase() === issue.account.toLowerCase();
   const [created, setCreated] = useState<{ id?: bigint }>();
   const busy = loading || pending;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (issue || created) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "start" });
+    }
+  }, [issue, created]);
   if (review && !issue) setIssue(undefined);
 
   async function prepare() {
@@ -90,10 +98,10 @@ export function Create() {
           "The contract code differs from the selected ABI. Check the target and choose the function again.",
         );
       if (listing && spec.policy !== zeroAddress)
-        throw new Error("Create first and read the policy deductions before listing.");
+        throw new Error("Choose Create without listing under Advanced settings. Review policy deductions before you list.");
       const floor = listing ? amount(price) : 0n;
       if (listing && !floor)
-        throw new Error("Use a positive price or create first to review a zero-minimum listing separately.");
+        throw new Error("Enter a price above zero or choose Create without listing under Advanced settings.");
       const op: Issue["op"] = {
         kind: listing ? "createAndAsk" : "create",
         text,
@@ -127,7 +135,7 @@ export function Create() {
     try {
       const receipt = await ctx.run(
         () => native.planNativeOperation(pub, d, account, issue.op),
-        "Create Action",
+        issue.op.kind === "createAndAsk" ? "List Action" : "Create Action",
       );
       const logs = parseEventLogs({ abi: eventAbi, eventName: "Created", logs: receipt.logs });
       const created = logs.find(
@@ -145,39 +153,37 @@ export function Create() {
   const editing = !issue && !created;
   return (
     <section className={styles.editor + (editing ? " " + styles.composer : "")}>
-      <header className={styles.heading}>
-        <h1>Create an Action</h1>
-        {editing && raw && (
-          <Button variant="text" disabled={busy} onClick={() => {
-            setRaw(false);
-            setError("");
-          }}>
-            Use function builder
-          </Button>
-        )}
-      </header>
       {created ? (
         <>
-          <p role="status">Transaction confirmed. Verify the terms before granting the Action permission.</p>
-          {created.id && (
-            <dl className={styles.list}>
-              <dt>Action address</dt>
-              <dd>{native.actionAddress(created.id)}</dd>
-            </dl>
+          <h1 ref={heading} tabIndex={-1}>{!created.id ? "Transaction confirmed" : listing ? "Action listed" : "Action created"}</h1>
+          {created.id ? (
+            <>
+              <p>{!listing && "Unlisted. "}Verify the terms before granting permissions or transferring assets.</p>
+              <dl className={styles.list}>
+                <dt>Action address</dt>
+                <dd>{native.actionAddress(created.id)}</dd>
+              </dl>
+              <div className={styles.actions}>
+                <Button size="medium" href={marketPath(ctx.d, "/action/" + String(created.id))}>
+                  {listing ? "View listing" : "View Action"}
+                </Button>
+                {listing && <ShareListing id={created.id} />}
+              </div>
+            </>
+          ) : (
+            <p>Couldn’t identify the Action. Check <a href={marketPath(ctx.d, "/yours")}>Yours</a> before trying again.</p>
           )}
-          <Button size="medium" href={marketPath(ctx.d, created.id ? "/action/" + String(created.id) : "/yours")}>
-            {created.id ? "View Action" : "View yours"}
-          </Button>
         </>
       ) : issue ? (
         <>
-          <h2>Review permanent terms</h2>
+          <h1 ref={heading} tabIndex={-1}>{listing ? "Review listing" : "Review Action"}</h1>
           {issue.op.text && (
             <div className={styles.issuerText}>
               <strong><bdi>{issue.op.text.name}</bdi></strong>
               {issue.op.text.description && <p dir="auto">{issue.op.text.description}</p>}
             </div>
           )}
+          <p>The contract call, usage terms and any published text are permanent.</p>
           <Invocation spec={issue.op.spec} signature={raw ? "" : form.signature} />
           <dl className={styles.list}>
             <dt>{listing ? "Issuer, holder and seller" : issuingToSelf ? "Issuer and holder" : "Issuer"}</dt>
@@ -188,9 +194,9 @@ export function Create() {
                 <dd>{issue.op.owner}</dd>
               </>
             )}
-            <dt>Supply</dt>
+            <dt>Quantity</dt>
             <dd>{String(issue.op.spec.supply)} {issue.op.spec.consumable ? "single-use" : "reusable"} · Up to {String(issue.op.spec.maxUnits)} per call</dd>
-            <dt>Use cost</dt>
+            <dt>Cost to use</dt>
             <dd>{eth(issue.op.spec.valuePerUnit)} per unit</dd>
             <dt>Expires</dt>
             <dd>{issue.op.spec.deadline ? <Deadline deadline={issue.op.spec.deadline} /> : "Never"}</dd>
@@ -206,6 +212,8 @@ export function Create() {
               <>
                 <dt>Listing</dt>
                 <dd>All units at {eth(issue.op.price)} each. Minimum {eth(issue.op.minNet)} each.</dd>
+                <dt>Buy and use</dt>
+                <dd>{eth(issue.op.price + issue.op.spec.valuePerUnit)} per unit before gas</dd>
                 <dt>Seller proceeds</dt>
                 <dd>{eth(issue.op.spec.supply * issue.op.price)} if all sell. No deductions.</dd>
               </>
@@ -225,6 +233,9 @@ export function Create() {
               <dd>{String(issue.gas)}</dd>
             </dl>
           </details>
+          {listing && (
+            <p>All units will be on sale immediately. Listing doesn’t grant the Action permissions or transfer assets to it.</p>
+          )}
           {!issuingToSelf && (
             <p className={styles.hint}>
               This address gets every unit. You can’t take them back as issuer.
@@ -260,15 +271,53 @@ export function Create() {
               busy={busy}
               onClick={create}
             >
-              Create Action
+              {listing ? "List Action" : "Create Action"}
             </Button>
           </div>
         </>
       ) : (
         <div className={styles.workspace} onChangeCapture={error ? () => setError("") : undefined}>
           <div className={styles.stack}>
+            {canName.data && (
+              <div className={styles.group}>
+                <h2>{listing ? "What can the buyer do?" : "What can the holder do?"}</h2>
+                <p className={styles.hint}>Optional. This text stays onchain and can’t be edited.</p>
+                <label>
+                  Action name
+                  <input
+                    dir="auto"
+                    value={name}
+                    disabled={busy}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Print one for a friend"
+                  />
+                  {name && <span>{native.textBytes(name)} / {native.actionTextLimits.name} bytes</span>}
+                </label>
+                <label>
+                  Description
+                  <textarea
+                    dir="auto"
+                    rows={2}
+                    className={styles.prose}
+                    value={description}
+                    disabled={busy}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="What happens on use? Who receives what?"
+                  />
+                  {description && <span>{native.textBytes(description)} / {native.actionTextLimits.description} bytes</span>}
+                </label>
+              </div>
+            )}
             <div className={styles.group}>
               <h2>{raw ? "Specification" : "Contract"}</h2>
+              {raw && (
+                <Button variant="text" disabled={busy} onClick={() => {
+                  setRaw(false);
+                  setError("");
+                }}>
+                  Use function builder
+                </Button>
+              )}
               {raw ? (
                 <>
                   <label>
@@ -290,42 +339,24 @@ export function Create() {
                 }} />
               )}
             </div>
-            {canName.data && (
-              <div className={styles.group}>
-                <h2>Name and description</h2>
-                <p className={styles.hint}>Optional. This text stays onchain and can’t be edited.</p>
+            <div className={styles.group}>
+              <h2>{listing ? "Pricing" : "Create without listing"}</h2>
+              {listing && (
                 <label>
-                  Action name
+                  Price per unit (ETH)
                   <input
-                    dir="auto"
-                    value={name}
                     disabled={busy}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="What can the holder do?"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
                   />
-                  {name && <span>{native.textBytes(name)} / {native.actionTextLimits.name} bytes</span>}
                 </label>
-                <label>
-                  Description
-                  <textarea
-                    dir="auto"
-                    rows={2}
-                    className={styles.prose}
-                    value={description}
-                    disabled={busy}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="What happens on use? Who receives what?"
-                  />
-                  {description && <span>{native.textBytes(description)} / {native.actionTextLimits.description} bytes</span>}
-                </label>
-              </div>
-            )}
-            {!raw && (
-              <div className={styles.group}>
-                <h2>Use</h2>
+              )}
+              {!raw && (
                 <div className={styles.fields}>
                   <label>
-                    Supply
+                    Quantity
                     <input
                       disabled={busy}
                       inputMode="numeric"
@@ -334,27 +365,7 @@ export function Create() {
                     />
                   </label>
                   <label>
-                    Maximum per call
-                    <input
-                      disabled={busy}
-                      inputMode="numeric"
-                      value={limit}
-                      onChange={(e) => setLimit(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Unit behavior
-                    <select
-                      disabled={busy}
-                      value={consumable ? "once" : "repeat"}
-                      onChange={(e) => setConsumable(e.target.value === "once")}
-                    >
-                      <option value="once">Consume on use</option>
-                      <option value="repeat">Reusable</option>
-                    </select>
-                  </label>
-                  <label>
-                    Cost per unit used (ETH)
+                    Cost to use per unit (ETH)
                     <input
                       disabled={busy}
                       inputMode="decimal"
@@ -363,94 +374,101 @@ export function Create() {
                     />
                   </label>
                 </div>
-                <details className={styles.disclosure}>
-                  <summary>Set expiry</summary>
-                  <label>
-                    Expiry (optional, local time)
-                    <input
-                      disabled={busy}
-                      type="datetime-local"
-                      value={deadline}
-                      onChange={(e) => setDeadline(e.target.value)}
-                    />
-                  </label>
-                </details>
-                {deadline && (
-                  <p className={styles.hint}>
-                    {deadlineUTC && deadlineUTC > 0n ? <Deadline deadline={deadlineUTC} /> : "Check the expiry date."}
-                  </p>
-                )}
-              </div>
-            )}
-            <div className={styles.group}>
-              <h2>Ownership</h2>
-              <label>
-                Initial holder
-                <input
-                  placeholder="Your wallet"
-                  value={owner}
-                  onChange={(e) => setOwner(e.target.value)}
-                  disabled={busy}
-                />
-              </label>
-              <p className={styles.hint}>
-                {otherHolder
-                  ? "This wallet gets every unit. As issuer, you can’t take them back."
-                  : "Keep the units in your wallet to list them now."}
-              </p>
-              {!raw && (
-                <details className={styles.disclosure}>
-                  <summary>Surplus recipient · {surplus === undefined ? "Your wallet" : form.surplus || "Enter an address"}</summary>
-                  <label>
-                    Surplus recipient
-                    <input
-                      placeholder="Your wallet"
-                      value={form.surplus}
-                      onChange={(e) => setSurplus(e.target.value)}
-                      disabled={busy}
-                    />
-                  </label>
-                </details>
               )}
-              <label className={styles.check}>
-                <input
-                  type="checkbox"
-                  disabled={busy || (otherHolder && !listing)}
-                  checked={listing}
-                  onChange={(e) => setListing(e.target.checked)}
-                />
-                List all units at creation
-              </label>
-              {listing && otherHolder && <p role="alert">Only list for your own wallet. Uncheck the listing to issue to another holder.</p>}
-              {listing && (
-                <label>
-                  Price per unit (ETH)
+              <details className={styles.disclosure}>
+                <summary>Advanced settings · {listing ? "Set up before listing" : "Listing and ownership"}</summary>
+                <label className={styles.check}>
                   <input
+                    type="checkbox"
                     disabled={busy}
-                    inputMode="decimal"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
+                    checked={!listing}
+                    onChange={(e) => {
+                      setOwner(undefined);
+                      setListing(!e.target.checked);
+                    }}
                   />
+                  Create without listing
                 </label>
-              )}
+                {!listing && !otherHolder && (
+                  <p className={styles.hint}>Set up assets and permissions first, then list from Your Actions.</p>
+                )}
+                {!listing && (
+                  <>
+                    <label>
+                      Initial holder
+                      <input
+                        placeholder="Your wallet"
+                        value={owner}
+                        onChange={(e) => setOwner(e.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                    {otherHolder && <p>This wallet gets every unit. You can’t take them back or list them.</p>}
+                  </>
+                )}
+                {!raw && (
+                  <>
+                    <div className={styles.fields}>
+                      <label>
+                        Maximum per call
+                        <input
+                          disabled={busy}
+                          inputMode="numeric"
+                          value={limit}
+                          onChange={(e) => setLimit(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Usage
+                        <select
+                          disabled={busy}
+                          value={consumable ? "once" : "repeat"}
+                          onChange={(e) => setConsumable(e.target.value === "once")}
+                        >
+                          <option value="once">Single use</option>
+                          <option value="repeat">Reusable</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label>
+                      Expiry (optional, local time)
+                      <input
+                        disabled={busy}
+                        type="datetime-local"
+                        value={deadline}
+                        onChange={(e) => setDeadline(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Surplus recipient
+                      <input
+                        placeholder="Your wallet"
+                        value={form.surplus}
+                        onChange={(e) => setSurplus(e.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                  </>
+                )}
+              </details>
             </div>
           </div>
           <aside className={styles.preview}>
             <h2>Preview</h2>
             {name && native.textBytes(name) <= native.actionTextLimits.name && <strong><bdi>{name}</bdi></strong>}
             {raw ? (
-              <p>Build the terms to inspect the complete call.</p>
+              <p>Review to inspect the complete call.</p>
             ) : (
               <>
                 <DraftCall form={form} />
                 <dl className={styles.list}>
-                  <dt>Supply</dt>
+                  <dt>Quantity</dt>
                   <dd>
-                    {supply || "—"} {consumable ? "consumable" : "reusable"}
+                    {supply || "—"} {consumable ? "single-use" : "reusable"}
                   </dd>
                   <dt>Per call</dt>
                   <dd>Up to {limit || "—"}</dd>
-                  <dt>Use cost</dt>
+                  <dt>Cost to use</dt>
                   <dd>{cost || "—"} ETH per unit</dd>
                   {deadline && (
                     <>
@@ -469,9 +487,8 @@ export function Create() {
               </>
             )}
             <p className={styles.hint}>
-              The Action calls from its own address. Check the terms before giving it permission.
+              The Action calls from its own address. {listing && "If it needs permissions or assets first, choose Create without listing under Advanced settings."}
             </p>
-            {listing && !otherHolder && <p>Any buyer can use the Action as soon as it has permission.</p>}
             {rehearsal ? <p>This fork is read only.</p> : !account ? (
               <Button size="medium" onClick={openConnectModal}>
                 Connect wallet to review
@@ -487,13 +504,10 @@ export function Create() {
                 }
                 onClick={prepare}
               >
-                Build terms
+                {listing ? "Review listing" : "Review Action"}
               </Button>
             )}
             {error && <p role="alert">{error}</p>}
-            <p className={styles.hint}>
-              For NFT custody, <a href={marketPath(ctx.d, "/sell")}>list an NFT</a>.
-            </p>
           </aside>
         </div>
       )}

@@ -8,7 +8,12 @@ import { formatEther, getAddress, isAddress, type Address } from "viem";
 import { native, shortAddress } from "@market/protocol";
 import { OrderFrame } from "@/components/order";
 import { ConnectWallet } from "@/components/screens/ConnectWallet";
-import { Button, TokenMedia } from "@/components/ui";
+import { Button, GiantTabs, Hero, TokenMedia } from "@/components/ui";
+import { marketPath } from "@/lib/marketRelease";
+import { Browse } from "./Browse";
+import { Create } from "./Create";
+import { ShareListing } from "./ShareListing";
+import marketStyles from "./Market.module.css";
 import { useCollections } from "./data";
 import { holdingCollections } from "@/lib/env";
 import { rpcMessage } from "@/lib/rpcError";
@@ -68,26 +73,50 @@ function useHoldings(account: Address, deployment: native.NativeDeployment) {
   });
 }
 
-export function Sell() {
+export function Sell({ create = false }: { create?: boolean }) {
   return (
-    <Suspense fallback={<p>Loading your wallet…</p>}>
-      <Wallet />
+    <Suspense fallback={<p>Loading…</p>}>
+      <Wallet create={create} />
     </Suspense>
   );
 }
 
-function Wallet() {
+function Wallet({ create }: { create: boolean }) {
   const params = useSearchParams();
   const market = useMarket();
-  if (!market.account) return <ConnectWallet to="list an NFT" />;
+  const { d, account } = market;
+  const tab = create ? "new" : params.get("tab");
+  const actions = tab === "actions";
+  const compose = tab === "new";
   return (
-    <Listing
-      key={[market.d.chainId, market.d.market, market.account, params].join(":")}
-      market={market}
-      account={market.account}
-      collectionHint={params.get("nft") ?? ""}
-      initial={parseSelection(params.get("nft") ?? "", params.get("id") ?? "")}
-    />
+    <>
+      <Hero className={styles.hero}>
+        <nav aria-label="Sell">
+          <GiantTabs className={styles.tabs} tabs={[
+            { label: "Your NFTs", href: marketPath(d, "/sell"), active: !actions && !compose },
+            { label: "Your Actions", href: marketPath(d, "/sell?tab=actions"), active: actions },
+            { label: "New Action", href: marketPath(d, "/sell?tab=new"), active: compose },
+          ]} />
+        </nav>
+      </Hero>
+      {compose ? (
+        <div className="gutter"><Create /></div>
+      ) : !account ? (
+        <ConnectWallet to={actions ? "list an Action you own" : "select NFTs to sell"} />
+      ) : actions ? (
+        <Browse section="account" owner={account} selling />
+      ) : (
+        <div className={marketStyles.sell}>
+          <Listing
+            key={[d.chainId, d.market, account, params].join(":")}
+            market={market}
+            account={account}
+            collectionHint={params.get("nft") ?? ""}
+            initial={parseSelection(params.get("nft") ?? "", params.get("id") ?? "")}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -236,7 +265,7 @@ function Listing({
     <div className={showOrder ? form.layout : styles.picker}>
       <section className={showOrder ? form.left + " " + styles.afterSelection : undefined}>
         <div className={form.walletHead}>
-          {showOrder ? <strong>Your NFTs</strong> : <h1 className={styles.heading}>Sell NFTs</h1>}
+          <h1 className={styles.heading}>Select NFTs to sell</h1>
           {!!chosen.length && <span className={form.muted}>{chosen.length} selected</span>}
         </div>
         {holdings.isError && !holdings.isFetchNextPageError && (
@@ -282,7 +311,7 @@ function Listing({
             </Button>
           </div>
         )}
-        <details className={styles.manualOptions} open={!initial}>
+        <details className={styles.manualOptions} open={!!collectionHint && !initial}>
           <summary>Enter NFT manually</summary>
           <form
             className={styles.manual}
@@ -356,10 +385,12 @@ function Listing({
                     }}
                   />
                 </label>
-                <p className={form.copy}>
-                  The listing helper moves each NFT into an Action. You hold the Action until it sells. Canceling only removes the price.
-                  To get an NFT back, open the Action in <Link className={styles.link} href="/yours">Yours</Link> and choose Take delivery.
-                </p>
+                {!!remaining.length && (
+                  <p className={form.copy}>
+                    Each NFT moves into an Action you control until it sells. Removing the listing leaves it there.
+                    To retrieve it while listed, choose Return NFT to wallet in <Link className={styles.link} href="/yours">Yours</Link>.
+                  </p>
+                )}
               </>
             )}
             {remaining.map((row) => {
@@ -436,6 +467,7 @@ function Listing({
             {Object.entries(listed).map(([key, id]) => (
               <div key={key} className={styles.quote}>
                 <strong>Listed #{key.split(":")[1]} · {shortAddress(getAddress(key.split(":")[0]!))}</strong>
+                <ShareListing id={id} />
                 <Link className={styles.link} href={"/action/" + id}>
                   View listing
                 </Link>
@@ -479,6 +511,7 @@ function Listing({
               <Button
                 block
                 size="medium"
+                className={remaining.length ? styles.refresh : undefined}
                 variant={remaining.length ? "text" : "primary"}
                 disabled={busy || !price}
                 onClick={review}

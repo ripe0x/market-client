@@ -36,6 +36,13 @@ type Kind =
   | "transfer"
   | "sweepSurplus";
 export type Selection = { kind: Kind; title: string; maker?: Address; order?: native.NativeOrder };
+export type TradeDraft = {
+  qty: string;
+  price: string;
+  recipient: string;
+  number: string;
+  units: string;
+};
 export type Context = ReturnType<typeof useMarket>;
 type Review = {
   proceedsBlock?: bigint;
@@ -108,7 +115,7 @@ export function Terms({ spec }: { spec: native.NativeSpec }) {
       <dt>Target hash</dt>
       <dd>{spec.targetHash}</dd>
       <dt>Use</dt>
-      <dd>{spec.consumable ? "Consumable" : "Reusable"}</dd>
+      <dd>{spec.consumable ? "Single use" : "Reusable"}</dd>
       <dt>Initial supply</dt>
       <dd>{String(spec.supply)}</dd>
       <dt>Maximum per call</dt>
@@ -141,21 +148,27 @@ export function Trade({
   selected,
   nftId,
   signature,
+  draft,
+  onDraft,
+  onConnect,
   onBack,
   onDone,
 }: {
   ctx: Context;
   role?: FeeRole;
   availableCredit?: bigint;
-  info: native.NativeInspection & { clockOffset?: number };
+  info: Awaited<ReturnType<typeof import("./readViews").readDetail>>;
   selected: Selection;
   nftId?: bigint;
   signature: string;
+  draft?: TradeDraft;
+  onDraft: (draft: TradeDraft) => void;
+  onConnect: () => void;
   onBack: () => void;
   onDone: (msg: string, receiptId?: bigint) => void;
 }) {
   const { pub, d, pending } = ctx;
-  const account = ctx.account!;
+  const account = ctx.account;
   const { id, spec, action } = info;
   const { kind, title, maker, order } = selected;
   const buying = kind === "buy" || kind === "useOnBuy";
@@ -163,9 +176,9 @@ export function Trade({
   const pricing = kind === "ask" || kind === "bid" || kind === "replaceBid";
   const partial = buying || kind === "sell";
   const showAmount = partial || pricing || kind === "use" || kind === "transfer";
-  const [qty, setQty] = useState(pricing && order?.orderId ? String(order.quantity) : "1");
-  const [price, setPrice] = useState(pricing && order?.orderId ? formatEther(order.price) : "");
-  const [recipient, setRecipient] = useState(kind === "transfer" ? "" : account.toString());
+  const [qty, setQty] = useState(draft?.qty ?? (pricing && order?.orderId ? String(order.quantity) : "1"));
+  const [price, setPrice] = useState(draft?.price ?? (pricing && order?.orderId ? formatEther(order.price) : ""));
+  const [recipient, setRecipient] = useState(kind === "transfer" ? "" : draft?.recipient || account || "");
   const changingFee = using && role?.name === "Rate";
   const acquiring = buying || kind === "bid" || kind === "replaceBid";
   const withdraw = using && availableCredit !== undefined;
@@ -176,6 +189,7 @@ export function Trade({
     : String(spec.minNumber) + " to " + String(spec.maxNumber);
   const query = useSearchParams();
   const [number, setNumber] = useState(() => {
+    if (draft) return draft.number;
     if (withdraw || changingFee) return "";
     if (spec.minNumber === spec.maxNumber) return String(spec.minNumber);
     // An untrusted link can suggest one editable integer. Never select or submit a trade.
@@ -190,7 +204,10 @@ export function Trade({
       return "";
     }
   });
-  const [units, setUnits] = useState("1");
+  const [units, setUnits] = useState(draft?.units ?? "1");
+  useEffect(() => {
+    if (!account) onDraft({ qty, price, recipient, number, units });
+  }, [account, onDraft, qty, price, recipient, number, units]);
   const [floor, setFloor] = useState("");
   const [review, setReview] = useState<Review>();
   const [ack, setAck] = useState(false);
@@ -204,6 +221,7 @@ export function Trade({
   const needsAcknowledgment = expiringPurchase || zeroRedemption || review?.minimum === 0n;
 
   async function prepare(until: bigint): Promise<Omit<Review, "gas" | "simulationBlock">> {
+    if (!account) throw new Error("Connect your wallet to review.");
     const quantity = native.uintText(qty);
     native.positive(quantity);
     const operation = (op: native.NativeOperation) => native.planNativeOperation(pub, d, account, op);
@@ -340,6 +358,10 @@ export function Trade({
 
   async function submit() {
     if (busy) return;
+    if (!account) {
+      onConnect();
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -372,7 +394,19 @@ export function Trade({
         }
         return plan;
       }, title);
-      let msg = "Transaction confirmed.";
+      let msg = {
+        buy: nftId !== undefined ? "Purchase confirmed. Collect the NFT when ready." : "Action purchased.",
+        useOnBuy: nftId !== undefined ? "Purchase confirmed." : "Purchased and used.",
+        use: nftId !== undefined || role ? "Transaction confirmed." : "Action used.",
+        ask: order?.orderId ? "Listing updated." : "Listed for sale.",
+        bid: "Offer submitted.",
+        replaceBid: "Offer updated.",
+        sell: "Offer accepted. Check your proceeds in Yours.",
+        cancelAsk: "Listing removed.",
+        cancelBid: "Offer canceled. The remaining ETH is available to withdraw in Yours.",
+        transfer: "Transfer confirmed.",
+        sweepSurplus: "Surplus sent.",
+      }[kind];
       if (using && nftId !== undefined) {
         const owner = await pub
           .readContract({
@@ -389,7 +423,7 @@ export function Trade({
             : " NFT ownership could not be confirmed. Check the collection.";
       }
       if (kind === "cancelAsk" && nftId !== undefined)
-        msg += " The NFT remains with the Action. Take delivery to retrieve it.";
+        msg += " Collect the NFT to return it to your wallet.";
       if (using && role) {
         const confirmed = parseEventLogs({ abi: feeAbi, logs: receipt.logs }).some((log) => {
           if (log.address.toLowerCase() !== spec.target.toLowerCase()) return false;
@@ -464,7 +498,7 @@ export function Trade({
   const cost = unitCount * spec.valuePerUnit;
   const canQuote = (buying || using) && (!buying || purchase !== undefined) && (!using || validUse);
   const optional = recipientNeeded && kind !== "transfer" && !call.beneficiaries.length;
-  const recipientLabel = kind === "transfer" || role?.name === "Income" ? "Recipient"
+  const recipientLabel = kind === "transfer" || role?.name === "Income" || (nftId !== undefined && using) ? "Recipient"
     : optional ? "Policy or receipt address" : call.label("Beneficiary", "Beneficiary");
   const beneficiary = (
     <label>
@@ -473,6 +507,7 @@ export function Trade({
         spellCheck={false}
         disabled={busy}
         value={recipient}
+        placeholder={!account ? "Your connected wallet" : undefined}
         onChange={(e) => setRecipient(e.target.value)}
       />
     </label>
@@ -525,15 +560,15 @@ export function Trade({
       {kind === "buy" && !role && (
         <p>
           {nftId !== undefined
-            ? "The NFT stays in custody. You can resell the Action or take delivery in another transaction. Payment can settle while delivery is paused."
+            ? "The NFT stays in custody until you collect it in a separate transaction. Payment can settle while delivery is paused."
             : "You buy units now and use them later."}{" "}
           If the call fails later, you won’t get a refund.
         </p>
       )}
       {kind === "bid" && (
         <p>
-          Your ETH stays in escrow until the offer fills or you cancel. If it fills, you receive the units.
-          {nftId !== undefined && " Take delivery separately to receive the NFT."}
+          Your ETH stays in escrow until the offer fills or you cancel.
+          {nftId === undefined && " If accepted, you receive the Action to use later."}
         </p>
       )}
       {kind === "replaceBid" && (
@@ -542,17 +577,30 @@ export function Trade({
           withdrawable credit.
         </p>
       )}
+      {(kind === "bid" || kind === "replaceBid") && nftId !== undefined && (
+        <p>If accepted, you’ll need a separate transaction to collect the NFT. Payment can settle even if delivery is paused.</p>
+      )}
+      {kind === "cancelBid" && (
+        <p>Canceling moves the remaining ETH to your Market balance. Withdraw it from Yours.</p>
+      )}
+      {kind === "use" && nftId !== undefined && (
+        <p>The NFT goes to the recipient and any active listing is removed in the same transaction.</p>
+      )}
+      {using && nftId === undefined && spec.consumable && !!info.ownAsk?.orderId && (
+        <p>Using these units also removes any listing you have for this Action.</p>
+      )}
       {kind === "cancelAsk" && (
         <p>
-          This removes your listing. You keep your units.
-          {nftId !== undefined ? " The NFT stays in custody until you take delivery." : ""}
+          {nftId !== undefined
+            ? "The NFT stays in custody. Choose Collect NFT after removal to get it back."
+            : "You keep your Action after removing the listing."}
         </p>
       )}
       {kind === "transfer" && (
         <p>Transfers these units and removes your listing. The recipient controls any future use.</p>
       )}
       {kind === "sweepSurplus" && <p>All surplus goes to {spec.surplusTo}.</p>}
-      {kind === "sell" && <p>You sell units to this bidder. Your listing will be removed.</p>}
+      {kind === "sell" && <p>{nftId !== undefined ? "The buyer can collect the NFT after the sale." : "The buyer receives the units."} Any listing you have for this item will be removed.</p>}
       {role && (kind === "ask" || kind === "sell" || kind === "transfer") && (
         <p>
           {role.name === "Income"
@@ -601,7 +649,7 @@ export function Trade({
           )}
           {pricing && (
             <label>
-              Price per unit (ETH)
+              {spec.supply > 1n ? "Price per unit (ETH)" : "Price (ETH)"}
               <input
                 autoFocus
                 disabled={busy}
@@ -740,7 +788,7 @@ export function Trade({
             )}
             {pricing && (
               <>
-                <dt>Price per unit</dt>
+                <dt>{spec.supply > 1n ? "Price per unit" : "Price"}</dt>
                 <dd>{price} ETH</dd>
               </>
             )}
@@ -899,7 +947,7 @@ export function Trade({
           disabled={busy || (!!review && needsAcknowledgment && !ack)}
           onClick={submit}
         >
-          {busy ? "Please wait…" : review ? "Confirm" : "Review"}
+          {busy ? "Please wait…" : !account ? "Connect wallet to review" : review ? "Confirm" : "Review"}
         </Button>
       </div>
     </div>

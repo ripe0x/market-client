@@ -27,10 +27,10 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
   await expect(page.getByLabel("Include past Actions")).not.toBeChecked();
   await page.getByLabel("Include past Actions").check();
   await expect(page.getByText("Paint the canvas — 10 units").first()).toBeVisible();
-  await page.locator('main a[href="' + timed + '"]').first().click();
+  await page.locator('main a[href^="' + timed + '"]').first().click();
   await page.getByText("Technical details").click();
   await expect(page.getByText(/Holder chooses 0 .*16777215/)).toBeVisible();
-  await expect(page.getByText("Text by issuer", { exact: false })).toBeVisible();
+  await expect(page.getByText("By issuer", { exact: false })).toBeVisible();
   await fit(page);
   await page.goto("/1.0.0/actions?name=paint");
   await expect(page.getByText("Name search is unavailable here")).toBeVisible();
@@ -51,12 +51,14 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
 test("Sepolia 1.1.0 · account totals and offer filter", async ({ page }) => {
   // This seller has live listings. Accounts without live positions hide zero totals.
   await page.goto("/1.1.0/a/0x1018163E93D535284257CDE75500F0f43F0dC59F");
-  const offers = page.getByRole("button", { name: /In offers/ });
+  const offers = page.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Offers" });
   await expect(offers).toBeEnabled();
-  await expect(offers).toContainText("ETH");
+  await expect(page.getByText(/Repaint the shared canvas/).first()).toBeVisible();
   await offers.click();
-  await expect(offers).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/Indexed through block/)).toBeVisible();
+  await expect(offers).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Received" }).click();
+  await expect(page.getByRole("link", { name: "Received" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText(/Indexed through block/)).toHaveCount(0);
   await fit(page);
 });
 
@@ -78,13 +80,15 @@ test("Sepolia 1.1.0 · named drafts and explicit function declarations", async (
   await input.fill("function unrelated(uint256 rgb) payable");
   await expect(page.getByText("Entered declaration", { exact: true })).toHaveCount(0);
   await page.goto("/1.0.0/create");
+  await page.getByText(/Advanced settings ·/).click();
+  await page.getByLabel("Create without listing").check();
   await expect(page.getByLabel("Initial holder")).toBeVisible();
   await expect(page.getByLabel("Action name")).toHaveCount(0);
 });
 
 test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText(/Indexed through block/)).toBeVisible();
+  await expect(page.getByText(/Indexed through block/)).toHaveCount(0);
   await expect(page.getByLabel("Sort listings")).toContainText("Newest listings");
   await page.goto("/1.0.0/actions?name=paint");
   await expect(page.getByText("Name search is unavailable here")).toBeVisible();
@@ -95,14 +99,16 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
   await search.press("Enter");
   await expect(page.getByText("Paint the canvas — 10 units").first()).toBeVisible();
   await expect(page.getByText("One timed color change")).toHaveCount(0);
-  await expect(page.getByLabel("Include past Actions")).toBeChecked();
-  await page.getByLabel("Include past Actions").uncheck();
-  await expect(page.getByText(/No live Actions/)).toBeVisible();
-  if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await searchAgain(page, "Market Print");
+  await expect(page.getByRole("link", { name: /Market Print #1/ }).first()).toBeVisible();
+  await searchAgain(page, "#2");
+  await expect(page.getByRole("link", { name: /Market Print #2/ }).first()).toBeVisible();
+  await page.goto("/1.1.0");
   await page.getByRole("link", { name: "Collections" }).click();
   await expect(page.getByText(/\d+ listed/).first()).toBeVisible();
   await fit(page);
   await page.goto("/1.1.0/a/" + account);
+  await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(page.locator("article").first()).toBeVisible();
   await page.locator("article summary").first().click();
   await expect(page.locator('article a[href^="https://evm.now/tx/"]').first()).toBeVisible();
@@ -112,7 +118,7 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
 const repaint = "/1.1.0/action/1280118056464565035121252351041889678883632428089";
 test("Sepolia 1.1.0 · listings show NFT images and keep other Actions text-only", async ({ page }) => {
   await page.goto("/1.1.0");
-  const action = page.locator('main a[href="' + repaint + '"]');
+  const action = page.locator('main a[href^="' + repaint + '"]');
   const nft = page.locator('main a[href^="/1.1.0/action/"]').filter({ hasText: /Market Print #1/ }).first();
   for (const view of ["Table", "Grid"]) {
     await page.getByRole("button", { name: view, exact: true }).click();
@@ -124,7 +130,8 @@ test("Sepolia 1.1.0 · listings show NFT images and keep other Actions text-only
     await fit(page);
   }
   await action.click();
-  await expect(page.getByRole("img", { name: "Action artwork" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy and use" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Action artwork" })).toHaveCount(0);
 });
 
 const gateway = "https://gateway.tenderly.co/public/sepolia";
@@ -156,7 +163,7 @@ test("Sepolia 1.1.0 · Named Action recovers after throttling without a reload",
   await page.goto(repaint);
   await page.getByRole("button", { name: "Retry now" }).click();
   await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy and use", exact: true })).toBeVisible();
   await expect(page.getByText(/Read only · Indexed through block/)).toHaveCount(0);
   await fit(page);
 });
@@ -181,9 +188,52 @@ test("Sepolia 1.1.0 · Named Action works through PublicNode when Tenderly is bu
   const activity = page.locator("main details").filter({ has: page.locator("summary", { hasText: /^Activity$/ }) });
   await expect(activity).not.toHaveAttribute("open");
   await activity.locator("summary").first().click();
-  await expect(activity.getByText(/Listing set/).first()).toBeVisible();
+  await expect(activity.getByText(/Listed/).first()).toBeVisible();
   expect(attempts).toBe(1);
   expect(methods[0]).toBe("eth_chainId");
   expect(methods).toEqual(expect.arrayContaining(["eth_getCode", "eth_call", "eth_blockNumber"]));
+  await fit(page);
+});
+
+async function searchAgain(page: Page, query: string) {
+  if (!(await page.getByRole("searchbox").isVisible()))
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("searchbox").fill(query);
+  await page.getByRole("searchbox").press("Enter");
+}
+
+test("Sepolia 1.1.0 · browse by total, return, sell and get help", async ({ page }) => {
+  await page.goto("/1.1.0");
+  await expect(page.getByRole("link", { name: "Create Action" })).toHaveCount(0);
+  await page.getByLabel("Sort listings").selectOption("lowest");
+  const items = page.locator('main a[href^="/1.1.0/action/"]');
+  await expect(items.first()).toContainText("0.0001 ETH");
+  await expect(items.last()).toContainText("0.001 ETH");
+  await expect.poll(async () => {
+    const amounts = (await items.allInnerTexts()).map(v => Number(v.match(/([0-9.]+) ETH/)?.[1]));
+    return amounts.length >= 7 && amounts.every((v, i) => !i || v >= amounts[i - 1]!);
+  }).toBe(true);
+  await fit(page);
+  await items.filter({ hasText: "Repaint the shared canvas" }).click();
+  await page.getByRole("link", { name: "← Back" }).click();
+  await expect(page.getByLabel("Sort listings")).toHaveValue("lowest");
+  await page.goto("/1.1.0/sell");
+  await page.getByRole("link", { name: "Your Actions" }).click();
+  await expect(page).toHaveURL(/tab=actions/);
+  await page.getByRole("link", { name: "New Action" }).click();
+  await expect(page.getByLabel("Price per unit (ETH)")).toBeVisible();
+  await fit(page);
+  await page.getByRole("link", { name: "How it works" }).click();
+  await expect(page.getByRole("heading", { name: "Get paid" })).toBeVisible();
+  await fit(page);
+});
+
+test("Sepolia 1.1.0 · collection and token lookup goes straight to the NFT", async ({ page }) => {
+  await page.goto("/1.1.0");
+  await searchAgain(page, "0x343d2aE130c4bbEebF6dfF14B1E4e3F40b5D4751 #1");
+  await expect(page.getByRole("heading", { name: "Market Print #1" })).toBeVisible();
+  await page.getByRole("button", { name: "Buy NFT" }).click();
+  await expect(page.getByRole("button", { name: /Connect wallet to review/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm" })).toHaveCount(0);
   await fit(page);
 });

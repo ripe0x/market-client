@@ -1,3 +1,11 @@
+# Sepolia marketplace UI · December 31, 2026
+
+The Sepolia-only UI revision keeps the Market 1.1.0 contracts and replaces the separate creation entry with Sell. Listings rank by the displayed purchase plus use cost. Existing versioned links and unversioned legacy receipt and Action lookups retain their network and release.
+
+Verification on the client branch used the 1.1.0 Sepolia configuration in scripts/sepolia.mjs. Web unit tests passed (56), including three RPC tests rechecked after fixing immediate recovery when the only fallback loses its connection. Web and indexer TypeScript checks and the style check passed. The batched Playwright run covered 22 live read-only checks across desktop and mobile (18 passed initially, four passed on focused rerun after fixing the history checkbox and RPC retry). All 16 fork checks passed on Anvil at Sepolia block 12,438,865 with local Ponder. The suite verified a 0.01 ETH print sale credited the artist 0.0099 ETH including royalty, the remaining 0.0001 ETH went to Income. A 0.0006 ETH combined purchase and use credited the seller 0.0001 ETH and the chosen recipient 0.0005 ETH. No public wallet transactions. Browser checks use Chromium and mobile emulation.
+
+**Before mainnet UI rollout**, deploy the revised Ponder API for the new portfolio filters, received counts, viewer balances and total price ordering. The live Sepolia site uses its own same-origin index. This revision does not approve a mainnet change.
+
 # Status
 
 ## Ethereum 1.1.0 · December 31, 2026

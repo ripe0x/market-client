@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, min, or, sql } from "ponder";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, min, ne, or, sql } from "ponder";
 import { db } from "ponder:api";
 import { action, activity, book, credit, head, holding, receipt } from "ponder:schema";
 import { isAddress, zeroAddress, type Address } from "viem";
@@ -53,7 +53,7 @@ async function orders(ids: bigint[], account?: Address) {
 // Sum the whole account before pagination. Aggregate holdings and bids separately:
 // a wallet can hold units and have an offer on the same Action.
 async function portfolio(account: Address, timestamp: bigint) {
-  const [offers, positions, payments] = await Promise.all([
+  const [offers, positions, payments, received] = await Promise.all([
     db.select({
       escrowWei: sql<string>`coalesce(sum(${book.price} * ${book.quantity}), 0)::text`,
       releaseWei: sql<string>`coalesce(sum(${book.price} * ${book.quantity})
@@ -68,8 +68,12 @@ async function portfolio(account: Address, timestamp: bigint) {
     db.select({ to: activity.to, amount: activity.amount, tx: activity.tx, timestamp: activity.timestamp })
       .from(activity).where(and(eq(activity.from, account), eq(activity.kind, "Withdrawn"), gt(activity.amount, 0n)))
       .orderBy(desc(activity.position)).limit(1),
+    db.select({ count: sql<string>`count(distinct ${book.id})::text` }).from(book)
+      .innerJoin(holding, eq(book.id, holding.id)).innerJoin(action, eq(action.id, book.id))
+      .where(and(eq(holding.account, account), gt(holding.balance, 0n), activeAt(timestamp),
+        eq(book.bid, true), ne(book.maker, account))),
   ]);
-  return { ...offers[0], ...positions[0], lastWithdrawal: payments[0] ?? null };
+  return { ...offers[0], ...positions[0], received: received[0]?.count, lastWithdrawal: payments[0] ?? null };
 }
 
 function activeAt(timestamp: bigint) {
@@ -82,6 +86,7 @@ function inactiveAt(timestamp: bigint) {
 app.get("/v1", async c => {
   const q = c.req.query();
   const account = q.account;
+  const viewer = account ?? q.viewer;
   const collection = q.collection;
   const position = q.position;
   const part = q.part;
@@ -89,8 +94,9 @@ app.get("/v1", async c => {
   const params = pagination(q);
   if ((part !== undefined && !["items","activity","receipts"].includes(part)) ||
       (search !== undefined && (!search || search.includes("\0") || search.length > 128)) ||
+      (viewer !== undefined && !isAddress(viewer)) ||
       (account !== undefined && (!isAddress(account) || account === zeroAddress)) ||
-      (position !== undefined && (!account || !["nfts","actions","offers","release"].includes(position))) ||
+      (position !== undefined && (!account || !["nfts","actions","offers","release","owned","listed","received"].includes(position))) ||
       (collection !== undefined && !isAddress(collection)) ||
       (q.id !== undefined && (!/^\d{1,49}$/.test(q.id) || BigInt(q.id) >= 1n << 160n)) ||
       (q.tokenId !== undefined && (!collection || !/^\d{1,78}$/.test(q.tokenId) || BigInt(q.tokenId) >= 1n << 256n)) ||
@@ -123,7 +129,12 @@ app.get("/v1", async c => {
     liveOnly ? active : undefined,
     listed ? inArray(action.id, db.select({ id: book.id }).from(book).where(eq(book.bid, false))) : undefined,
     offered ? inArray(action.id, db.select({ id: book.id }).from(book).where(eq(book.bid, true))) : undefined,
-    account && owned && (position === "nfts" || position === "actions")
+    account && owned && position === "owned" ? inArray(action.id, owned)
+      : account && position === "listed" ? and(active, inArray(action.id,
+          db.select({ id: book.id }).from(book).where(and(eq(book.maker, account), eq(book.bid, false)))))
+      : account && owned && position === "received" ? and(active, inArray(action.id, owned), inArray(action.id,
+          db.select({ id: book.id }).from(book).where(and(ne(book.maker, account), eq(book.bid, true)))))
+      : account && owned && (position === "nfts" || position === "actions")
       ? and(inArray(action.id, owned), active, position === "nfts" ? isNotNull(action.collection) : isNull(action.collection))
       : account && (position === "offers" || position === "release")
       ? and(inArray(action.id, db.select({ id: book.id }).from(book).where(and(eq(book.maker, account), eq(book.bid, true)))),
@@ -135,6 +146,7 @@ app.get("/v1", async c => {
   const byPrice = listed && (q.sort === "highest" || q.sort === "lowest");
   const best = db.select({ source: book.id, price: min(book.price).as("best") }).from(book)
     .where(eq(book.bid, false)).groupBy(book.id).as("lowest");
+  const total = sql`${best.price} + ${action.valuePerUnit}`;
   // Order IDs increase for every new order, including relistings of existing units.
   const recent = db.select({ source: book.id, latest: max(book.orderId).as("latest") })
     .from(book).where(eq(book.bid, false)).groupBy(book.id).as("recent");
@@ -143,7 +155,7 @@ app.get("/v1", async c => {
       .where(filter).orderBy(desc(recent.latest), desc(action.created))
     : byPrice
     ? db.select({ row: action }).from(action).innerJoin(best, eq(best.source, action.id)).where(filter)
-      .orderBy(q.sort === "highest" ? desc(best.price) : asc(best.price), desc(action.created))
+      .orderBy(q.sort === "highest" ? desc(total) : asc(total), desc(action.created))
     : db.select({ row: action }).from(action).where(filter).orderBy(desc(action.created));
 
   // An account's receipts include original claims after transfer and collectibles acquired later.
@@ -172,8 +184,8 @@ app.get("/v1", async c => {
       .where(inArray(activity.tx, events.slice(0, limit).map(e => e.tx)))
       .orderBy(desc(activity.position)) : [],
     orders(ids, account),
-    account && allIds.length ? db.select().from(holding)
-      .where(and(eq(holding.account, account), inArray(holding.id, allIds))) : [],
+    viewer && allIds.length ? db.select().from(holding)
+      .where(and(eq(holding.account, viewer), inArray(holding.id, allIds))) : [],
   ]);
   const balance = new Map(balances.map(r => [r.id, r.balance]));
   const items = page.map(row => {

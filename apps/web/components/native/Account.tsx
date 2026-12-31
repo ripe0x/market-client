@@ -96,7 +96,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
   const creditChanged = current && indexedCredit !== undefined && indexedCredit !== String(current.credit);
   const release = portfolio && BigInt(portfolio.releaseWei) > 0n;
   const empty = !stale && !creditChanged && !release && !filter && !options && !status &&
-    balance === 0n && portfolio?.escrowWei === "0" && portfolio.nfts === "0" && portfolio.liveActions === "0";
+    balance === 0n && !Number(portfolio?.escrowWei) && !Number(portfolio?.nfts);
   const canPay = !!vault && !!balance && !mine && !current?.action
     && !isAddressEqual(owner, vault.address) && !isAddressEqual(owner, d.market);
   function clearFields() {
@@ -192,15 +192,14 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
     <section className={s.info + " " + styles.funds}>
       {!empty && (
         <div className={styles.summary}>
-          <div>
+          {(!!balance || options || stale || balance === undefined) && <div>
             <h2>Available credit</h2>
             <strong>{balance === undefined ? "—" : amount(balance)}</strong>
-          </div>
+          </div>}
           {(identity || portfolio) && (
             <>
-              {stat("offers", "In offers", portfolio && amount(portfolio.escrowWei))}
-              {stat("nfts", "NFTs awaiting delivery", portfolio?.nfts)}
-              {stat("actions", "Other live Actions", portfolio?.liveActions)}
+              {portfolio && portfolio.escrowWei !== "0" && stat("offers", "In offers", amount(portfolio.escrowWei))}
+              {portfolio && portfolio.nfts !== "0" && stat("nfts", "NFTs in custody", portfolio.nfts)}
             </>
           )}
         </div>
@@ -227,7 +226,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
           </button>
         </p>
       )}
-      {last && (
+      {last && (options || !!status) && (
         <p className={styles.note}>
           {(stale || creditChanged) ? "Last indexed payout" : "Last payout"} · {amount(last.amount)} to{" "}
           <Link href={"/a/" + last.to}>{short(last.to)}</Link> ·{" "}
@@ -449,14 +448,14 @@ export function Receipt({ id }: { id: bigint }) {
         </p>
         {error && <p role="alert">Couldn’t refresh this receipt. Showing block {String(r.blockNumber)}.</p>}
         <p>
-          <strong>{claimed ? "Claimed" : "Unclaimed"}</strong>
+          <strong>{claimed ? "Claimed" : "Optional collectible"}</strong>
           {claimed
             ? owns ? " · You own this receipt." : account ? " · Another wallet holds this receipt." : " · Connect a wallet to check ownership."
-            : canClaim ? " · You can claim this receipt."
+            : canClaim ? " · You can mint this receipt."
               : <> · Only <Link href={"/a/" + r.holder}>{short(r.holder)}</Link>, the holder at use, can claim it.</>}
         </p>
         <p>
-          This collectible is transferable. It grants no credit or right to use the Action.
+          This collectible is transferable. It grants no credit or additional uses.
         </p>
         {!error && account && (canClaim || owns) && (
           <Claim key={String(claimed) + account} id={id} custom transfer={owns} />
