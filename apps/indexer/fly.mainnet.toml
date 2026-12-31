@@ -25,6 +25,10 @@ primary_region = "iad"
     grace_period = "60s"
     method = "GET"
 
+# Keep retrying after a database outage. The default stops after 10 attempts.
+[[restart]]
+  policy = "always"
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"

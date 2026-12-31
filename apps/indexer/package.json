@@ -14,7 +14,7 @@
   "dependencies": {
     "@market/protocol": "workspace:*",
     "hono": "4.13.16",
-    "ponder": "0.18.3",
+    "ponder": "0.18.10",
     "viem": "2.57.14"
   },
   "devDependencies": {
