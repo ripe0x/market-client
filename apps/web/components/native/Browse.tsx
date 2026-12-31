@@ -8,6 +8,7 @@ import { type Address, isAddressEqual } from "viem";
 import { native } from "@market/protocol";
 import { Button, GiantTabs, Hero, TokenMedia, Toolbar, ViewToggle, type View } from "@/components/ui";
 import { CHAIN_ID } from "@/lib/env";
+import { marketView } from "@/lib/marketView";
 import { useMarket } from "./useMarket";
 import { isV110, marketPath } from "@/lib/marketRelease";
 import { History } from "./History";
@@ -415,7 +416,8 @@ export function Token({ collection, tokenId }: { collection: Address; tokenId: s
   const { d, pub } = useMarket();
   const q = useQuery({
     queryKey: ["market-v1", "nft", d.chainId, d.market, collection, tokenId],
-    queryFn: () => native.discoverNativeNFT(pub, d, collection, BigInt(tokenId)),
+    queryFn: () => marketView(d, "nft/" + collection + "?token=" + tokenId,
+      () => native.discoverNativeNFT(pub, d, collection, BigInt(tokenId))),
     retry: false,
     refetchInterval: 8000,
   });

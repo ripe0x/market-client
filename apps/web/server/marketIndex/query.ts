@@ -99,6 +99,19 @@ export async function respond(request: Request, collections: boolean, chain: 1 |
     [q.listed, q.offered, q.live].some(v => v !== undefined && v !== "0" && v !== "1"))
     return Response.json({ error: "Invalid filter or page" }, { status: 400 });
   try {
+    // Older tabs request this same-origin API. Once a dedicated indexer is
+    // configured, those requests must not restart a full chain scan either.
+    const index = process.env.NEXT_PUBLIC_INDEXER_URL;
+    if (chain === 1 && index?.startsWith("https://")) {
+      const url = new URL(collections ? "/v1/collections" : "/v1", index);
+      url.search = new URL(request.url).search;
+      const upstream = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000) });
+      if (!upstream.ok) return new Response(null, { status: upstream.status });
+      const data = await upstream.json();
+      if (data.chainId !== chain || data.market?.toLowerCase() !== manifest.contracts.Market.address.toLowerCase())
+        throw new Error("Wrong indexer deployment");
+      return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+    }
     const result = query(await snapshot(), q, collections, offset, limit);
     return new Response(JSON.stringify(result, (_, v) => typeof v === "bigint" ? String(v) : v), {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },

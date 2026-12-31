@@ -1,0 +1,30 @@
+app = "market-indexer-mainnet"
+primary_region = "iad"
+
+[build]
+  dockerfile = "../../Dockerfile.indexer"
+  build-target = "mainnet"
+
+[env]
+  MAINNET_INDEXER_URL = "https://market-indexer-mainnet.fly.dev"
+  PONDER_TELEMETRY_DISABLED = "1"
+
+[deploy]
+  strategy = "immediate"
+
+[http_service]
+  internal_port = 42069
+  force_https = true
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    path = "/ready"
+    interval = "20s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "GET"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

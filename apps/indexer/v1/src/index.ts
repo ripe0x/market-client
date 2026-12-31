@@ -1,11 +1,11 @@
 import { native } from "@market/protocol";
 import { ponder, type Context } from "ponder:registry";
 import { action, activity, book, credit, head, holding, receipt } from "ponder:schema";
-import { createPublicClient, http, isAddressEqual, keccak256, zeroAddress, type Address, type Hex } from "viem";
-import { payments, release, rpc } from "../config";
+import { createPublicClient, isAddressEqual, keccak256, zeroAddress, type Address, type Hex } from "viem";
+import { payments, release, transport } from "../config";
 
 ponder.on("Market:setup", async () => {
-  const client = createPublicClient({ transport: http(rpc) });
+  const client = createPublicClient({ transport });
   const blockNumber = await native.nativeBlock(client, release);
   const vault = await client.readContract({
     address: release.market, abi: native.nativeMarketAbi, functionName: "payments", blockNumber,

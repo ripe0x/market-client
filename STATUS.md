@@ -2,7 +2,9 @@
 
 ## Ethereum 1.1.0 · December 31, 2026
 
-The [mainnet manifest](apps/web/data/mainnet.json) matches the finalized launch. The named Action delivered 0.00001 ETH to the deployer at block 26,750,628 and left an unclaimed receipt. [Production settings](NATIVE-INTEGRATION.md#ethereum-110) select the Ethereum snapshot at `/api/mainnet` on `market.ripe.wtf`. Sepolia has a separate Netlify project.
+The [mainnet indexer](https://market-indexer-mainnet.fly.dev/v1) runs Ponder with a dedicated database on the existing Market Postgres server. Mainnet browsing uses the persistent index and a shared read API. The header omits the mainnet label. Testnet and fork labels remain. A clean Postgres backfill reproduced seven 429s before pacing and zero after pacing. Both public read fallbacks returned the ten matching runtimes and 1% fee at the current head. PublicNode declined one historical batch, which dRPC served.
+
+The [mainnet manifest](apps/web/data/mainnet.json) matches the finalized launch. The named Action delivered 0.00001 ETH to the deployer at block 26,750,628 and left an unclaimed receipt. [Production settings](NATIVE-INTEGRATION.md#ethereum-110) select the Fly indexer on `market.ripe.wtf`. Sepolia has a separate Netlify project.
 
 The production build, 54 web tests and style checks passed. Desktop and mobile checks against Ethereum covered the fee rights, activity, named search, accounts, receipt and exhausted Action. No browser transaction was signed. Wallet connections use injected providers unless a WalletConnect project ID is configured. Holdings discovery falls back to recent transfers without an NFT API key.
 

@@ -130,8 +130,8 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       >
         <div className={s.brand}>
           <Logo href={marketPath(d, "/")} />
-          {(CHAIN_ID === 11155111 || CHAIN_ID === 1) && (
-            <span className={s.network}>{CHAIN_ID === 11155111 ? "Sepolia" : rehearsal ? "Fork" : "Ethereum"}{CHAIN_ID !== 1 || rehearsal ? " " + (version ?? "") : ""}</span>
+          {(CHAIN_ID === 11155111 || rehearsal) && (
+            <span className={s.network}>{rehearsal ? "Fork" : "Sepolia"} {version}</span>
           )}
         </div>
         {!docsOnly && (

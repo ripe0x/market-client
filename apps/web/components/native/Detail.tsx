@@ -7,96 +7,32 @@ import Link from "./MarketLink";
 import { useAccount } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
-import { parseAbi, toFunctionSelector, isAddressEqual, type Address } from "viem";
+import { toFunctionSelector, type Address } from "viem";
 import { native, shortAddress } from "@market/protocol";
 import { Invocation, deliverySignature } from "@/app/native-preview/Invocation";
 import { Button, TokenMedia } from "@/components/ui";
 import { Loading, NotFound } from "@/components/screens";
 import { useApi } from "@/data/hooks";
 import { declaration, matchingSignature, supported } from "@/lib/actionInterface";
-import { feePercent, readFeeRole, roleSignatures } from "@/lib/feeRoles";
-import { releaseManifest } from "@/lib/marketRelease";
+import { feePercent, roleSignatures } from "@/lib/feeRoles";
+import { marketView, sharedViews } from "@/lib/marketView";
 import { ActionCall } from "./ActionCall";
 import dynamic from "next/dynamic";
 import { useInterface } from "./useInterface";
 import { rpcMessage, throttled } from "@/lib/rpcError";
 import { actionLabel, useActionText, useBook } from "./data";
 import { useMarket } from "./useMarket";
-import { deliveryNftId } from "./receiptSource";
+import { readArtwork, readDetail } from "./readViews";
 import { eth, Deadline, Terms, Trade, type Context, type Selection } from "./Trade";
 import styles from "./Action.module.css";
 
 const Browse = dynamic(() => import("./Browse").then(m => m.Browse));
 
-async function readDetail({ pub, d, account }: Context, id: bigint) {
-  const state = await native.inspectNativeAction(pub, d, id, account);
-  const { action, spec, blockNumber } = state;
-  const nftId = deliveryNftId(d, spec);
-  const withdrawal =
-    spec.selector === toFunctionSelector("withdraw(address,uint256)") &&
-    spec.words.length === 2 &&
-    spec.words[0]?.source === 3 &&
-    spec.words[1]?.source === 5 &&
-    isAddressEqual(spec.target, await native.paymentsAddress(pub, d, blockNumber));
-  const [ownAsk, ownBid, surplus, custody, availableCredit, role, clockOffset] = await Promise.all([
-    account && native.nativeOrderAt(pub, d, id, "ask", account, blockNumber),
-    account && native.nativeOrderAt(pub, d, id, "bid", account, blockNumber),
-    pub.getBalance({ address: action, blockNumber }),
-    nftId !== undefined &&
-      state.live &&
-      pub
-        .readContract({
-          address: spec.policy,
-          abi: native.nativeNftPolicyAbi,
-          functionName: "actionForToken",
-          args: [spec.target, nftId],
-          blockNumber,
-        })
-        .then((current) => current === id)
-        .catch(error => {
-            if (throttled(error)) throw error;
-            return false;
-          }),
-    withdrawal
-      ? pub.readContract({
-          address: spec.target,
-          abi: native.nativePaymentsAbi,
-          functionName: "creditOf",
-          args: [action],
-          blockNumber,
-        })
-      : undefined,
-    readFeeRole(pub, state, releaseManifest(d)?.contracts),
-    state.live && spec.deadline
-      ? pub.getBlock({ blockNumber })
-          .then(block => Number(block.timestamp) - Math.floor(Date.now() / 1000))
-          .catch(() => undefined)
-      : undefined,
-  ]);
-  if (role?.name === "Income" && availableCredit === undefined)
-    throw new Error("Income is not bound to the Market payments contract.");
-  return { ...state, nftId, ownAsk, ownBid, surplus, custody, availableCredit, role, clockOffset };
-}
-
 export function Artwork({ id, natural = false }: { id: bigint; natural?: boolean }) {
   const ctx = useMarket();
   const art = useQuery({
     queryKey: ["v1-art", ctx.d.chainId, ctx.d.market, String(id)],
-    queryFn: async () => {
-      const uri = await ctx.pub.readContract({
-        address: ctx.d.market,
-        abi: parseAbi(["function uri(uint256) view returns (string)"]),
-        functionName: "uri",
-        args: [id],
-      });
-      const prefix = "data:application/json;base64,";
-      if (!uri.startsWith(prefix)) return null;
-      const bytes = Uint8Array.from(atob(uri.slice(prefix.length)), c => c.charCodeAt(0));
-      const image = JSON.parse(new TextDecoder().decode(bytes)).image;
-      return typeof image === "string" && /^data:image\/svg\+xml;base64,[a-zA-Z0-9+/]+=*$/.test(image)
-        ? image
-        : null;
-    },
+    queryFn: () => marketView(ctx.d, "art/" + id, () => readArtwork(ctx, id)),
     retry: false,
     staleTime: Infinity,
   });
@@ -125,7 +61,8 @@ function Book({
   const [cursor, setCursor] = useState(0n);
   const query = useQuery({
     queryKey: ["v1-orders", ctx.d.market, ctx.d.chainId, String(id), side, String(cursor), ctx.refresh],
-    queryFn: () => native.nativeOrders(ctx.pub, ctx.d, id, side, cursor),
+    queryFn: () => marketView(ctx.d, side + "/" + id + "?cursor=" + cursor,
+      () => native.nativeOrders(ctx.pub, ctx.d, id, side, cursor)),
     retry: false,
     refetchInterval: 20000,
   });
@@ -250,14 +187,19 @@ function ActionPanel({
   const [success, setSuccess] = useState<{ message: string; receiptId?: bigint }>();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  // Selecting an operation switches to a fresh direct inspection before
+  // showing the transaction form. Never carry API terms into a signing flow.
+  const preparing = !!selected && !!sharedViews(d);
   const q = useQuery({
-    queryKey: ["market-v1", "detail", d.chainId, d.market, String(id), account],
-    queryFn: () => readDetail(ctx, id),
+    queryKey: ["market-v1", "detail", d.chainId, d.market, String(id), account, preparing],
+    queryFn: () => preparing ? readDetail(ctx, id) : marketView(d,
+      "action/" + id + (account ? "?account=" + account : ""), () => readDetail(ctx, id)),
+    gcTime: preparing ? 0 : undefined,
     refetchInterval: query => selected ? false : throttled(query.state.error) ? 30000 : 18000,
     refetchOnWindowFocus: !selected,
     retry: false,
   });
-  const info = q.data;
+  const info = preparing && q.error ? undefined : q.data;
   const loaded = !!info;
   useEffect(() => {
     if (loaded && window.location.hash === "#trade")
@@ -283,6 +225,7 @@ function ActionPanel({
         note={
           <>
             {rpcMessage(q.error, "Could not read this Action.")}{" "}
+            {preparing && <Button variant="text" onClick={() => setSelected(undefined)}>Back</Button>}
             <Button variant="text" onClick={() => q.refetch()}>
               Try again
             </Button>

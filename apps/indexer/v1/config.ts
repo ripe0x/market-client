@@ -1,5 +1,5 @@
 import { native } from "@market/protocol";
-import { getAddress, isAddress, zeroAddress } from "viem";
+import { custom, getAddress, http, isAddress, zeroAddress, type Transport } from "viem";
 
 const addr = (value: string | undefined) => {
   if (!value || !isAddress(value) || value === zeroAddress) throw new Error("Missing or invalid V1 contract address");
@@ -24,3 +24,19 @@ if (fork && (release.chainId !== 1 || process.env.CANDIDATE_RUN !== "1" || proce
 export const rpc = release.chainId === 1 ? fork || "https://mainnet.gateway.tenderly.co"
   : process.env.PONDER_RPC_URL || (release.chainId === 31337 ? "http://127.0.0.1:18545" : "");
 if (!rpc) throw new Error("Set PONDER_RPC_URL");
+
+// Ponder 0.18 ignores maxRequestsPerSecond. Space actual mainnet reads,
+// including setup, before the HTTP timeout starts. Ponder handles retries.
+let next = 0;
+export const transport: Transport = release.chainId !== 1 || fork ? http(rpc) : config => {
+  const upstream = http(rpc, { retryCount: 0 })(config);
+  return custom({
+    async request(...args: Parameters<typeof upstream.request>) {
+      const now = performance.now();
+      const slot = Math.max(now, next);
+      next = slot + 500;
+      if (slot > now) await new Promise(resolve => setTimeout(resolve, slot - now));
+      return upstream.request(...args);
+    },
+  })(config);
+};

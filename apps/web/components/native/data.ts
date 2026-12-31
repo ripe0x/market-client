@@ -9,6 +9,8 @@ import {
 } from "viem";
 import { marketIndex, releases } from "@/lib/marketRelease";
 import { CHAIN_ID } from "@/lib/env";
+import { marketView, sharedViews } from "@/lib/marketView";
+import { readSource } from "./readViews";
 import { useMarket } from "./useMarket";
 
 type Order = { maker: Address; quantity: string; price: string; minNetPerUnit: string; orderId: string };
@@ -113,6 +115,7 @@ export function useActionTextSupport({ pub, d }: Reader, verifiedBlock?: bigint,
     staleTime: Infinity,
     retry: false,
     queryFn: async () => {
+      if (sharedViews(d)) return true; // The pinned 1.1.0 release supports named issuance.
       const blockNumber = verifiedBlock ?? await native.nativeBlock(pub, d);
       try {
         const [name, description] = await pub.readContract({
@@ -129,14 +132,27 @@ export function useActionTextSupport({ pub, d }: Reader, verifiedBlock?: bigint,
   });
 }
 
+// Immutable Action text and receipt metadata share a single server read.
+export function usePublicSource(ctx: Reader, id?: bigint) {
+  const { d } = ctx;
+  return useQuery({
+    queryKey: ["public-source", d.chainId, d.market, d.runtimeHash, id?.toString()],
+    enabled: !!id && !!sharedViews(d),
+    staleTime: Infinity,
+    retry: 1,
+    queryFn: () => marketView(d, "source/" + id, () => readSource(ctx, id!)),
+  }).data;
+}
+
 // Only pass an ID from a verified onchain Action or receipt. Display text is independent
 // of order simulation and can't replace the invocation, issuer or target shown to buyers.
 export function useActionText(ctx: Reader, id?: bigint, blockNumber?: bigint) {
   const { pub, d } = ctx;
+  const source = usePublicSource(ctx, id);
   const supported = useActionTextSupport(ctx, blockNumber, !!id && blockNumber !== undefined);
-  return useQuery({
+  const local = useQuery({
     queryKey: ["action-text", d.chainId, d.market, d.runtimeHash, id?.toString()],
-    enabled: !!supported.data && !!id && blockNumber !== undefined,
+    enabled: !sharedViews(d) && !!supported.data && !!id && blockNumber !== undefined,
     staleTime: Infinity,
     retry: false,
     queryFn: async () => {
@@ -148,6 +164,7 @@ export function useActionText(ctx: Reader, id?: bigint, blockNumber?: bigint) {
       return { name, description };
     },
   }).data;
+  return sharedViews(d) ? source?.text : local;
 }
 export const receiptStart = 1n << 160n;
 export const hrefFor = (id: string) => (BigInt(id) >= receiptStart ? "/receipt/" : "/action/") + id;

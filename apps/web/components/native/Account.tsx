@@ -1,6 +1,7 @@
 "use client";
 
 import { rehearsal } from "@/lib/mainnet";
+import { marketView, sharedViews } from "@/lib/marketView";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import { native } from "@market/protocol";
 import { Button, Hero } from "@/components/ui";
 import { rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
-import { amount, hrefFor, short, useActionText, useToken, when, type Portfolio } from "./data";
+import { amount, hrefFor, short, useActionText, usePublicSource, useToken, when, type Portfolio } from "./data";
 import { isV110, marketPath, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
 import { deliveryNftId } from "./receiptSource";
 import { paidAmount, type PositionFilter } from "./portfolio";
@@ -79,7 +80,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
   const query = useQuery({
     queryKey: ["market-v1", "credit", d.chainId, d.market, owner, !!mine, vault?.runtimeHash],
     refetchInterval: 8000,
-    queryFn: async () => {
+    queryFn: () => marketView(d, "credit/" + owner, async () => {
       const current = await native.inspectNativeCredits(pub, d, owner);
       if (vault && !isAddressEqual(vault.address, current.payments))
         throw new Error("This account belongs to a different Payments deployment.");
@@ -87,7 +88,7 @@ export function Credits({ owner, portfolio, indexedBlock, indexedCredit, filter,
       const earlier = !action && !!vault && current.credit > 0n && !mine &&
         await otherMarketAction(pub, d, owner, current.blockNumber);
       return { ...current, action, earlier };
-    },
+    }),
   });
   const current = query.error ? undefined : query.data;
   const balance = current?.credit;
@@ -398,14 +399,16 @@ export function Receipt({ id }: { id: bigint }) {
   const { pub, d, account } = useMarket();
   const { data: r, error } = useQuery({
     queryKey: ["market-v1", "receipt", d.chainId, d.market, String(id), account],
-    queryFn: () => native.inspectNativeReceipt(pub, d, id, account),
+    queryFn: () => marketView(d, "receipt/" + id + (account ? "?account=" + account : ""),
+      () => native.inspectNativeReceipt(pub, d, id, account)),
     refetchInterval: 8000,
     retry: false,
   });
   const text = useActionText({ pub, d }, r?.source, r?.blockNumber);
+  const shared = usePublicSource({ pub, d }, r?.source);
   const source = useQuery({
     queryKey: ["receipt-source", d.chainId, d.market, d.runtimeHash, r?.source.toString()],
-    enabled: !!r,
+    enabled: !!r && !sharedViews(d),
     staleTime: Infinity,
     retry: 1,
     queryFn: async () => {
@@ -418,7 +421,7 @@ export function Receipt({ id }: { id: bigint }) {
       return nftId === undefined ? null : { collection: spec.target, id: String(nftId) };
     },
   });
-  const nft = source.data;
+  const nft = sharedViews(d) ? shared?.nft : source.data;
   const collection = useToken(nft?.collection ?? null, null);
   if (!r) return <p className={s.notice}>{error ? rpcMessage(error, "Couldn’t read this receipt.") : "Reading receipt…"}</p>;
 
