@@ -8,8 +8,9 @@ import type { native } from "@market/protocol";
 import { Button } from "@/components/ui";
 import { marketPath } from "@/lib/marketRelease";
 import Link from "./MarketLink";
+import { Position } from "./Browse";
 import { useMarket } from "./useMarket";
-import { actionLabel, hrefFor, read, receiptStart, short, tokenOptions, type V1 } from "./data";
+import { actionLabel, hrefFor, read, receiptStart, short, tokenOptions, type Item, type V1 } from "./data";
 import s from "./Market.module.css";
 
 async function index(d: native.NativeDeployment, params: string, signal: AbortSignal) {
@@ -140,12 +141,10 @@ function Catalogue({ query }: { query: string }) {
   const needle = query.toLowerCase().replace(/\s*#\s*/g, " ").trim();
   const matches = (value?: string | null) => !!value && value.toLowerCase().replace(/\s*#\s*/g, " ").includes(needle);
   const digits = /^#?\d+$/.test(query) ? BigInt(query.replace("#", "")) : undefined;
-  const collections = new Map<string, Match>(), nfts = new Map<string, Match>(), actions = new Map<string, Match>();
-  const from = "?from=" + encodeURIComponent("/search?q=" + encodeURIComponent(query));
+  const collections = new Map<string, Match>(), nfts = new Map<string, Item>(), actions = new Map<string, Item>();
+  const from = "/search?q=" + encodeURIComponent(query);
   for (const page of q.data?.pages ?? []) for (const item of page.items) {
     const { collection, tokenId, id } = item;
-    const href = hrefFor(id) + from;
-    const status = !item.live ? item.totalSupply === "0" ? "Used" : "Expired" : item.asks.length ? "Listed" : "Unlisted";
     if (collection) {
       const name = page.names.get(collection);
       const token = page.names.get(collection + ":" + tokenId);
@@ -155,19 +154,19 @@ function Catalogue({ query }: { query: string }) {
       if (digits !== undefined
         ? tokenId === String(digits)
         : matches(token) || matches(item.name) || (name && matches(name + " #" + tokenId))) {
-        nfts.set(id, { href, title: token || (name || "NFT") + " #" + tokenId, detail: short(collection) + " · " + status });
+        nfts.set(id, item);
       }
     } else {
       const title = item.name || actionLabel(item.address);
       if (digits === undefined && matches(title))
-        actions.set(id, { href, title, detail: short(item.address) + " · " + status });
+        actions.set(id, item);
     }
   }
   const count = collections.size + nfts.size + actions.size;
   return <>
     <Results heading="Collections" items={[...collections.values()]} />
-    <Results heading="NFTs" items={[...nfts.values()]} />
-    <Results heading="Actions" items={[...actions.values()]} />
+    {[...nfts.values(), ...actions.values()].map(item =>
+      <Position key={item.id} item={item} mine={false} section="search" from={from} selling={false} show="" />)}
     {q.isFetching && <p className={s.notice} role="status">Loading…</p>}
     {q.isError && <p className={s.notice} role="alert">Search unavailable. <button className={s.minor} onClick={() => q.refetch()}>Retry</button></p>}
     {!count && !q.isFetching && !q.isError && <p className={s.notice}>

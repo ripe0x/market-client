@@ -211,3 +211,13 @@
 }
 
 .refresh { margin-top: var(--s-16); }
+.actionCard {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: var(--s-8);
+  background: var(--fill-media);
+  font-size: var(--t-small);
+  text-align: center;
+  overflow-wrap: break-word;
+}

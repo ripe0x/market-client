@@ -9,11 +9,12 @@ import { formatEther, getAddress, isAddress, type Address } from "viem";
 import { native, shortAddress } from "@market/protocol";
 import { Button, Hero, TokenMedia } from "@/components/ui";
 import { marketPath } from "@/lib/marketRelease";
-import { Browse } from "./Browse";
 import { Create } from "./Create";
 import { ShareListing } from "./ShareListing";
 import marketStyles from "./Market.module.css";
-import { useCollections } from "./data";
+import { hrefFor, useBook, useCollections, useToken, type Item } from "./data";
+import { isV110 } from "@/lib/marketRelease";
+import { rememberIntent } from "./tradeIntent";
 import { holdingCollections } from "@/lib/env";
 import { rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
@@ -95,13 +96,6 @@ function Wallet({ create }: { create: boolean }) {
       <div className="gutter"><Create /></div>
     </>
   );
-  // Listed NFTs and Actions sit in Market rather than the wallet, so they come from the index.
-  const held = account && (
-    <section key="held">
-      <h2 className={marketStyles.section}>Actions and listed NFTs</h2>
-      <Browse section="account" owner={account} selling />
-    </section>
-  );
   const nfts = account && (
     <div key="nfts" className={marketStyles.sell}>
       <Listing
@@ -121,13 +115,13 @@ function Wallet({ create }: { create: boolean }) {
       </Hero>
       {!account ? (
         <div className={marketStyles.notice}><Button onClick={openConnectModal}>Connect wallet</Button></div>
-      ) : tab === "actions" ? [held, nfts] : [nfts, held]}
+      ) : nfts}
     </>
   );
 }
 
 function Listing({
-  market,
+  market: ctx,
   account,
   initial,
   collectionHint,
@@ -137,8 +131,11 @@ function Listing({
   initial?: NFT;
   collectionHint: string;
 }) {
-  const { pub, d, list, pending } = market;
+  const { pub, d, list, pending } = ctx;
   const holdings = useHoldings(account, d);
+  // NFTs in Market and Actions aren't in the wallet. The index has them.
+  const market = useBook({ account, live: "1", ...(isV110(d) ? { position: "owned" } : {}) }, "items");
+  const held = (market.data?.pages.flatMap(p => p.items) ?? []).filter(i => BigInt(i.balance) > 0n);
   const [selection, setSelection] = useState<NFT[]>(initial ? [initial] : []);
   const [collection, setCollection] = useState<string>(initial?.collection ?? (isAddress(collectionHint) ? getAddress(collectionHint) : ""));
   const [token, setToken] = useState("");
@@ -315,6 +312,8 @@ function Listing({
               </button>
             );
           })}
+          {held.map(item => (wallet.has(item.collection + ":" + item.tokenId) ? null :
+            <Held key={item.id} item={item} account={account} />))}
         </div>
         {holdings.isFetchNextPageError && <p role="alert" className={styles.hint}>Couldn’t load more NFTs. Try again.</p>}
         {holdings.hasNextPage && (
@@ -517,6 +516,34 @@ function Listing({
             ))}
           </section>
       )}
+    </div>
+  );
+}
+
+/** Something already in Market: an NFT shown as itself, or an Action. Selling it happens on its page. */
+function Held({ item, account }: { item: Item; account: Address }) {
+  const token = useToken(item.collection, item.tokenId);
+  const collection = useToken(item.collection, null).data;
+  const listing = item.asks.find(o => o.maker.toLowerCase() === account.toLowerCase());
+  const intent = listing ? "edit" : "list";
+  const href = hrefFor(item.id) + "?from=" + encodeURIComponent("/sell");
+  return (
+    <div className={form.nftCard}>
+      <Link href={href}>
+        <span className={form.nftMedia}>
+          {item.collection ? <TokenMedia nft={item.collection} tokenId={item.tokenId!} src={token.data?.image ?? null} />
+            : <span className={styles.actionCard}><bdi>{item.name || "Action"}</bdi></span>}
+        </span>
+      </Link>
+      <span className={form.nftMeta}>
+        <span>
+          {item.collection ? <>{collection?.name || shortAddress(item.collection)}{" "}
+            <span className={form.nftId}>#{item.tokenId}</span></> : <bdi>{item.name || "Action"}</bdi>}
+        </span>
+        <Link className={styles.link} href={href + "&intent=" + intent} onClick={() => rememberIntent(item.id, intent)}>
+          {listing ? "Edit price" : "List for sale"}
+        </Link>
+      </span>
     </div>
   );
 }

@@ -2,6 +2,10 @@
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
+**Shell and Sell pass.** The header adds Browse next to Sell. Home opens with a Listings title, one line on what Market is and a How it works link. Footer links sit together on the left with the version link on the right, and the header and footer line up with the 1440 pixel content column. On phones the wallet address shortens instead of wrapping. Search results use the home rows and prices. Sell is one picker: wallet NFTs, plus NFTs and Actions already in Market, which open their item page to list or edit the price. Help starts with what Market is.
+
+Checks: type and style checks, 62 web tests, and all 20 private Sepolia fork checks on desktop and mobile at block 12,438,865. Header and home edges were measured at 2330, 1440 and 390 pixels wide. The mobile header and Sell tile fixes came after the fork run and were checked by screenshot.
+
 - **Errors.** Contract, wallet and RPC errors go through `apps/web/lib/rpcError.ts`. Raw library text no longer reaches the main app. The transaction inspector is unchanged. If a wallet fails without clearly refusing, the app says to check the wallet before trying again.
 - **Unknown calls.** The warning moved from every item and form to the review step. It still appears for every call the app can't match to a verified interface.
 - **Buyer review.** The fee and royalty moved into the seller details. Labels are Market fee and Royalty.

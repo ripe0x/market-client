@@ -68,15 +68,27 @@ function Collection({ address, count, listed }: { address: Address; count: numbe
   );
 }
 
-const shows = [["listings", "Listed", "/"], ["offers", "With offers", "/offers"], ["actions", "Everything", "/actions"],
-  ["collections", "Collections", "/collections"]] as const;
+const shows = [["listings", "Listed", "/", "Listings"], ["offers", "With offers", "/offers", "Offers"],
+  ["actions", "Everything", "/actions", "Everything"], ["collections", "Collections", "/collections", "Collections"]] as const;
+function Title({ active }: { active: string }) {
+  return (
+    <Hero className={styles.hero}>
+      <div>
+        <h1 className={s.title}>{shows.find(([key]) => key === active)?.[3] ?? "Listings"}</h1>
+        {active === "listings" && <p className={s.intro}>
+          Buy and sell NFTs and Actions on Ethereum. An Action lets whoever holds it make one specific contract call,
+          like minting a print or changing a setting. <Link href="/help">How it works</Link>
+        </p>}
+      </div>
+    </Hero>
+  );
+}
 // Availability is a filter on one list, not a separate destination. Each choice keeps its own link.
 function Availability({ active, type }: { active: string; type?: string }) {
   const { d } = useMarket();
   const router = useRouter();
   return (
     <>
-      <h1 className={s.hidden}>{shows.find(([key]) => key === active)?.[1] ?? "Listed"}</h1>
       <select aria-label="Show" value={active} onChange={e => {
         const href = shows.find(([key]) => key === e.target.value)![2];
         router.push(marketPath(d, href + (type && e.target.value !== "collections" ? "?type=" + type : "")));
@@ -90,6 +102,7 @@ function Availability({ active, type }: { active: string; type?: string }) {
 export function Collections() {
   const q = useCollections();
   return <>
+    <Title active="collections" />
     <Toolbar className={styles.toolbar} left={<div className={s.controls}><Availability active="collections" /></div>} />
     {q.isPending && !unavailable(q) && <p className={s.notice}>Loading…</p>}
     <IndexError q={q} />
@@ -112,8 +125,8 @@ function urgency(i: Item, owner: Address) {
   return 4;
 }
 
-function Position({ item: i, owner, mine, section, from, selling, show }: {
-  item: Item; owner?: Address; mine: boolean; section: Section; from: string;
+export function Position({ item: i, owner, mine, section, from, selling, show }: {
+  item: Item; owner?: Address; mine: boolean; section: Section | "search"; from: string;
   selling: boolean; show: string;
 }) {
   const { data } = useToken(i.collection, i.tokenId);
@@ -286,6 +299,7 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
   const showControls = !history && !selling && (items.length > 0 || scope !== "all" || position || show || discover || main);
   return (
     <>
+      {main && <Title active={section} />}
       {!main && section !== "detail" && !selling && (
         <Hero>
           <h1 className={s.title}>

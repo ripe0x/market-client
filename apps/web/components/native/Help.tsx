@@ -7,6 +7,8 @@ export function Help() {
   return <>
     <Hero><h1 className={s.title}>How it works</h1></Hero>
     <div className={styles.guide}>
+      <h2>What Market is</h2>
+      <p>Market is a marketplace on Ethereum for NFTs and Actions. An Action lets whoever holds it make one specific contract call, like minting a print, changing a setting or withdrawing fees. The creator decides the call when they make the Action, and it can’t be changed after. Each Action can be bought, sold, given away and used.</p>
       <h2>Buy an NFT</h2>
       <p>Choose <b>Buy NFT</b> to receive it in the same transaction. If delivery fails, the purchase also fails. You may still pay gas.</p>
       <h2>Buy an Action</h2>

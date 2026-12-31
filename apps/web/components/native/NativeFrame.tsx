@@ -150,6 +150,8 @@ export function NativeFrame({ children }: { children: ReactNode }) {
             </button>
             <Search expanded={searching} onNavigate={close} />
             <nav id="market-navigation" className={s.links} aria-label="Market">
+              <Link href="/" onNavigate={close}
+                aria-current={["/", "/listings", "/offers", "/actions", "/collections"].includes(path) ? "page" : undefined}>Browse</Link>
               <Link href="/sell" onNavigate={close} aria-current={path === "/sell" ? "page" : undefined}>Sell</Link>
             </nav>
             {rehearsal ? <span>Read only</span> : demo ? <><Link href="/account">Account</Link><WalletPicker /></> : <ConnectButton.Custom>
@@ -184,10 +186,12 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       )}
       <main className="page">{children}</main>
       <footer className={s.bottom}>
-        {!docsOnly && <Link href="/help">How it works</Link>}
-        <Link href="/docs">Market docs</Link>
-        {!docsOnly && <Link href="/activity">Activity</Link>}
-        {!docsOnly && CHAIN_ID === 11155111 && <Link href="/prints">Test NFTs</Link>}
+        <nav aria-label="More" className={s.footerLinks}>
+          {!docsOnly && <Link href="/help">How it works</Link>}
+          <Link href="/docs">Market docs</Link>
+          {!docsOnly && <Link href="/activity">Activity</Link>}
+          {!docsOnly && CHAIN_ID === 11155111 && <Link href="/prints">Test NFTs</Link>}
+        </nav>
         {!docsOnly && (
           <>
             {dual && <Link href={"/" + other + (path === "/yours" || path === "/account" ? "/yours" : "")}>Market {other} ↗</Link>}
