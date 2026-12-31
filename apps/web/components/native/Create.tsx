@@ -175,7 +175,7 @@ export function Create() {
               </div>
             </>
           ) : (
-            <p>Couldn’t identify the Action. Check <a href={marketPath(ctx.d, "/yours")}>Yours</a> before trying again.</p>
+            <p>Couldn’t identify the Action. Check <a href={marketPath(ctx.d, "/account")}>your account</a> before trying again.</p>
           )}
         </>
       ) : issue ? (

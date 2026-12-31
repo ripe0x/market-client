@@ -137,7 +137,7 @@ export function Deposit({ owner }: { owner: Address }) {
   const funds = useFunds({ mode: "deposit", balance: query.data?.credit, payments: query.data?.payments, vault, refetch: query.refetch });
   return pub && (
     <details className={s.info}>
-      <summary>Add to a balance</summary>
+      <summary>Add ETH to a balance</summary>
       <p>The recipient can withdraw it. You can’t take it back. Offers don’t use your balance.</p>
       <FundsForm funds={funds} mode="deposit" disabled={query.data === undefined} />
     </details>

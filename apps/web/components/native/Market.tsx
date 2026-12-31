@@ -33,7 +33,7 @@ function Screen({ path }: { path: string[] }) {
   const params = useSearchParams();
   const search = params.get("name")?.trim();
   const [route = "", key = "", token = ""] = path;
-  if (rehearsal && ["sell", "yours", "positions"].includes(route))
+  if (rehearsal && ["sell", "account", "yours", "positions"].includes(route))
     return <p className={s.notice}>This fork is read only. <Link href="/actions">Browse Actions</Link></p>;
   if (demo && path.length === 1 && route === "studio") return <Studio studio={demo} />;
   if (CHAIN_ID === 11155111 && route === "prints" && path.length <= 2)
@@ -52,6 +52,7 @@ function Screen({ path }: { path: string[] }) {
         return <Browse key={search} section="actions" search={search || undefined} />;
       case "collections":
         return <Collections />;
+      case "account":
       case "yours":
       case "positions":
         return address ? (
@@ -59,7 +60,7 @@ function Screen({ path }: { path: string[] }) {
         ) : (
           <>
             <Hero>
-              <h1 className={s.title}>Yours</h1>
+              <h1 className={s.title}>Account</h1>
               <Button onClick={openConnectModal}>Connect wallet</Button>
             </Hero>
           </>

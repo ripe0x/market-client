@@ -15,17 +15,11 @@ import { short, hrefFor, receiptStart } from "./data";
 import field from "@/components/chrome/SearchField.module.css";
 import s from "./Market.module.css";
 
-const links = [
-  ["Sell", "/sell"],
-  ["Activity", "/activity"],
-  ["Yours", "/yours"],
-] as const;
-
-function HeaderIcon({ icon }: { icon: "search" | "menu" | "close" }) {
+function HeaderIcon({ icon }: { icon: "search" | "close" }) {
   return (
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
       {icon === "search" && <circle cx="8" cy="8" r="6" />}
-      <path d={icon === "search" ? "M12.5 12.5 18 18" : icon === "close" ? "M3 3L17 17M17 3L3 17" : "M1 4H19M1 10H19M1 16H19"} />
+      <path d={icon === "search" ? "M12.5 12.5 18 18" : "M3 3L17 17M17 3L3 17"} />
     </svg>
   );
 }
@@ -120,19 +114,18 @@ export function NativeFrame({ children }: { children: ReactNode }) {
   const dual = CHAIN_ID === 11155111 && process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL && version && process.env.NEXT_PUBLIC_MARKET_DUAL === "1";
   const other = d && isV110(d) ? "1.0.0" : "1.1.0";
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
-  const [panel, setPanel] = useState<"search" | "menu">();
+  const [searching, setSearching] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const close = () => setPanel(undefined);
+  const close = () => setSearching(false);
   return (
     <div className={s.shell}>
       <header
         className={s.header}
-        data-panel={panel}
+        data-panel={searching ? "search" : undefined}
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || !panel) return;
+          if (event.key !== "Escape" || !searching) return;
           event.preventDefault();
-          (panel === "search" ? searchButton : menuButton).current?.focus();
+          searchButton.current?.focus();
           close();
         }}
       >
@@ -150,33 +143,17 @@ export function NativeFrame({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Search"
               aria-controls="market-search"
-              aria-expanded={panel === "search"}
-              onClick={() => setPanel(panel === "search" ? undefined : "search")}
+              aria-expanded={searching}
+              onClick={() => setSearching(!searching)}
             >
-              <HeaderIcon icon={panel === "search" ? "close" : "search"} />
+              <HeaderIcon icon={searching ? "close" : "search"} />
             </button>
-            <button
-              className={s.toggle}
-              ref={menuButton}
-              type="button"
-              aria-label="Menu"
-              aria-controls="market-navigation"
-              aria-expanded={panel === "menu"}
-              onClick={() => setPanel(panel === "menu" ? undefined : "menu")}
-            >
-              <HeaderIcon icon={panel === "menu" ? "close" : "menu"} />
-            </button>
-            <Search expanded={panel === "search"} onNavigate={close} />
+            <Search expanded={searching} onNavigate={close} />
             <nav id="market-navigation" className={s.links} aria-label="Market">
-              {links.map(([label, href]) => (
-                <Link key={href} href={href} onNavigate={close} aria-current={path === href ? "page" : undefined}>
-                  {label}
-                </Link>
-              ))}
-              {CHAIN_ID === 11155111 && <Link href="/prints" onNavigate={close} aria-current={path.startsWith("/prints") ? "page" : undefined}>Test NFTs</Link>}
+              <Link href="/sell" onNavigate={close} aria-current={path === "/sell" ? "page" : undefined}>Sell</Link>
             </nav>
-            {rehearsal ? <span>Read only</span> : demo ? <WalletPicker /> : <ConnectButton.Custom>
-              {({ mounted, account, chain, openChainModal, openAccountModal, openConnectModal }) =>
+            {rehearsal ? <span>Read only</span> : demo ? <><Link href="/account">Account</Link><WalletPicker /></> : <ConnectButton.Custom>
+              {({ mounted, account, chain, openChainModal, openConnectModal }) =>
                 !mounted || !account || !chain ? (
                   <Button className={s.accountButton} disabled={!mounted} onClick={openConnectModal}>
                     Connect
@@ -184,7 +161,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
                 ) : chain.unsupported || chain.id !== CHAIN_ID ? (
                   <Button className={s.accountButton} onClick={openChainModal}>Switch network</Button>
                 ) : (
-                  <Button className={s.accountButton} variant="secondary" onClick={openAccountModal}>
+                  <Button className={s.accountButton} variant="secondary" href={marketPath(d, "/account")}>
                     <span data-name={account.ensName ? "" : undefined}>{account.ensName || short(account.address)}</span>
                   </Button>
                 )
@@ -209,9 +186,11 @@ export function NativeFrame({ children }: { children: ReactNode }) {
       <footer className={s.bottom}>
         {!docsOnly && <Link href="/help">How it works</Link>}
         <Link href="/docs">Market docs</Link>
+        {!docsOnly && <Link href="/activity">Activity</Link>}
+        {!docsOnly && CHAIN_ID === 11155111 && <Link href="/prints">Test NFTs</Link>}
         {!docsOnly && (
           <>
-            {dual && <Link href={"/" + other + (path === "/yours" ? "/yours" : "")}>Market {other} ↗</Link>}
+            {dual && <Link href={"/" + other + (path === "/yours" || path === "/account" ? "/yours" : "")}>Market {other} ↗</Link>}
             {CHAIN_ID !== 11155111 && <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 1 ? (rehearsal ? "Ethereum fork" : "Ethereum") + (version ? " " + version : "") : "Chain " + CHAIN_ID}</span>}
           </>
         )}

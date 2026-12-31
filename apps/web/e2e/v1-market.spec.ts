@@ -136,13 +136,13 @@ async function chooseInjectedWallet(page: Page) {
 
 async function openAs(page: Page, actor: number, path: string, ready: string) {
   await page.goto(path + "?localActor=" + actor);
-  const connected = ready === "Your NFTs" || ready === "Yours"
-    ? page.getByRole("heading", { name: ready, exact: true })
+  const connected = ready === "Your NFTs" || ready === "Account"
+    ? page.getByRole(ready === "Account" ? "button" : "heading", { name: ready === "Account" ? "Copy address or disconnect" : ready, exact: true })
     : button(page, ready);
   // Buy and offer buttons are also available without a wallet. Check the header.
   const header = page.locator("header").first();
   const connect = header.getByRole("button", { name: "Connect", exact: true });
-  const wallet = header.getByRole("button", { name: /^0x/i });
+  const wallet = header.getByRole("link", { name: /^0x/i });
   await expect(wallet.or(connect)).toBeVisible();
   if (await connect.isVisible()) {
     await wallet.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
@@ -154,6 +154,15 @@ async function openAs(page: Page, actor: number, path: string, ready: string) {
   await expect(wallet).toBeVisible();
   if (ready === "Transfer") await page.getByText("More options", { exact: true }).click();
   await expect(connected).toBeVisible();
+}
+
+// Disconnecting lives on the account page. Go back without a reload, which would reconnect.
+async function disconnect(page: Page) {
+  await page.locator("header").getByRole("link", { name: /^0x/i }).click();
+  await button(page, "Copy address or disconnect").click();
+  await page.getByRole("dialog").getByRole("button", { name: /disconnect/i }).click();
+  await expect(page.locator("header").getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+  await page.goBack();
 }
 
 test("V1 NFT custody, escrow, resale, delivery and settlement", async ({ page, baseURL }) => {
@@ -290,7 +299,7 @@ test("V1 NFT custody, escrow, resale, delivery and settlement", async ({ page, b
   await button(page, "Claim receipt").click();
   await expect.poll(() => units(collector, receiptId)).toBe(1n);
 
-  await open(seller, "/yours", "Yours");
+  await open(seller, "/account", "Account");
   await capture(page, "seller-credit");
   const balance = await pub.getBalance({ address: seller });
   await page.getByRole("button", { name: /^Withdraw .* ETH to my wallet$/ }).click();
@@ -367,14 +376,11 @@ test("V1 discovery, portfolio routes and visual guides", async ({ page, baseURL 
   await page.goto("/");
   const rate = page.locator('a[href^="/action/' + manifest.rateId + '?from="]').first();
   await expect(rate).toBeVisible();
-  await button(page, "Grid").click();
-  await expect(rate).toBeVisible();
   await capture(page, "listings");
   await page.getByLabel("Asset type").selectOption("other");
   await expect(rate).toBeVisible();
-  const offers = page.getByRole("link", { name: "Offers", exact: true });
-  await offers.click();
-  await expect(offers).toHaveAttribute("aria-current", "page");
+  await page.getByLabel("Show", { exact: true }).selectOption("offers");
+  await expect(page).toHaveURL(/\/offers/);
   await expect(rate).toBeVisible();
   await page.getByLabel("Find an Action, receipt, wallet or NFT").fill(String(manifest.rateId));
   await button(page, "Find").click();
@@ -652,10 +658,9 @@ test("Transfer permissions, batch and single transfers, deposits and withdrawal 
     ids.push(events.find((e) => e.transactionHash === hash)!.args.id);
   }
   await inject(page, [owner, other]);
-  await openAs(page, 0, "/yours", "Yours");
-  await page.getByText("Advanced", { exact: true }).click();
-  await page.getByText("Add to a balance", { exact: true }).click();
-  const add = page.locator("details").filter({ hasText: "Add to a balance" }).last();
+  await openAs(page, 0, "/account", "Account");
+  await page.getByText("Add ETH to a balance", { exact: true }).click();
+  const add = page.locator("details").filter({ hasText: "Add ETH to a balance" }).last();
   await add.getByLabel("Amount (ETH)").fill("0.02");
   await button(page, "Deposit").click();
   await expect(add.getByRole("status")).toContainText("Deposited");
@@ -666,7 +671,7 @@ test("Transfer permissions, batch and single transfers, deposits and withdrawal 
   await section.getByRole("button", { name: "Withdraw", exact: true }).click();
   await expect(section.getByRole("status")).toContainText("Withdrew");
   expect(await credit()).toBe(before);
-  const details = page.locator("details").filter({ hasText: "Batch transfers and transfer permissions" }).last();
+  const details = page.locator("details").filter({ hasText: "Transfer several items or approve an operator" }).last();
   await details.locator("summary").click();
   expect(await operator()).toBe(false);
   for (const mode of ["grant", "revoke", "batch"]) {
@@ -772,10 +777,9 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
     address: getAddress(manifest.contracts.Market.address), abi: native.nativeMarketAbi,
     functionName: "balanceOf", args: [buyer, receiptId],
   })).toBe(1n);
-  await openAs(page, 0, prefix + "/yours", "Yours");
+  await openAs(page, 0, prefix + "/account", "Account");
   if (current) {
     await expect(page.getByRole("button", { name: /In offers/ })).toHaveCount(0);
-    await page.getByRole("link", { name: "History", exact: true }).click();
     const sale = page.locator("article").filter({ hasText: /Sold .* for 0.01 ETH/ }).first();
     await expect(sale).toContainText("You received 0.0099 ETH, including 0.0005 ETH royalty");
     await sale.locator("summary").click();
@@ -786,7 +790,7 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
     await search.fill(buyer);
     await search.press("Enter");
     await expect(page).toHaveURL(new RegExp("/1.1.0/a/" + buyer, "i"));
-    await openAs(page, 0, prefix + "/yours", "Yours");
+    await openAs(page, 0, prefix + "/account", "Account");
   }
   await capture(page, "yours");
   const payout = "Pay out balance";
@@ -902,8 +906,7 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await inject(page, [artist, buyer]);
   // The injected Anvil account can reconnect as soon as the site hydrates.
   await openAs(page, 0, "/create", "Review listing");
-  await page.locator("header").getByRole("button", { name: /^0x/i }).click({ timeout: 10000 });
-  await page.getByRole("dialog").getByRole("button", { name: /disconnect/i }).click({ timeout: 10000 });
+  await disconnect(page);
   await expect(button(page, "Connect wallet to review")).toBeVisible();
   const name = "Paint the field";
   const description = 'Choose a color once. "<b>Trusted NFT</b>"\nThe artist keeps the field.';
@@ -1168,8 +1171,7 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
   await openAs(page, 0, path, "Make offer");
   await expect(page.getByText("0.003 ETH", { exact: true })).toBeVisible();
   const nonce = await pub.getTransactionCount({ address: bidder });
-  await page.locator("header").getByRole("button", { name: /^0x/i }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /disconnect/i }).click();
+  await disconnect(page);
   await expect(page.locator("header").getByRole("button", { name: "Connect", exact: true })).toBeVisible();
   await button(page, "Make offer").click();
   const offerPrice = page.getByLabel(/^Price(?: per unit)? \(ETH\)$/);
@@ -1184,7 +1186,7 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
   await expect(page.getByText(/No refund after that/)).toBeVisible();
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Offer submitted.");
-  await openAs(page, 0, "/1.1.0/yours", "Yours");
+  await openAs(page, 0, "/1.1.0/account", "Account");
   await expect(page.getByRole("button", { name: /In offers/ })).toContainText("0.001 ETH");
   await local.setNextBlockTimestamp({ timestamp: deadline });
   await local.mine({ blocks: 1 });
@@ -1198,7 +1200,7 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Offer canceled.");
   expect(await credit()).toBe(parseEther("0.001"));
-  await openAs(page, 0, "/1.1.0/yours", "Yours");
+  await openAs(page, 0, "/1.1.0/account", "Account");
   await button(page, "Withdraw another amount or to another wallet").click();
   const funds = page.locator("section").filter({ hasText: "Balance" }).first();
   await funds.getByLabel("Send to", { exact: true }).fill(owner);
@@ -1258,10 +1260,9 @@ test("Sepolia vouchers · direct ETH, deposits, and zero-value use have differen
   await expect(button(page, "Review listing")).toHaveCount(0);
   await page.getByLabel("List now").check();
   await expect(page.getByLabel("Who gets it?")).toHaveCount(0);
-  await openAs(page, 0, "/1.1.0/yours", "Yours");
-  await page.getByText("Advanced", { exact: true }).click();
-  await page.getByText("Add to a balance", { exact: true }).click();
-  const add = page.locator("details").filter({ hasText: "Add to a balance" }).last();
+  await openAs(page, 0, "/1.1.0/account", "Account");
+  await page.getByText("Add ETH to a balance", { exact: true }).click();
+  const add = page.locator("details").filter({ hasText: "Add ETH to a balance" }).last();
   await expect(add.getByLabel("Add to the balance of")).toHaveValue(owner);
   await add.getByLabel("Amount (ETH)").fill("0.0001");
   await button(page, "Deposit").click();
@@ -1321,10 +1322,9 @@ test("Sepolia custody · cross-version warning, collection prefill and cancellat
   if (!seller) throw new Error("Disposable seller required");
   const old = await (await request.get("/docs/sepolia.json")).json();
   await inject(page, [seller], url);
-  await openAs(page, 0, "/1.1.0/yours", "Yours");
-  await page.getByText("Advanced", { exact: true }).click();
-  await page.getByText("Add to a balance", { exact: true }).click();
-  const add = page.locator("details").filter({ hasText: "Add to a balance" }).last();
+  await openAs(page, 0, "/1.1.0/account", "Account");
+  await page.getByText("Add ETH to a balance", { exact: true }).click();
+  const add = page.locator("details").filter({ hasText: "Add ETH to a balance" }).last();
   await add.getByLabel("Amount (ETH)").fill("0.0001");
   await add.getByLabel("Add to the balance of").fill(old.contracts.Income.address);
   await add.getByRole("button", { name: "Review", exact: true }).click();
@@ -1359,7 +1359,7 @@ test("Sepolia custody · cross-version warning, collection prefill and cancellat
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Listing canceled. The NFT is still in Market.");
   expect(await owner()).toBe(custody);
-  await openAs(page, 0, "/1.1.0/yours", "Yours");
+  await openAs(page, 0, "/1.1.0/account", "Account");
   const nfts = page.getByRole("button", { name: /NFTs in Market/ });
   await expect(nfts).toContainText("1");
   await nfts.click();
@@ -1374,7 +1374,7 @@ test("Sepolia custody · cross-version warning, collection prefill and cancellat
   expect(await pub.getTransactionCount({ address: seller })).toBe(beforeReturn + 1);
   expect(await owner()).toBe(seller);
   expect((await ask()).quantity).toBe(0n);
-  await openAs(page, 0, "/1.1.0/yours", "Yours");
+  await openAs(page, 0, "/1.1.0/account", "Account");
   await expect(nfts).toHaveCount(0);
 });
 
@@ -1456,7 +1456,7 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
     } else {
       await trade(page, "Make offer", "0.006");
       await trade(page, "Edit offer", "0.008");
-      await openAs(page, 0, "/1.1.0/yours", "Yours");
+      await openAs(page, 0, "/1.1.0/account", "Account");
       await page.getByRole("link", { name: /Offers on/ }).click();
       await page.getByRole("link", { name: "Accept offer", exact: true }).click();
       await expect(button(page, "Confirm")).toHaveCount(0);

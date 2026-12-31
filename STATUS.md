@@ -30,6 +30,10 @@ Checks: web type check, style check and 62 web tests. The 20 private Sepolia for
 
 Deploy to `ripe-market-sepolia` from a clean clone, not a git worktree. In a worktree the Netlify CLI skips `apps/web/netlify.toml` and uploads the source folder. That happened once on an unlinked preview address, which was deleted after about ten minutes. It held no credentials.
 
+**Brief pass.** Measured against `docs/ui-brief.md`. The header is logo, search, Sell and the wallet. The wallet opens `/account`, which has copy and disconnect. Old `/yours` links still work. Activity and Test NFTs moved to the footer, and "Yours" is gone from the app. Home is one list with a Show menu for Listed, With offers, Everything and Collections, plus type and sort. The giant tabs and the Table and Grid switch are gone. Each choice keeps its own link. The account page is one inventory. A Show menu narrows it to listed items, offers made or offers received. Items that need the owner load first. History sits below the inventory. Deposits and the batch transfer and operator tools are separate panels at the bottom, not an Advanced menu. Old `?tab=` links land on the matching filter. Sorting only covers loaded pages.
+
+Checks: type and style checks passed, and all 20 private Sepolia fork checks passed on desktop and mobile at block 12,438,865.
+
 # Sepolia marketplace UI · December 31, 2026
 
 The Sepolia-only UI revision keeps the Market 1.1.0 contracts and replaces the separate creation entry with Sell. Listings rank by the displayed purchase plus use cost. Existing versioned links and unversioned legacy receipt and Action lookups retain their network and release.

@@ -202,7 +202,7 @@ export function useMarket() {
         }
         const { id } = await native.discoverNativeNFT(pub, d, collection, tokenId);
         if (!id || !(await native.nativeOrder(pub, d, id, "ask", address)).order.quantity)
-          throw new Error("Transaction confirmed. Check current custody and listing in Yours before retrying.");
+          throw new Error("Transaction confirmed. Check your account before trying again.");
       }
       return receipts ?? staged;
     });

@@ -69,7 +69,7 @@ export function Transfers() {
   }
   return (
     <details className={s.info}>
-      <summary>Batch transfers and transfer permissions</summary>
+      <summary>Transfer several items or approve an operator</summary>
       <fieldset className={s.fields} disabled={busy || !!review}>
         <label>
           Operation

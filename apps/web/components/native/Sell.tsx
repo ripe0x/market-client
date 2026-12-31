@@ -253,11 +253,11 @@ function Listing({
         separate,
       );
       if ((await reconcile()).length)
-        throw new Error("Could not verify all listings. Check Yours before retrying.");
+        throw new Error("Could not verify all listings. Check your account before trying again.");
     } catch (e) {
       const message = rpcMessage(e, "Couldn’t complete the listing.");
       setError(message);
-      await reconcile().catch(() => setError(message + " Check Yours before retrying."));
+      await reconcile().catch(() => setError(message + " Check your account before trying again."));
       setAttempt(n => n + 1);
     } finally {
       void holdings.refetch();

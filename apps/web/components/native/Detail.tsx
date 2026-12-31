@@ -416,7 +416,7 @@ function ActionPanel({
               {success.kind === "ask" ? <ShareListing id={id} /> : <>
                 <TxLink chainId={d.chainId} hash={success.hash}>View transaction</TxLink>
                 {success.receiptId ? <>{" · "}<Link href={"/receipt/" + success.receiptId}>View receipt</Link></>
-                  : (success.kind === "cancelBid" || success.kind === "sell") && <>{" · "}<Link href="/yours">Withdraw</Link></>}
+                  : (success.kind === "cancelBid" || success.kind === "sell") && <>{" · "}<Link href="/account">Withdraw</Link></>}
               </>}
             </p>
           )}

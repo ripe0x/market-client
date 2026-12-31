@@ -81,7 +81,7 @@ export async function quoteListings(
     }
     const owner = await pub.readContract({ ...read, functionName: "ownerOf", args: [tokenId] });
     if (!isAddressEqual(owner, account))
-      throw new Error(`Your wallet no longer owns #${tokenId}. Check Yours before retrying.`);
+      throw new Error(`Your wallet no longer owns #${tokenId}. Check your account before trying again.`);
     const [artist, requested] = royaltySupport.get(collection)
       ? await pub.readContract({ ...read, functionName: "royaltyInfo", args: [tokenId, price] })
       : ([zeroAddress, 0n] as const);

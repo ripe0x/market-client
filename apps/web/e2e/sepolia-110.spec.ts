@@ -51,13 +51,12 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
 test("Sepolia 1.1.0 · account totals and offer filter", async ({ page }) => {
   // This seller has live listings. Accounts without live positions hide zero totals.
   await page.goto("/1.1.0/a/0x1018163E93D535284257CDE75500F0f43F0dC59F");
-  const offers = page.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Offers" });
-  await expect(offers).toBeEnabled();
+  const show = page.getByLabel("Show", { exact: true });
   await expect(page.getByText(/Repaint the shared canvas/).first()).toBeVisible();
-  await offers.click();
-  await expect(offers).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Received" }).click();
-  await expect(page.getByRole("link", { name: "Received" })).toHaveAttribute("aria-current", "page");
+  await show.selectOption("offers");
+  await expect(page).toHaveURL(/show=offers/);
+  await show.selectOption("received");
+  await expect(page).toHaveURL(/show=received/);
   await expect(page.getByText(/Indexed through block/)).toHaveCount(0);
   await fit(page);
 });
@@ -103,11 +102,10 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
   await searchAgain(page, "#2");
   await expect(page.getByRole("link", { name: /Market Print #2/ }).first()).toBeVisible();
   await page.goto("/1.1.0");
-  await page.getByRole("link", { name: "Collections" }).click();
+  await page.getByLabel("Show", { exact: true }).selectOption("collections");
   await expect(page.getByText(/\d+ listed/).first()).toBeVisible();
   await fit(page);
   await page.goto("/1.1.0/a/" + account);
-  await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(page.locator("article").first()).toBeVisible();
   await page.locator("article summary").first().click();
   await expect(page.locator('article a[href^="https://evm.now/tx/"]').first()).toBeVisible();
@@ -119,8 +117,7 @@ test("Sepolia 1.1.0 · listings show NFT images and keep other Actions text-only
   await page.goto("/1.1.0");
   const action = page.locator('main a[href^="' + repaint + '"]');
   const nft = page.locator('main a[href^="/1.1.0/action/"]').filter({ hasText: /Market Print #1/ }).first();
-  for (const view of ["Table", "Grid"]) {
-    await page.getByRole("button", { name: view, exact: true }).click();
+  {
     await expect(action).toContainText("Repaint the shared canvas");
     await expect(action).toContainText("0.0006 ETH");
     await expect(nft.locator("img")).toBeVisible();

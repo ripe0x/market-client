@@ -21,6 +21,6 @@ export function takeIntent(id: string, intent: string | null) {
 export function backTo(value: string | null) {
   if (!value || value.length > 4096 || /[\\\x00-\x1f#]/.test(value)) return "/";
   const path = value.split("?")[0];
-  return path && /^\/(?:actions|sell|offers|search|activity|collections|yours|positions|[ac]\/0x[0-9a-fA-F]{40}(?:\/\d{1,78})?)?$/.test(path)
+  return path && /^\/(?:actions|sell|offers|search|activity|collections|account|yours|positions|[ac]\/0x[0-9a-fA-F]{40}(?:\/\d{1,78})?)?$/.test(path)
     ? value : "/";
 }
