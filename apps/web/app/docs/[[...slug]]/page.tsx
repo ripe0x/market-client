@@ -22,7 +22,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata(p: Params) {
   const { doc } = await find(p);
-  return { title: `${doc.title} · Market docs`, description: doc.lead };
+  return { title: doc.slug ? `${doc.title} · Market docs` : "Market docs", description: doc.lead };
 }
 
 export default async function Page(p: Params) {

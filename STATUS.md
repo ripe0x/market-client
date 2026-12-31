@@ -1,6 +1,6 @@
 # Interface copy fixes · December 31, 2026
 
-Local branch `claude/copy-review`, based on `c9028ef`. Not pushed or deployed. `CLAUDE.md` holds the copy rules.
+Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
 
 - **Errors.** Contract, wallet and RPC errors go through `apps/web/lib/rpcError.ts`. Raw library text no longer reaches the main app. The transaction inspector is unchanged. If a wallet fails without clearly refusing, the app says to check the wallet before trying again.
 - **Unknown calls.** The warning moved from every item and form to the review step. It still appears for every call the app can't match to a verified interface.
@@ -26,7 +26,9 @@ The New Action test, expected result and item page warning came later. The full 
 
 Not done: listing active operator approvals on Yours needs approval events in the index.
 
-Checks: web type check, style check and 62 web tests. The 20 private Sepolia fork checks passed across two runs at block 12,438,865. The first passed 18, failed one on a link that appeared twice, and stopped before the last when the Mac app restarted. After removing the duplicate link, both passed on desktop and mobile on a fresh fork. Share previews were read on the fork for an Action and an NFT, both unlisted, so a price on the image is unchecked. The chain 31337 checks and the public read only suite were updated but not run. No production build was run. No public transaction was sent.
+Checks: web type check, style check and 62 web tests. The 20 private Sepolia fork checks passed across two runs at block 12,438,865. The first passed 18, failed one on a link that appeared twice, and stopped before the last when the Mac app restarted. After removing the duplicate link, both passed on desktop and mobile on a fresh fork. Share previews were read on the fork for an Action and an NFT, both unlisted, and a live Sepolia listing showed its price. All 22 read only checks passed against a Netlify preview of the production build on desktop and mobile. Ten first failed on old wording and passed after the tests were updated. The chain 31337 checks were updated but not run. No public transaction was sent.
+
+Deploy to `ripe-market-sepolia` from a clean clone, not a git worktree. In a worktree the Netlify CLI skips `apps/web/netlify.toml` and uploads the source folder. That happened once on an unlinked preview address, which was deleted after about ten minutes. It held no credentials.
 
 # Sepolia marketplace UI · December 31, 2026
 

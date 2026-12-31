@@ -14,7 +14,7 @@ async function fit(page: Page) {
 test("Sepolia 1.1.0 · identical IDs open distinct records", async ({ page }) => {
   for (const [prefix, holder] of [["", originalHolder], ["/1.1.0", account]] as const) {
     await page.goto(prefix + receipt);
-    await page.getByText("Receipt details", { exact: true }).click();
+    await page.getByText("Technical details", { exact: true }).click();
     await expect(page.getByText(new RegExp("Holder at use .*" + holder, "i"))).toBeVisible();
     const source = page.locator("main a").filter({ hasText: "Action #" });
     expect(await source.getAttribute("href")).toMatch(prefix ? /^\/1\.1\.0\/action\// : /^\/1\.0\.0\/action\//);
@@ -29,8 +29,8 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
   await expect(page.getByText("Paint the canvas — 10 units").first()).toBeVisible();
   await page.locator('main a[href^="' + timed + '"]').first().click();
   await page.getByText("Technical details").click();
-  await expect(page.getByText(/Holder chooses 0 .*16777215/)).toBeVisible();
-  await expect(page.getByText("By issuer", { exact: false })).toBeVisible();
+  await expect(page.getByText(/Chosen when used, 0 to 16777215/)).toBeVisible();
+  await expect(page.getByText("Created by", { exact: false })).toBeVisible();
   await fit(page);
   await page.goto("/1.0.0/actions?name=paint");
   await expect(page.getByText("Name search is unavailable here")).toBeVisible();
@@ -43,7 +43,7 @@ test("Sepolia 1.1.0 · named Action terms and fees", async ({ page }) => {
   await expect(page.getByText("1%", { exact: true }).first()).toBeVisible();
   await fit(page);
   await page.getByRole("link", { name: "Rate ↗" }).click();
-  await expect(page.getByText(/Existing units keep/)).toBeVisible();
+  await expect(page.getByText(/NFTs already in Market keep/)).toBeVisible();
   await expect(page.getByText("1%", { exact: true }).first()).toBeVisible();
   await fit(page);
 });
@@ -76,13 +76,12 @@ test("Sepolia 1.1.0 · named drafts and explicit function declarations", async (
   await input.fill("function paint(uint256 rgb) payable");
   await expect(page.getByText("Entered declaration", { exact: true })).toBeVisible();
   await expect(page.getByText("paint", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/Holder chooses 0 .*16777215/)).toBeVisible();
+  await expect(page.getByText(/Chosen when used, 0 to 16777215/)).toBeVisible();
   await input.fill("function unrelated(uint256 rgb) payable");
   await expect(page.getByText("Entered declaration", { exact: true })).toHaveCount(0);
   await page.goto("/1.0.0/create");
-  await page.getByText(/Advanced settings ·/).click();
-  await page.getByLabel("Create without listing").check();
-  await expect(page.getByLabel("Initial holder")).toBeVisible();
+  await page.getByLabel("Set up first").check();
+  await expect(page.getByLabel("Who gets it?")).toBeVisible();
   await expect(page.getByLabel("Action name")).toHaveCount(0);
 });
 
@@ -148,7 +147,7 @@ test("Sepolia 1.1.0 · throttled Action shows indexed terms without trade contro
   }
   await page.goto(repaint);
   await expect(page.getByRole("heading", { name: "Repaint the shared canvas" })).toBeVisible();
-  await expect(page.getByText(/Read only · Indexed through block/)).toBeVisible();
+  await expect(page.getByText("Prices may be out of date")).toBeVisible();
   await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry now" })).toBeEnabled();
   await expect(page.locator("main")).not.toContainText(/viem@|Request body|gateway.tenderly|Action unavailable/);
@@ -164,7 +163,7 @@ test("Sepolia 1.1.0 · Named Action recovers after throttling without a reload",
   await page.getByRole("button", { name: "Retry now" }).click();
   await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buy and use", exact: true })).toBeVisible();
-  await expect(page.getByText(/Read only · Indexed through block/)).toHaveCount(0);
+  await expect(page.getByText("Prices may be out of date")).toHaveCount(0);
   await fit(page);
 });
 
@@ -182,13 +181,13 @@ test("Sepolia 1.1.0 · Named Action works through PublicNode when Tenderly is bu
   await page.goto(repaint);
   await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Repaint the shared canvas" })).toBeVisible();
-  await expect(page.getByText(/Trading is paused|Action unavailable/)).toHaveCount(0);
+  await expect(page.getByText(/The network is busy|Action unavailable/)).toHaveCount(0);
   await expect(page.getByText("0.0001 ETH to buy + 0.0005 ETH to use per unit")).toBeVisible();
   await expect(page.getByLabel("Solidity declaration (optional)")).toBeHidden();
   const activity = page.locator("main details").filter({ has: page.locator("summary", { hasText: /^Activity$/ }) });
   await expect(activity).not.toHaveAttribute("open");
   await activity.locator("summary").first().click();
-  await expect(activity.getByText(/Listed/).first()).toBeVisible();
+  await expect(activity.getByText(/ listed /).first()).toBeVisible();
   expect(attempts).toBe(1);
   expect(methods[0]).toBe("eth_chainId");
   expect(methods).toEqual(expect.arrayContaining(["eth_getCode", "eth_call", "eth_blockNumber"]));
