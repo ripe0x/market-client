@@ -1,4 +1,4 @@
-import { decodeFunctionResult, encodeFunctionResult, encodeFunctionData, getAddress, isAddress, keccak256, parseAbi, type Address, type Hex, type PublicClient } from "viem";
+import { decodeFunctionResult, encodeFunctionResult, encodeFunctionData, getAddress, isAddress, keccak256, parseAbi, parseEventLogs, toHex, type Address, type Hex, type PublicClient } from "viem";
 
 /** Native Market subset. Named issuance is optional on deployments predating actionTextLimits. */
 export const nativeMarketAbi = parseAbi([
@@ -214,9 +214,107 @@ export async function simulateNative(pub:PublicClient,d:NativeDeployment,call:Na
   return {blockNumber,result:result.data??"0x",estimatedGas:gas};
 }
 
+// Addresses nobody controls, used only inside simulations.
+const placeholder=(label:string)=>getAddress("0x"+keccak256(toHex("market.simulation."+label)).slice(-40));
+
+/**
+ * Test a listed Action for a buyer who hasn't connected or chosen anything. A placeholder wallet stands in, so
+ * a failure is a warning, not proof. Skips calls that depend on the holder or a chosen number: some need a
+ * value no sample would hit, such as a recent block hash.
+ */
+export async function testNativePurchase(pub:PublicClient,d:NativeDeployment,info:Pick<NativeInspection,"id"|"spec"|"ask"|"live"|"blockNumber">):Promise<"works"|"fails"|"unknown"> {
+  const {id,spec,blockNumber}=info;
+  const [seller,ask]=info.ask;
+  if(!info.live||!ask.orderId||spec.minNumber!==spec.maxNumber||spec.words.some(w=>w.source===2))return "unknown";
+  const buyer=placeholder("buyer");
+  try {
+    const [block]=await pub.simulateBlocks({blockNumber,blocks:[{
+      stateOverrides:[{address:buyer,balance:MAX_UINT128}],
+      calls:[{account:buyer,to:d.market,value:ask.price+spec.valuePerUnit,data:nativeBuyData({id,seller,quantity:1n,
+        orderId:ask.orderId,deadline:0n,useUnits:1n,beneficiary:buyer,number:spec.minNumber})}],
+    }]});
+    return block!.calls[0]?.status==="success"?"works":"fails";
+  } catch { return "unknown"; }
+}
+
+const movementAbi=parseAbi([
+  "event Transfer(address indexed from,address indexed to,uint256 indexed id)",
+  "event TransferSingle(address indexed operator,address indexed from,address indexed to,uint256 id,uint256 value)",
+  "event TransferBatch(address indexed operator,address indexed from,address indexed to,uint256[] ids,uint256[] values)",
+]);
+const amountAbi=parseAbi(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
+const creditAbi=parseAbi(["event Credited(address indexed source,address indexed recipient,uint256 amount)"]);
+const tokenAbi=parseAbi(["function symbol() view returns(string)","function decimals() view returns(uint8)"]);
+// Nodes report plain ETH transfers as Transfer logs from one of these, never from a real contract.
+const ethLogs=["0xfffffffffffffffffffffffffffffffffffffffe","0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"];
+
+export type NativeMove={
+  kind:"nft"|"tokens"|"eth"|"balance";holder:Address;
+  /** Negative only for the account that signs. */
+  amount:bigint;token?:Address;id?:bigint;symbol?:string;decimals?:number};
+export type NativeOutcome={moves:NativeMove[];ethTraced:boolean};
+
+/**
+ * What the reviewed transaction would move, from its own simulated logs. Leaves out the purchase itself:
+ * the unit, the price and the Action's balance. Contracts write their own logs, so a dishonest one can
+ * still misreport its own tokens. Undefined means the preview could not run.
+ */
+export async function previewNativeOutcome(pub:PublicClient,d:NativeDeployment,call:NativeCall,action:Address,blockNumber:bigint):Promise<NativeOutcome|undefined> {
+  const from=placeholder("trace.from"),to=placeholder("trace.to");
+  try {
+    const payments=await paymentsAddress(pub,d,blockNumber);
+    const [block]=await pub.simulateBlocks({blockNumber,traceTransfers:true,blocks:[{
+      stateOverrides:[{address:from,balance:MAX_UINT128}],
+      // A known transfer first. If its log is missing, this node doesn't report ETH.
+      calls:[{account:from,to,value:1n},{account:call.account,to:call.to,data:call.data,value:call.value}],
+    }]});
+    const [probe,result]=block!.calls;
+    if(!result||result.status!=="success")return;
+    const ethLog=ethLogs.find(a=>probe?.logs?.some(l=>l.address.toLowerCase()===a));
+    const logs=result.logs??[];
+    const real=logs.filter(l=>!ethLogs.includes(l.address.toLowerCase()));
+    const same=(a:Address,b:Address)=>a.toLowerCase()===b.toLowerCase();
+    const internal=(a:Address)=>[ZERO,action,d.market,payments].some(b=>same(a,b as Address));
+    const net=new Map<string,NativeMove>();
+    const add=(kind:NativeMove["kind"],holder:Address,amount:bigint,token?:Address,id?:bigint)=>{
+      const key=[kind,holder,token,id].join(":").toLowerCase();
+      const move=net.get(key)??{kind,holder,amount:0n,token,id};
+      move.amount+=amount;net.set(key,move);
+    };
+    const pass=(kind:NativeMove["kind"],a:Address,b:Address,amount:bigint,token?:Address,id?:bigint)=>{
+      add(kind,a,-amount,token,id);add(kind,b,amount,token,id);
+    };
+    for(const l of parseEventLogs({abi:movementAbi,logs:real})){
+      const unit=(id:bigint)=>same(l.address,d.market)&&id===BigInt(action);
+      if(l.eventName==="Transfer")pass("nft",l.args.from,l.args.to,1n,l.address,l.args.id);
+      else if(l.eventName==="TransferSingle"){if(!unit(l.args.id))pass("nft",l.args.from,l.args.to,l.args.value,l.address,l.args.id);}
+      else l.args.ids.forEach((id,i)=>{if(!unit(id))pass("nft",l.args.from,l.args.to,l.args.values[i]??0n,l.address,id);});
+    }
+    for(const l of parseEventLogs({abi:amountAbi,logs:real}))pass("tokens",l.args.from,l.args.to,l.args.value,l.address);
+    if(ethLog){
+      // The signer's payment is already the total. Anything beyond it came back.
+      add("eth",call.account,call.value);
+      for(const l of parseEventLogs({abi:amountAbi,logs:logs.filter(l=>l.address.toLowerCase()===ethLog)}))
+        pass("eth",l.args.from,l.args.to,l.args.value);
+    }
+    for(const l of parseEventLogs({abi:creditAbi,logs:real}))
+      if(same(l.address,payments)&&!same(l.args.source,d.market))add("balance",l.args.recipient,l.args.amount);
+    const moves=[...net.values()].filter(m=>!internal(m.holder)&&(m.amount>0n||(m.amount<0n&&same(m.holder,call.account))));
+    for(const token of new Set(moves.filter(m=>m.kind==="tokens").map(m=>m.token!))){
+      const read={address:token,abi:tokenAbi,blockNumber} as const;
+      const [symbol,decimals]=await Promise.all([
+        pub.readContract({...read,functionName:"symbol"}),pub.readContract({...read,functionName:"decimals"}),
+      ]).catch(()=>[undefined,undefined]);
+      for(const m of moves)if(m.token===token&&symbol&&/^[\x21-\x7e]{1,12}$/.test(symbol)){m.symbol=symbol;m.decimals=decimals;}
+    }
+    return {moves,ethTraced:!!ethLog};
+  } catch { return; }
+}
+
 /**
  * Create the reviewed Action and use one unit in a single simulated block. Nothing is sent.
- * A pass covers only the sampled inputs at this block. "unknown" means the test itself could not run.
+ * A result covers only the sampled inputs at this block. When the holder chooses a number, "fails" can mean
+ * only that the samples were wrong. "unknown" means the test itself could not run.
  */
 export async function testNativeUse(pub:PublicClient,input:{create:NativeCall;id:bigint;owner:Address;spec:NativeSpec;blockNumber:bigint}):Promise<"works"|"fails"|"unknown"> {
   const {create,id,owner,spec}=input;

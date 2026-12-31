@@ -3,7 +3,7 @@
 import { rehearsal } from "@/lib/mainnet";
 
 import { useEffect, useRef, useState } from "react";
-import { parseAbi, parseEventLogs, zeroAddress } from "viem";
+import { maxUint256, parseAbi, parseEventLogs, zeroAddress } from "viem";
 import { native } from "@market/protocol";
 import { Button } from "@/components/ui";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -65,6 +65,8 @@ export function Create() {
   const issue = review && review.account === account && chainId === d.chainId ? review : undefined;
   // The reviewed operation decides what the review says and submits, never the form behind it.
   const listed = issue ? issue.op.kind === "createAndAsk" : listing;
+  // A chosen number can have valid values that no sample hits. Only a call without one certainly fails.
+  const fails = issue?.use === "fails" && (issue.op.spec.minNumber === issue.op.spec.maxNumber ? "always" : "samples");
   const issuingToSelf = issue && issue.op.owner.toLowerCase() === issue.account.toLowerCase();
   const [created, setCreated] = useState<{ id?: bigint }>();
   const busy = loading || pending;
@@ -243,6 +245,9 @@ export function Create() {
           {issue.use !== "works" && (
             <p role="alert">
               {issue.use === "unknown" ? "Couldn’t test this call. Go back and review again, or continue without a test."
+                : fails === "samples"
+                  ? "This call failed with the " + (issue.op.spec.maxNumber === maxUint256 ? "lowest number" : "lowest and highest numbers") +
+                    " a buyer can choose. Others may work. If the contract has to give this Action permission or assets first, create it without listing."
                 : listed ? "This call currently fails, so buyers couldn’t use it. If the contract has to give this Action permission or assets first, create it without listing."
                 : "This call currently fails, so this Action can’t be used yet."}
             </p>
@@ -278,16 +283,16 @@ export function Create() {
               Back
             </Button>
             <Button
-              variant={listed && issue.use === "fails" ? "secondary" : "primary"}
+              variant={listed && fails === "always" ? "secondary" : "primary"}
               disabled={busy || (!!issue.op.spec.deadline && !ack)}
               size="medium"
               busy={busy}
               onClick={create}
             >
-              {!listed ? "Create Action" : issue.use === "fails" ? "List anyway" : "List Action"}
+              {!listed ? "Create Action" : fails === "always" ? "List anyway" : "List Action"}
             </Button>
-            {listed && issue.use === "fails" && (
-              <Button size="medium" disabled={busy} onClick={() => {
+            {listed && fails && (
+              <Button size="medium" variant={fails === "always" ? "primary" : "secondary"} disabled={busy} onClick={() => {
                 setOwner(undefined);
                 setListing(false);
                 void prepare(false);

@@ -1,6 +1,6 @@
 import { native } from "@market/protocol";
 import { isAddress, isAddressEqual, maxUint256, zeroAddress } from "viem";
-import { readArtwork, readDetail, readSource } from "@/components/native/readViews";
+import { readArtwork, readDetail, readSource, readUseTest } from "@/components/native/readViews";
 import { releaseManifest } from "@/lib/marketRelease";
 import { ethereumClient as pub, ethereumDeployment } from "@/server/ethereum";
 
@@ -39,6 +39,7 @@ function lookup(d: native.NativeDeployment, kind: string, key: string, params: U
   if (id >= firstReceipt) return;
   if (kind === "action") return () => readDetail({ ...ctx, account }, id);
   if (kind === "source") return () => readSource(ctx, id);
+  if (kind === "test") return () => readUseTest(ctx, id);
   if (kind === "art") return () => readArtwork(ctx, id);
   if (kind === "ask" || kind === "bid") {
     const cursor = params.get("cursor") ?? "0";
@@ -61,7 +62,7 @@ export async function GET(req: Request, context: { params: Promise<{ kind: strin
   if (!read) return new Response(null, { status: 400 });
   const path = kind + "/" + id + (searchParams.size ? "?" + searchParams : "");
   const shared = !searchParams.size && kind !== "credit";
-  const ttl = kind === "source" ? 120 : kind === "art" ? 45 : 5;
+  const ttl = kind === "source" ? 120 : kind === "test" ? 60 : kind === "art" ? 45 : 5;
   const cached = cache.get(path);
   let json = cached && cached.until > Date.now() ? cached.json : undefined;
   if (!json) {

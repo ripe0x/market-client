@@ -7,12 +7,13 @@ Local branch `claude/copy-review`, based on `c9028ef`. Not pushed or deployed. `
 - **Buyer review.** The fee and royalty moved into the seller details. Labels are Market fee and Royalty.
 - **Index outages.** The first failed read shows that data is unavailable. The page keeps retrying without returning to a loading message.
 - **Accuracy.** Help says the creator writes the description. Buying to use later says the units are kept if a use fails.
-
-- **New Action.** Review now simulates creating the Action and using one unit in the same block, with nothing sent. If the use fails, the default becomes creating without a listing and selling takes an explicit List anyway. If the test can't run, the review says so. A pass covers sampled inputs at that block, so the review never presents it as a guarantee.
+- **New Action.** Review now simulates creating the Action and using one unit in the same block, with nothing sent. If the use fails, the default becomes creating without a listing and selling takes an explicit List anyway. When buyers choose a number, a failed sample isn't proof, so the review only says which values failed. If the test can't run, the review says so. A pass covers sampled inputs at that block, so the review never presents it as a guarantee.
+- **Expected result.** Reviewing an Action purchase or use lists the NFTs, coins, ETH and Market balance it would move, read from a simulation of the reviewed transaction. Contracts write their own logs, so a dishonest one can misreport its own tokens. Names always appear with the contract address. A known 1 wei transfer in each simulation shows whether the node reports ETH. Without it the review says ETH couldn't be checked.
+- **Item page.** A listed Action with no number to choose is tested with a placeholder buyer. A failure shows a warning and never disables buying, since the placeholder may lack access a real buyer has. Mainnet uses the shared read API, cached for 60 seconds.
 
 Checks: web type check, style check and 62 web tests. All 16 private Sepolia fork checks passed on desktop and mobile at block 12,438,865, then the test NFT flow ran again after a final fix to its error handling. A hung index was simulated in a browser. The local protocol suite that asserts the two labels was updated but not run. No public transaction was sent.
 
-The New Action test was added after that run. The listing, setup and voucher fork checks passed again on desktop and mobile, including a new check for a missing function, the switch to an unlisted Action and an unavailable test. A missing function was also caught against public Sepolia. The older chain 31337 creation check was updated for List anyway but not run.
+The New Action test, expected result and item page warning came later. The full private fork selection then ran again with 20 checks on desktop and mobile. 19 passed. The last failed because the new preview check had funded an account the recovery check expects to be empty. After separating them, both passed on a fresh fork. Previews were also read on public Sepolia for three of the four named listings. The mainnet read route returned correctly for the exhausted canary Action. No live mainnet listing exists to test. The older chain 31337 creation check was updated but not run.
 
 # Sepolia marketplace UI · December 31, 2026
 

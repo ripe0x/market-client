@@ -57,6 +57,11 @@ export async function readDetail({ pub, d, account }: Reader, id: bigint) {
   return { ...state, nftId, ownAsk, ownBid, surplus, custody, availableCredit, role, clockOffset };
 }
 
+// The item page warns before anyone connects. It never carries this result into a signing flow.
+export async function readUseTest({ pub, d }: Reader, id: bigint) {
+  return native.testNativePurchase(pub, d, await native.inspectNativeAction(pub, d, id));
+}
+
 export async function readArtwork({ pub, d }: Reader, id: bigint) {
   const uri = await pub.readContract({
     address: d.market,

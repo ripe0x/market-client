@@ -24,7 +24,7 @@ import { useInterface } from "./useInterface";
 import { readMessage, throttled } from "@/lib/rpcError";
 import { actionLabel, useActionText, useBook, useToken } from "./data";
 import { useMarket } from "./useMarket";
-import { readArtwork, readDetail } from "./readViews";
+import { readArtwork, readDetail, readUseTest } from "./readViews";
 import { eth, Deadline, Terms, Trade, type Context, type Selection, type TradeDraft } from "./Trade";
 import styles from "./Action.module.css";
 
@@ -253,6 +253,15 @@ function ActionPanel({
   const collection = nftId === undefined ? null : info!.spec.target;
   const meta = useToken(collection, nftId === undefined ? null : String(nftId));
   const collectionMeta = useToken(collection, null);
+  const best = info?.ask[1].orderId;
+  const tested = useQuery({
+    queryKey: ["market-v1", "use-test", d.chainId, d.market, String(id), String(best)],
+    queryFn: () => marketView(d, "test/" + id, () => readUseTest(ctx, id)),
+    enabled: !!best && !!info?.live && nftId === undefined && !info.role && !selected,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
   if (!selected && throttled(q.error))
     return <IndexedAction id={id} retry={() => q.refetch()} busy={q.isFetching} />;
   if (!info)
@@ -488,6 +497,11 @@ function ActionPanel({
               )}
               {live && !callable && (
                 <p>Availability could not be verified. Existing orders can still be canceled.</p>
+              )}
+              {generic && canBuy && tested.data === "fails" && (
+                <p role="status">
+                  Buy and use currently fails when tested.
+                </p>
               )}
               {live && emptyIncome && <p>There are no fees to withdraw yet.</p>}
               {!rehearsal && (

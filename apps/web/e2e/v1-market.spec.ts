@@ -953,8 +953,8 @@ test("Build a call without a wallet, grant it permission and buy and use it from
   await expect(functions).toHaveValue("function paint(uint24 next)");
   await button(page, "Review listing").click();
   // The artist appoints the Action only after it exists.
-  await expect(page.getByRole("alert").filter({ hasText: "This call currently fails" })).toBeVisible();
-  await button(page, "List anyway").click();
+  await expect(page.getByRole("alert").filter({ hasText: "lowest and highest numbers" })).toBeVisible();
+  await button(page, "List Action").click();
   const link = page.getByRole("link", { name: "View listing" });
   await expect(link).toBeVisible();
   const path = (await link.getAttribute("href"))!;
@@ -1526,6 +1526,81 @@ test("Sepolia listing · warn before publishing a call that fails", async ({ pag
   await button(page, "Review listing").click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn’t test this call" })).toBeVisible();
   await expect(button(page, "List Action")).toBeEnabled();
+  await page.unrouteAll({ behavior: "wait" });
+
+  // A range that fails at both ends is not proof that every number fails.
+  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await page.getByLabel("Target contract").fill(getAddress(c.Payments.address));
+  await fn.fill("function missing(uint256 value)");
+  await page.getByLabel("Source").first().selectOption("Number");
+  await page.getByLabel("Minimum", { exact: true }).fill("1");
+  await page.getByLabel("Maximum", { exact: true }).fill("5");
+  await price.fill("0.0001");
+  await button(page, "Review listing").click();
+  await expect(page.getByRole("alert").filter({ hasText: "lowest and highest numbers a buyer can choose" })).toBeVisible();
+  await expect(button(page, "List Action")).toBeVisible();
+  await expect(button(page, "List anyway")).toHaveCount(0);
+});
+
+test("Sepolia preview · show what a purchase moves and warn when it fails", async ({ page, baseURL, request }) => {
+  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
+  const accounts = await wallet.getAddresses();
+  const seller = accounts[5]!, buyer = accounts[6]!, friend = accounts[9]!;
+  const payments = getAddress(c.Payments.address);
+  const credit = (who: Address) => pub.readContract({
+    address: payments, abi: native.nativePaymentsAbi, functionName: "creditOf", args: [who],
+  });
+  await inject(page, [seller, buyer], url);
+  const list = async (name: string, target: Address, fn: string, sources: string[], cost: string, confirm: string) => {
+    await openAs(page, 0, "/1.1.0/create", "Review listing");
+    await page.getByLabel("Action name").fill(name);
+    await page.getByLabel("Target contract").fill(target);
+    await page.getByLabel("Function declaration").fill(fn);
+    for (const [i, source] of sources.entries()) await page.getByLabel("Source").nth(i).selectOption(source);
+    await page.getByLabel("Price per unit (ETH)").fill("0.0001");
+    await page.getByLabel("Cost to use per unit (ETH)").fill(cost);
+    await button(page, "Review listing").click();
+    await button(page, confirm).click();
+    return (await page.getByRole("link", { name: "View listing", exact: true }).getAttribute("href"))!;
+  };
+  const result = page.getByRole("region", { name: "Expected result" });
+  const warning = page.getByText("Buy and use currently fails when tested.");
+
+  // The preview must name the chosen recipient, and match what the transaction then does.
+  const gift = await list("Credit a friend", payments, "function depositFor(address to) payable", ["Beneficiary"], "0.0005", "List Action");
+  await openAs(page, 1, gift, "Buy and use");
+  await button(page, "Buy and use").click();
+  await page.getByLabel(/^Beneficiary/).fill(friend);
+  await button(page, "Review").click();
+  await expect(result).toContainText("receives");
+  await expect(result).toContainText("0.0005 ETH in Market balance");
+  await expect(result).not.toContainText("You receive");
+  await capture(page, "expected-result");
+  const before = await credit(friend);
+  await button(page, "Confirm").click();
+  await expect(page.locator("#trade-success")).toContainText("Purchased and used");
+  expect((await credit(friend)) - before).toBe(parseEther("0.0005"));
+
+  // A successful call that moves nothing says so.
+  const quiet = await list("Approve an operator", market.address, "function setApprovalForAll(address operator, bool approved)",
+    ["Beneficiary", "Number"], "0", "List Action");
+  await openAs(page, 1, quiet, "Buy and use");
+  await expect(warning).toHaveCount(0);
+  await button(page, "Buy and use").click();
+  await page.getByLabel(/^Your choice/).selectOption("1");
+  await button(page, "Review").click();
+  await expect(page.getByText("This moves no NFTs, coins or ETH to anyone.")).toBeVisible();
+
+  // The warning needs no wallet choice. Review still refuses the purchase.
+  const broken = await list("Missing function", payments, "function mint(address to, uint256 quantity)",
+    ["Beneficiary", "Units"], "0", "List anyway");
+  await openAs(page, 1, broken, "Buy and use");
+  await expect(warning).toBeVisible();
+  await button(page, "Buy and use").click();
+  await button(page, "Review").click();
+  await expect(page.getByRole("alert").filter({ hasText: "rejected it" })).toBeVisible();
+  await expect(button(page, "Confirm")).toHaveCount(0);
 });
 
 test("Sepolia setup · issue privately, list from Your Actions, edit and buy and use", async ({ page, baseURL, request }) => {

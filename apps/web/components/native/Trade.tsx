@@ -19,6 +19,7 @@ import { knownAction } from "@/lib/marketRelease";
 import { ConfirmationUnknown, rpcMessage, SubmissionUnknown } from "@/lib/rpcError";
 import { controls, declaration } from "@/lib/actionInterface";
 import { Button } from "@/components/ui";
+import { Outcome } from "./Outcome";
 import type { useMarket } from "./useMarket";
 import { amount as parseAmount, executionAbi } from "./listing";
 import styles from "./Action.module.css";
@@ -52,6 +53,7 @@ type Review = {
   minimum?: bigint;
   gas: bigint;
   simulationBlock: bigint;
+  outcome?: native.NativeOutcome;
 };
 
 export function amount(s: string) {
@@ -181,6 +183,7 @@ export function Trade({
   const [qty, setQty] = useState(draft?.qty ?? (pricing && order?.orderId ? String(order.quantity) : "1"));
   const [price, setPrice] = useState(draft?.price ?? (pricing && order?.orderId ? formatEther(order.price) : ""));
   const [recipient, setRecipient] = useState(kind === "transfer" ? "" : draft?.recipient || account || "");
+  const generic = nftId === undefined && !role;
   const changingFee = using && role?.name === "Rate";
   const acquiring = buying || kind === "bid" || kind === "replaceBid";
   const withdraw = using && availableCredit !== undefined;
@@ -222,7 +225,7 @@ export function Trade({
   const zeroRedemption = withdraw && spec.consumable && parseAmount(number.trim()) === 0n;
   const needsAcknowledgment = expiringPurchase || zeroRedemption || review?.minimum === 0n;
 
-  async function prepare(until: bigint): Promise<Omit<Review, "gas" | "simulationBlock">> {
+  async function prepare(until: bigint): Promise<Omit<Review, "gas" | "simulationBlock" | "outcome">> {
     if (!account) throw new Error("Connect your wallet to review.");
     const quantity = native.uintText(qty);
     native.positive(quantity);
@@ -372,7 +375,9 @@ export function Trade({
         const prepared = await prepare(until);
         const sim = await native.simulateNative(pub, d, prepared.plan.call);
         if (prepared.minimum !== undefined) setFloor(formatEther(prepared.minimum));
-        setReview({ ...prepared, gas: sim.estimatedGas, simulationBlock: sim.blockNumber });
+        const outcome = generic && using
+          ? await native.previewNativeOutcome(pub, d, prepared.plan.call, action, sim.blockNumber) : undefined;
+        setReview({ ...prepared, gas: sim.estimatedGas, simulationBlock: sim.blockNumber, outcome });
         setAck(false);
         return;
       }
@@ -875,6 +880,8 @@ export function Trade({
             <dt>You send before gas</dt>
             <dd><strong>{eth(review.plan.call.value)}</strong></dd>
           </dl>
+          {generic && using && account && <Outcome outcome={review.outcome} account={account} />}
+          {caution && <p>{caution}</p>}
           {review.actionRecipient && (
             <p role="alert">
               You chose another Action. Anyone can send this ETH to its fixed surplus recipient. Check that address before signing.
@@ -900,7 +907,6 @@ export function Trade({
           {kind === "ask" && spec.supply > 1n && (
             <p>Expected net assumes a full fill. Partial fills use the displayed minimum per unit.</p>
           )}
-          {caution && <p>{caution}</p>}
           {preview && (
             <div className={styles.call}>
               {preview.matched && preview.resolved ? (
