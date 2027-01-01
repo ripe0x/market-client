@@ -107,6 +107,9 @@ function WalletPicker() {
   );
 }
 
+// Each Market keeps its own balances and receipts. The earlier release stays at its own address.
+const previousMarket = process.env.NEXT_PUBLIC_PREVIOUS_MARKET_URL;
+
 export function NativeFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.\d+(?:\.\d+)?(?=\/|$)/, "") || "/";
   const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
@@ -195,6 +198,7 @@ export function NativeFrame({ children }: { children: ReactNode }) {
         {!docsOnly && (
           <>
             {dual && <Link href={"/" + other + (path === "/yours" || path === "/account" ? "/yours" : "")}>Market {other} ↗</Link>}
+            {previousMarket && <a href={previousMarket}>Market 1.1.0 ↗</a>}
             {CHAIN_ID !== 11155111 && <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 1 ? (rehearsal ? "Ethereum fork" : "Ethereum") + (version ? " " + version : "") : "Chain " + CHAIN_ID}</span>}
           </>
         )}
