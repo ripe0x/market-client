@@ -108,7 +108,7 @@ function WalletPicker() {
 }
 
 export function NativeFrame({ children }: { children: ReactNode }) {
-  const path = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.[01]\.0(?=\/|$)/, "") || "/";
+  const path = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.\d+(?:\.\d+)?(?=\/|$)/, "") || "/";
   const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
   const version = d && releaseManifest(d)?.version;
   const dual = CHAIN_ID === 11155111 && process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL && version && process.env.NEXT_PUBLIC_MARKET_DUAL === "1";

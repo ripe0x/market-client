@@ -29,10 +29,10 @@ export function Help() {
       <p>A listed NFT is held in Market until it sells. <b>Cancel listing</b> returns it to your wallet.</p>
       <h2>Get paid</h2>
       {deployment?.sellerPayout ? <>
-        <p>When someone buys your listing here, Market tries to send your full balance to your wallet, including any earlier proceeds or refunds. The buyer pays the gas.</p>
+        <p>When someone buys your listing here, Market tries to send your full balance to your wallet, including ETH from earlier sales and canceled offers. The buyer pays the gas.</p>
         <p>If the transfer fails, the sale still goes through. The ETH stays in your Market balance. Accepting an offer or canceling one also adds ETH to your balance.</p>
       </> : <p>ETH from sales and canceled offers goes to your Market balance.</p>}
-      <p>You can <Link href="/account">withdraw your balance</Link> to your wallet or another address.{deployment && isV110(deployment) && " Anyone can pay the gas to send your full balance to your wallet. Only you can send it elsewhere."}</p>
+      <p>You can <Link href="/account">withdraw your balance</Link> to your wallet or another address.{deployment && !deployment.sellerPayout && isV110(deployment) && " Anyone can pay the gas to send your full balance to your wallet. Only you can send it elsewhere."}</p>
       <Link href="/docs">Developer documentation ↗</Link>
     </div>
   </>;
