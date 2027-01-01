@@ -461,7 +461,7 @@ Milestones M0–M11 were built and verified locally against the **order-only** p
 | --- | --- |
 | https://ripe-market-v1.netlify.app | Netlify production, from `main` |
 | https://deploy-sepolia--ripe-market-v1.netlify.app | Historical branch deploy of `deploy/sepolia`; PR #2 merged at `69cb488` |
-| https://market-indexer-sepolia.fly.dev | Indexer (Fly.io `market-indexer-sepolia`, Postgres `market-indexer-sepolia-db`, schema `market_v1`), at the Sepolia head |
+| https://market-indexer-sepolia.fly.dev | Indexer (Fly.io `market-indexer-sepolia`, Postgres `market-indexer-sepolia-db`, schema `market_v1`). Stopped December 31, 2026; the database server now also serves mainnet |
 
 ## Legacy evidence (recorded 2026-11-16)
 
