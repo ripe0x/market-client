@@ -41,6 +41,8 @@ export function activityLabel(row: { kind: string; from: Address; to: Address })
     if (BigInt(row.to) === 0n) return "Used";
     return "Transfer";
   }
+  // A sale on Market 1.0 pays the seller in the same transaction. Nobody withdrew by hand.
+  if (row.kind === "Withdrawn" && isAddressEqual(row.from, row.to)) return "Paid to wallet";
   return labels[row.kind] ?? row.kind;
 }
 
