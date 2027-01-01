@@ -351,7 +351,14 @@ function ActionPanel({
   const callSignature = selected?.signature || signature;
   const count = generic && canBuy && quantity?.order === ask.orderId && quantity.units <= ask.quantity
     ? quantity.units : 1n;
-  const fn = declaration(matchingSignature(spec, [nft ? deliverySignature : callSignature]) ?? "");
+  // Sepolia Gallery.sol uses CanaryPrint.paint. Pin both the contract and its
+  // runtime for display only. Trade review still relies on the verified ABI.
+  const canvas = d.chainId === 11155111 &&
+    isAddressEqual(spec.target, "0x7c063a4B62339634D95A5b09C85CB12AF8B265Ff") &&
+    spec.targetHash === "0x9b5d7eecc1d495ee83af130f1e931f57b2e30b25051a26606a5ee5ee0e6fc849";
+  const displaySignature = callSignature || (canvas ? "function paint(uint256 rgb) payable" : "");
+  const fn = declaration(matchingSignature(spec, [nft ? deliverySignature : displaySignature]) ?? "");
+  const useLimit = spec.maxUnits === 1n ? "1 unit" : "Up to " + spec.maxUnits + " units";
   const call = fn ? fn.name + "(" + fn.inputs.map(input => input.name || input.type).join(", ") + ")" : undefined;
   const status = !live ? expired ? "Expired" : nft ? "Delivered" : "Used"
     : nft && !custody ? "Unavailable" : role ? "Market fee" : undefined;
@@ -536,7 +543,7 @@ function ActionPanel({
                         })}>
                           Buy and use · {eth(count * (ask.price + spec.valuePerUnit))}
                         </button>
-                      ) : <span>Up to {String(spec.maxUnits)} units per use</span>}
+                      ) : <span>{useLimit} per use</span>}
                     </div>
                   )}
                   {((!generic && canBuy) || held || (!!account && !!surplus)) && (
@@ -593,7 +600,7 @@ function ActionPanel({
                   <dt>Supply</dt><dd>{String(supply)} {supply === 1n ? "unit" : "units"}</dd>
                   <dt>Use</dt><dd>{spec.consumable ? "Single use" : "Reusable"}</dd>
                   {generic && listed && spec.supply > 1n && <><dt>At this price</dt><dd>{String(ask.quantity)} available</dd></>}
-                  {spec.maxUnits < supply && <><dt>Per use</dt><dd>Up to {String(spec.maxUnits)} units</dd></>}
+                  {spec.maxUnits < supply && <><dt>Per use</dt><dd>{useLimit}</dd></>}
                   {!!spec.valuePerUnit && <><dt>Use cost</dt><dd>{eth(spec.valuePerUnit)} per unit</dd></>}
                   <dt>Expiry</dt><dd>{spec.deadline ? <Deadline deadline={spec.deadline} offset={info.clockOffset} /> : "None"}</dd>
                   {nft && live && <><dt>Custody</dt><dd>{custody ? "Verified" : "Unconfirmed"}</dd></>}

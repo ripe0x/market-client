@@ -165,7 +165,7 @@ test("Sepolia 1.1.0 · Named Action recovers after throttling without a reload",
   await page.route(backup, route => route.abort("connectionfailed"), { times: 1 });
   await page.goto(repaint);
   await page.getByRole("button", { name: "Retry now" }).click();
-  await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy and use", exact: true })).toContainText("0.0006 ETH");
   await expect(page.getByRole("button", { name: "Buy and use", exact: true })).toBeVisible();
   await expect(page.getByText("Prices may be out of date")).toHaveCount(0);
   await fit(page);
@@ -183,10 +183,13 @@ test("Sepolia 1.1.0 · Named Action works through PublicNode when Tenderly is bu
       for (const call of [request.postDataJSON()].flat()) methods.push(call.method);
   });
   await page.goto(repaint);
-  await expect(page.getByText("0.0006 ETH", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy and use", exact: true })).toContainText("0.0006 ETH");
   await expect(page.getByRole("heading", { name: "Repaint the shared canvas" })).toBeVisible();
+  await expect(page.getByText("paint(rgb)", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 unit", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/The network is busy|Action unavailable/)).toHaveCount(0);
-  await expect(page.getByText("0.0001 ETH to buy + 0.0005 ETH to use per unit")).toBeVisible();
+  await expect(page.getByText("0.0001 ETH", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("0.0005 ETH per unit", { exact: true }).first()).toBeVisible();
   await expect(page.getByLabel("Solidity declaration (optional)")).toBeHidden();
   const activity = page.locator("main details").filter({ has: page.locator("summary", { hasText: /^Activity$/ }) });
   await expect(activity).not.toHaveAttribute("open");
