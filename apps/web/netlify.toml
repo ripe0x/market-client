@@ -19,6 +19,9 @@
   NEXT_PUBLIC_RPC_URL = "https://mainnet.gateway.tenderly.co"
   RPC_URL = "https://mainnet.gateway.tenderly.co"
 
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_LISTING_PREVIEW = "1"
+
 [context.production.environment]
   NEXT_PUBLIC_SITE_URL = "https://market.ripe.wtf"
 

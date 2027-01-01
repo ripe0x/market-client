@@ -17,7 +17,8 @@ export function middleware(request: NextRequest) {
   // Temporary docs-only state (NEXT_PUBLIC_DOCS_ONLY): every page but the docs and the site icons
   // redirects to /docs.
   const path = request.nextUrl.pathname;
-  if (process.env.NEXT_PUBLIC_DOCS_ONLY === "1" && !/^\/(docs|icon|apple-icon|opengraph-image)(\/|\.|$)/.test(path)) {
+  const preview = path === "/listing-preview" && process.env.NEXT_PUBLIC_LISTING_PREVIEW === "1";
+  if (!preview && process.env.NEXT_PUBLIC_DOCS_ONLY === "1" && !/^\/(docs|icon|apple-icon|opengraph-image)(\/|\.|$)/.test(path)) {
     return NextResponse.redirect(new URL("/docs", request.url));
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
