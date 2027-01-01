@@ -5,34 +5,33 @@ import { cx } from "@/lib/cx";
 import { useApi } from "@/data/hooks";
 import styles from "./TokenMedia.module.css";
 
-// Square media, #111 placeholder. Renders an image URL via a plain <img> only — never inline
-// SVG/HTML from token metadata (PLAN.md §8: an <img> SVG cannot run script). The lead passes URLs
-// already routed through the server media proxy, or names the token (`nft` and `tokenId`) or
-// collection (`nft` alone) and the image is looked up through /api/nfts.
+// Keep untrusted artwork in an image element, including SVGs.
 export function TokenMedia({
   src,
   nft,
   tokenId,
   alt,
   size,
+  natural = false,
   className,
 }: {
   src?: string | null;
   nft?: string;
   tokenId?: string | null;
   alt?: string;
-  /** Fixed px square; omit to fill a square parent via aspect-ratio. */
+  /** Fixed square thumbnails take precedence over natural sizing. */
   size?: number;
+  natural?: boolean;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const lookup = src === undefined && nft ? (tokenId ? `/api/nfts/token?nft=${nft}&id=${tokenId}` : `/api/nfts/collection?nft=${nft}`) : null;
   const looked = useApi<{ image: string | null }>(lookup).data?.image;
   const image = src ?? looked;
-  const show = image && !failed;
+  const show = image && image !== failed;
   return (
     <span
-      className={cx(styles.media, size ? undefined : styles.fill, className)}
+      className={cx(styles.media, size ? undefined : natural && show ? styles.natural : styles.fill, className)}
       style={size ? { width: size, height: size } : undefined}
     >
       {show && (
@@ -42,7 +41,7 @@ export function TokenMedia({
           alt={alt ?? ""}
           loading="lazy"
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={() => setFailed(image)}
         />
       )}
     </span>

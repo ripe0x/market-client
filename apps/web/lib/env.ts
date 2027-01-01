@@ -22,13 +22,22 @@ export const ARTWORK_ADDRESS = process.env.NEXT_PUBLIC_ARTWORK || undefined;
 export const RELEASE_ID = process.env.NEXT_PUBLIC_MARKET_RELEASE || undefined;
 export const LEGACY_MARKET_URL = process.env.NEXT_PUBLIC_LEGACY_MARKET_URL || "https://ripe-market-v1.netlify.app/positions";
 
-/** Comma-separated ERC721 addresses whose holdings are read even before the indexer has seen an
- * order for them. Without ALCHEMY_API_KEY, wallet holdings come only from collections listed here or
- * already indexed, so a fresh deployment shows an empty wallet unless its collections are seeded. */
+/** Seed collections for collection-scoped holdings queries. Ethereum and Sepolia Sell search the whole wallet. */
 export const SEED_COLLECTIONS = (process.env.NEXT_PUBLIC_COLLECTIONS ?? "").split(",").map((a) => a.trim()).filter(Boolean);
 
 /** Indexed collections plus seeded ones, deduplicated case-insensitively. */
 export function holdingCollections(indexed: { address: string }[]): string[] {
   const seen = new Set<string>();
   return [...indexed.map((c) => c.address), ...SEED_COLLECTIONS].filter((a) => !seen.has(a.toLowerCase()) && !!seen.add(a.toLowerCase()));
+}
+
+// Default for the Sepolia deployment manifests when no RPC override is set.
+export const sepoliaRpc = "https://sepolia.gateway.tenderly.co";
+export const mainnetRpc = "https://mainnet.gateway.tenderly.co";
+export function backupRpcs(chainId: number, url?: string): string[] {
+  if (chainId === 1 && url === mainnetRpc)
+    return ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"];
+  if (chainId === 11155111 && (url === "https://gateway.tenderly.co/public/sepolia" || url === sepoliaRpc))
+    return ["https://ethereum-sepolia-rpc.publicnode.com"];
+  return [];
 }

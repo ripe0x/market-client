@@ -1,0 +1,114 @@
+.summary {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  gap: var(--s-12) var(--s-24);
+  padding-block: var(--s-16);
+  margin-bottom: var(--s-16);
+}
+.summary > div h2,
+.summary button {
+  font-size: var(--t-small);
+  font-weight: 400;
+  margin: 0;
+  color: var(--ink-2);
+}
+.summary button {
+  min-width: 0;
+  text-align: left;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.summary strong {
+  overflow-wrap: anywhere;
+  display: block;
+  color: var(--ink);
+  font-size: var(--t-figure-sm);
+  letter-spacing: var(--track-figure);
+  font-weight: 700;
+}
+.summary button:not(:disabled) span {
+  text-decoration: underline;
+  text-decoration-color: var(--line-control);
+  text-underline-offset: 3px;
+}
+.summary button:not(:disabled):is(:hover, :focus-visible, [aria-pressed="true"]) span {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.summary button:not(:disabled) {
+  cursor: pointer;
+}
+.note {
+  margin-block: var(--s-8);
+}
+@media (max-width: 800px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-16);
+  }
+}
+
+.summary + .withdraw {
+  max-width: 100%;
+  min-height: 40px;
+  height: auto;
+  padding-block: var(--s-12);
+  white-space: normal;
+  line-height: 1.25;
+}
+.funds {
+  padding-block: var(--s-8);
+}
+.funds > p:empty {
+  margin: 0;
+}
+.options button[aria-expanded] {
+  min-height: 40px;
+  color: var(--ink);
+}
+.options button[aria-expanded="true"] {
+  font-weight: 700;
+}
+section h2.source {
+  font-size: var(--t-figure-sm);
+  font-weight: 700;
+  letter-spacing: var(--track-figure);
+  margin: 0;
+}
+.recipient {
+  display: grid;
+  gap: var(--s-8);
+  max-width: 100%;
+}
+.recipient input {
+  min-width: 0;
+  width: min(100%, 320px);
+}
+.details {
+  border-top: 1px solid var(--line);
+  margin-top: var(--s-24);
+  padding-block: var(--s-16);
+}
+.details summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+}
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-8);
+  margin-block: var(--s-12);
+}
+.fact > :first-child {
+  min-width: 0;
+  user-select: all;
+}
+.review {
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--ink);
+}

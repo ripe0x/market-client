@@ -19,6 +19,15 @@
   NEXT_PUBLIC_RPC_URL = "https://mainnet.gateway.tenderly.co"
   RPC_URL = "https://mainnet.gateway.tenderly.co"
 
+[context.deploy-preview]
+  command = "MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=/api/sepolia node scripts/sepolia.mjs pnpm --filter @market/web build --webpack"
+
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_CHAIN_ID = "11155111"
+  NEXT_PUBLIC_DOCS_ONLY = "0"
+  NEXT_PUBLIC_RPC_URL = "https://gateway.tenderly.co/public/sepolia"
+  RPC_URL = "https://gateway.tenderly.co/public/sepolia"
+
 [context.production.environment]
   NEXT_PUBLIC_SITE_URL = "https://market.ripe.wtf"
 

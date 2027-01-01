@@ -1,0 +1,208 @@
+.page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: var(--s-32) var(--s-20) var(--s-64);
+  font-family: inherit;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-24);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-24);
+}
+.eyebrow {
+  font-size: var(--t-label);
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+  opacity: 0.65;
+}
+.page h1 {
+  font-size: var(--t-section);
+  line-height: 1.04;
+  margin: var(--s-8) 0;
+  font-weight: 600;
+}
+.page h2 {
+  font-size: var(--t-figure-sm);
+  margin: 0 0 var(--s-16);
+}
+.page h3 {
+  font-size: var(--t-title);
+  margin: 0 0 var(--s-12);
+}
+.page p {
+  line-height: 1.55;
+  margin: var(--s-12) 0;
+}
+.panel {
+  border-top: 1px solid currentColor;
+  margin-top: var(--s-24);
+  padding-top: var(--s-20);
+}
+.page label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  font-size: var(--t-small);
+  margin-bottom: var(--s-12);
+  min-width: 0;
+}
+.page input,
+.page select,
+.page button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  padding: var(--s-8) var(--s-12);
+  min-height: 42px;
+}
+.page button {
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: var(--s-4);
+}
+.page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.details {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  gap: var(--s-8) var(--s-16);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+.details dt {
+  opacity: 0.65;
+}
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s-12);
+}
+.mono,
+.page pre {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.page pre {
+  font-size: var(--t-label);
+  padding: var(--s-12);
+  border: 1px solid currentColor;
+}
+.notice {
+  margin-top: var(--s-16);
+  border: 1px solid currentColor;
+  padding: var(--s-12);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .details {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+  .details dd {
+    margin-bottom: var(--s-8);
+  }
+}
+
+.page textarea {
+  font: var(--t-label) monospace;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  padding: var(--s-12);
+  resize: vertical;
+  width: 100%;
+}
+.page input[type="checkbox"] {
+  min-height: auto;
+  width: 20px;
+}
+
+.page :focus-visible,
+.page [role="alert"]:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  scroll-margin-block: var(--s-24);
+}
+.page select,
+.page input {
+  max-width: 100%;
+  min-width: 0;
+}
+.page [role="alert"] {
+  border-inline-start-width: 4px;
+}
+
+.invocation {
+  margin: var(--s-16) 0 var(--s-20);
+  overflow-wrap: anywhere;
+}
+.invocation h3 {
+  font-size: var(--t-label);
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+  color: var(--ink-2);
+}
+.invocation code {
+  font:
+    500 var(--t-title) / 1.45 var(--font-mono),
+    monospace;
+}
+.invocation p {
+  margin: var(--s-8) 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.page summary {
+  cursor: pointer;
+  margin: var(--s-12) 0;
+  font-size: var(--t-body);
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: var(--s-16);
+  margin: var(--s-16) 0;
+}
+.slots > div {
+  border-top: 1px solid var(--line-strong);
+  padding: var(--s-12) 0;
+}
+.slots dt {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.slots dd {
+  margin: var(--s-4) 0 0;
+  font:
+    var(--t-body) / 1.45 var(--font-mono),
+    monospace;
+}
+.argument {
+  min-width: 0;
+  padding: var(--s-8) 0 0;
+  margin: var(--s-4) 0;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+}
+.argument legend {
+  padding: 0 var(--s-12) 0 0;
+  font:
+    var(--t-body) var(--font-mono),
+    monospace;
+  overflow-wrap: anywhere;
+}
+.page option {
+  color: var(--ink);
+  background: var(--bg);
+}

@@ -25,6 +25,18 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
+  async redirects() {
+    return process.env.CONTEXT === "deploy-preview"
+      ? [{ source: "/listing-preview", destination: "/1.1.0/action/760319277845961842349301439974281224546740709524", permanent: false }]
+      : [];
+  },
+  async rewrites() {
+    if (process.env.NEXT_PUBLIC_CHAIN_ID !== "11155111") return [];
+    return [
+      { source: "/api/sepolia/v1", destination: "https://sepolia.market.ripe.wtf/api/sepolia/v1" },
+      { source: "/api/sepolia/v1/collections", destination: "https://sepolia.market.ripe.wtf/api/sepolia/v1/collections" },
+    ];
+  },
   async headers() {
     return [
       {

@@ -1,4 +1,5 @@
-import { createPublicClient, getAddress, http, type Address } from "viem";
+import { createPublicClient, getAddress, type Address } from "viem";
+import { publicRpc } from "../lib/publicRpc";
 import { mainnet } from "viem/chains";
 
 // ENS lives on Ethereum mainnet whatever chain the app trades on. Reverse records are read through
@@ -6,7 +7,7 @@ import { mainnet } from "viem/chains";
 // concurrent lookups share one multicall.
 const client = createPublicClient({
   chain: mainnet,
-  transport: http(process.env.ENS_RPC_URL ?? "https://mainnet.gateway.tenderly.co"),
+  transport: publicRpc(1, process.env.ENS_RPC_URL ?? "https://mainnet.gateway.tenderly.co", { batch: true }),
   batch: { multicall: true },
 });
 

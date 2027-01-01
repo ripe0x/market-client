@@ -1,0 +1,563 @@
+.wrap,
+.editor {
+  max-width: 1040px;
+  margin: var(--s-32) auto var(--s-64);
+  font-size: var(--t-body);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.single,
+.editor {
+  max-width: 680px;
+}
+.layout,
+.books {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-48);
+  margin-top: var(--s-24);
+}
+.stack,
+.editor,
+.fold[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-16);
+  min-width: 0;
+}
+.wrap p,
+.editor p {
+  color: var(--ink-2);
+  margin: 0;
+}
+.wrap p a,
+.editor p a {
+  text-decoration: underline;
+}
+.back {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.kicker,
+.mono {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.kicker {
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+}
+.issuerText {
+  display: grid;
+  gap: var(--s-8);
+  overflow-wrap: anywhere;
+}
+.issuerText p[dir] {
+  white-space: pre-wrap;
+  max-height: 12em;
+  overflow: auto;
+}
+.editor textarea.prose {
+  font-family: inherit;
+}
+.wrap h1,
+.editor h1,
+.wrap h2,
+.editor h2 {
+  font-family: var(--font-display), var(--font-ui), sans-serif;
+  font-size: var(--t-section);
+  letter-spacing: var(--track-display);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  margin: 0;
+}
+.wrap h2,
+.editor h2 {
+  font-size: var(--t-figure);
+}
+.fold {
+  margin-top: var(--s-24);
+  border-top: 1px solid var(--line);
+}
+.fold:not([open]) + .fold {
+  margin-top: 0;
+}
+.fold > summary {
+  padding-block: var(--s-16);
+}
+.content {
+  margin-top: var(--s-20);
+}
+.intro h1 {
+  margin-top: var(--s-8);
+}
+.list:empty {
+  display: none;
+}
+.price {
+  display: grid;
+  gap: var(--s-8);
+  padding-block: var(--s-16);
+  border-block: 1px solid var(--line);
+}
+.price strong {
+  font-size: var(--t-figure);
+  letter-spacing: var(--track-display);
+}
+.price + .list {
+  border-top: 0;
+  padding-top: 0;
+}
+.wrap h2 {
+  scroll-margin-top: var(--s-24);
+}
+.wrap .actions button {
+  min-width: min(144px, 100%);
+}
+@media (max-width: 767px) {
+  .wrap .actions button:first-child {
+    flex-basis: 100%;
+  }
+  .layout img {
+    max-height: 36svh;
+    object-fit: contain;
+  }
+}
+.wrap summary {
+  cursor: pointer;
+  font-size: var(--t-title);
+}
+.list {
+  display: grid;
+  grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
+  font-size: var(--t-small);
+  gap: var(--s-12) var(--s-16);
+  margin: 0;
+  padding: var(--s-16) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.list .pair {
+  display: contents;
+}
+.list dt {
+  color: var(--ink-2);
+}
+.list dd {
+  font-family: var(--font-mono), monospace;
+  margin: 0;
+  text-align: end;
+}
+.actions,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-12);
+}
+.row {
+  justify-content: space-between;
+  font-size: var(--t-small);
+}
+.actions button {
+  flex: 1;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: var(--s-16);
+}
+.editor label,
+.wrap label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  font-size: var(--t-small);
+  min-width: 0;
+  color: var(--ink-2);
+}
+.editor .check,
+.wrap .check {
+  flex-direction: row;
+  align-items: baseline;
+  font-size: var(--t-body);
+}
+.editor :is(input:not([type="checkbox"]), select, textarea),
+.wrap input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-size: var(--t-title);
+  padding: var(--s-12);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  color-scheme: dark;
+}
+.editor textarea {
+  font-family: var(--font-mono), monospace;
+  resize: vertical;
+}
+.editor > button:not([data-interactive]) {
+  min-height: 48px;
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--ink);
+}
+.editor button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.wrap [role="alert"],
+.editor [role="alert"],
+.wrap [role="status"],
+.editor [role="status"] {
+  border-inline-start: 2px solid var(--ink);
+  padding-inline-start: var(--s-12);
+  color: var(--ink);
+}
+.wrap pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .layout,
+  .books {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-24);
+  }
+  .wrap,
+  .editor {
+    margin-top: var(--s-16);
+  }
+}
+
+.composer {
+  max-width: 1060px;
+  gap: var(--s-32);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s-16);
+}
+.heading h1 {
+  font-size: var(--t-display);
+  line-height: 0.96;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--s-64);
+  align-items: start;
+}
+.group,
+.preview {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-16);
+  padding-block: var(--s-20);
+  border-top: 1px solid var(--line-strong);
+}
+.preview {
+  position: sticky;
+  top: var(--s-24);
+  padding: var(--s-24);
+  background: var(--fill-group);
+  border-top-color: var(--ink);
+  gap: var(--s-20);
+}
+.editor .hint,
+.wrap .hint,
+.origin {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.disclosure {
+  min-width: 0;
+}
+.disclosure > summary,
+.wrap .disclosure > summary {
+  cursor: pointer;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  padding-block: var(--s-4);
+}
+.disclosure > summary:hover {
+  color: var(--ink);
+}
+.disclosure > :not(summary) {
+  margin-top: var(--s-12);
+}
+.call {
+  min-width: 0;
+  display: grid;
+  gap: var(--s-12);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+.call code {
+  font:
+    500 var(--t-title) / 1.4 var(--font-mono),
+    monospace;
+}
+.call dl {
+  margin: 0;
+}
+.call dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--s-12);
+  border-top: 1px solid var(--line);
+  padding-block: var(--s-12);
+}
+.call dt span {
+  display: block;
+  font-size: var(--t-label);
+  color: var(--ink-2);
+}
+.call dd {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  text-align: end;
+}
+.call dd span {
+  color: var(--ink-2);
+}
+.wrap select {
+  font-size: var(--t-title);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  padding: var(--s-12);
+  width: 100%;
+}
+.editor :is(input, select, textarea),
+.wrap :is(input, select) {
+  max-width: 100%;
+}
+.editor :focus-visible,
+.wrap :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (max-width: 960px) {
+  .workspace {
+    gap: var(--s-24);
+  }
+}
+@media (max-width: 767px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heading h1 {
+    font-size: var(--t-section);
+  }
+  .preview {
+    position: static;
+    padding: var(--s-16);
+  }
+  .composer {
+    gap: var(--s-20);
+  }
+}
+
+@media (max-width: 767px) {
+  .group .fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .group .fields select {
+    font-size: var(--t-body);
+    padding-inline: var(--s-8);
+  }
+}
+.choice {
+  display: grid;
+  gap: var(--s-12);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: var(--s-12);
+}
+
+/* Listing view. Keep these overrides out of the editor and review forms. */
+.wrap.listing {
+  max-width: 1200px;
+}
+.art {
+  min-width: 0;
+}
+.art img {
+  max-height: min(70vh, 632px);
+}
+.listing .intro .mono a {
+  color: inherit;
+}
+.quote,
+.quantity,
+.ledger > details > summary {
+  display: flex;
+  align-items: center;
+}
+.quote {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: var(--s-16);
+  gap: var(--s-12);
+}
+.quote span,
+.immediate,
+.technical > summary {
+  color: var(--ink-2);
+}
+.quote span,
+.immediate,
+.listing .technical > summary {
+  font-size: var(--t-small);
+}
+.quote strong {
+  display: block;
+  font-size: var(--t-figure);
+  letter-spacing: var(--track-figure);
+}
+.quantity {
+  flex: none;
+  border: 1px solid var(--line-control);
+  font-family: var(--font-mono), monospace;
+}
+.quantity button {
+  width: 40px;
+  height: 40px;
+}
+.quantity button:disabled {
+  color: var(--ink-3);
+}
+.quantity output {
+  text-align: center;
+  min-width: 3ch;
+}
+.immediate button {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--ink-3);
+}
+.ledger {
+  border-bottom: 1px solid var(--line);
+}
+.ledger > details {
+  border-top: 1px solid var(--line);
+}
+.ledger > details > summary {
+  list-style: none;
+  gap: var(--s-12);
+  min-height: 48px;
+  font-weight: 500;
+  font-size: var(--t-body);
+}
+.ledger > details > summary::-webkit-details-marker {
+  display: none;
+}
+.ledger > details > summary svg {
+  color: var(--ink-2);
+  flex: none;
+}
+.ledger > details > summary span {
+  margin-left: auto;
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--ink-2);
+  text-align: end;
+}
+.ledger > details > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid var(--ink-2);
+  border-width: 0 1px 1px 0;
+  margin: 0 var(--s-4) var(--s-4) 0;
+  transform: rotate(45deg);
+}
+.ledger > details > summary:not(:has(span))::after {
+  margin-left: auto;
+}
+.ledger > details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: var(--s-4) 0;
+}
+.ledger > details > summary:hover,
+.quantity button:enabled:hover {
+  background: var(--hover);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s-8) var(--s-16);
+  padding: var(--s-16);
+  margin: 0 0 var(--s-12);
+  background: var(--fill-group);
+  font-size: var(--t-label);
+  line-height: 1.5;
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts dd {
+  margin: 0;
+  text-align: end;
+  font-family: var(--font-mono), monospace;
+}
+.ledger > details > .stack,
+.technical[open] > summary {
+  margin-bottom: var(--s-16);
+}
+.ledger .stack h2 {
+  font-size: var(--t-title);
+  font-family: var(--font-ui), sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+@media (min-width: 1000px) {
+  .listing .layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--s-64);
+  }
+  .listing .intro h1 {
+    font-size: var(--t-display);
+  }
+  .art {
+    position: sticky;
+    top: var(--s-24);
+    align-self: start;
+  }
+}
+@media (max-width: 767px) {
+  .art img {
+    max-height: 36svh;
+  }
+  .quote {
+    flex-wrap: wrap;
+  }
+}
+.listing .stack > .actions:empty {
+  display: none;
+}
+.listing .actions button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 48px;
+}
+.listing .immediate button {
+  overflow-wrap: anywhere;
+}

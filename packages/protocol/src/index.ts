@@ -10,3 +10,7 @@ export * from "./schedule";
 export * from "./split";
 export * as tx from "./tx";
 export { gasWithHeadroom, SpecError, type ContractCall } from "./tx";
+
+export * as native from "./native";
+
+export * as actions from "./actions";
