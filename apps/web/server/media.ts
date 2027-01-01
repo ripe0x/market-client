@@ -46,6 +46,23 @@ export function decodeDataUri(src: string): { type: string; body: Buffer } | nul
   return { type, body };
 }
 
+/** Token media from a URL or data URI, or the HTTP status that explains why not. */
+export async function loadMedia(src: string): Promise<{ type: string; body: Uint8Array<ArrayBuffer> } | number> {
+  if (src.startsWith("data:")) {
+    const d = decodeDataUri(src);
+    if (!d || !ALLOWED.includes(d.type) || d.body.length > MAX_BYTES) return 415;
+    return { type: d.type, body: new Uint8Array(d.body) };
+  }
+  const url = await safeUrl(src);
+  if (!url) return 400;
+  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  const type = r?.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (!r?.ok || !r.body || !ALLOWED.includes(type)) return 502;
+  if (Number(r.headers.get("content-length") ?? 0) > MAX_BYTES) return 413;
+  const body = new Uint8Array(await r.arrayBuffer());
+  return body.byteLength > MAX_BYTES ? 413 : { type, body };
+}
+
 export const MEDIA_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
   "X-Content-Type-Options": "nosniff",

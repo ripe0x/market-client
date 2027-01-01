@@ -8,10 +8,12 @@ import "./globals.css";
 // since Netlify's DEPLOY_PRIME_URL on production is the main--<site>.netlify.app address.
 const site = process.env.NEXT_PUBLIC_SITE_URL || process.env.DEPLOY_PRIME_URL || process.env.URL;
 
+const name = process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" ? "Market · Sepolia" : "Market";
 export const metadata: Metadata = {
   ...(site ? { metadataBase: new URL(site) } : {}),
-  title: "Market",
-  description: process.env.NEXT_PUBLIC_DOCS_ONLY === "1" ? "Market V1 developer guides, contract reference, and Sepolia addresses." : "Trade ERC721 NFTs for ETH on the Market protocol.",
+  title: name,
+  ...(process.env.NEXT_PUBLIC_CHAIN_ID === "11155111" ? { robots: { index: false, follow: false } } : {}),
+  description: process.env.NEXT_PUBLIC_DOCS_ONLY === "1" ? "Market developer guides, contract reference and addresses." : "Buy and sell NFTs and Actions on Ethereum.",
   twitter: { card: "summary_large_image" },
 };
 

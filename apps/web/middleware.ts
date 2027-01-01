@@ -1,3 +1,4 @@
+import { backupRpcs, CHAIN_ID, RPC_URL_OVERRIDE, sepoliaRpc } from "./lib/env";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Nonce-based Content-Security-Policy (PLAN.md §8). The nonce is generated per request, passed to
@@ -17,8 +18,7 @@ export function middleware(request: NextRequest) {
   // Temporary docs-only state (NEXT_PUBLIC_DOCS_ONLY): every page but the docs and the site icons
   // redirects to /docs.
   const path = request.nextUrl.pathname;
-  const preview = path === "/listing-preview" && process.env.NEXT_PUBLIC_LISTING_PREVIEW === "1";
-  if (!preview && process.env.NEXT_PUBLIC_DOCS_ONLY === "1" && !/^\/(docs|icon|apple-icon|opengraph-image)(\/|\.|$)/.test(path)) {
+  if (process.env.NEXT_PUBLIC_DOCS_ONLY === "1" && !/^\/(docs|icon|apple-icon|opengraph-image)(\/|\.|$)/.test(path)) {
     return NextResponse.redirect(new URL("/docs", request.url));
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -28,8 +28,10 @@ export function middleware(request: NextRequest) {
   const connect = [
     "'self'",
     origin(process.env.NEXT_PUBLIC_INDEXER_URL),
+    origin(process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL),
     origin(process.env.NEXT_PUBLIC_RPC_URL),
     "https://*.gateway.tenderly.co",
+    ...backupRpcs(CHAIN_ID, RPC_URL_OVERRIDE ?? sepoliaRpc),
     dev ? "http://127.0.0.1:*" : null,
     dev ? "ws://127.0.0.1:*" : null,
     dev ? "ws://localhost:*" : null,
@@ -75,7 +77,11 @@ export function middleware(request: NextRequest) {
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
 
-  const response = NextResponse.next({ request: { headers } });
+  const v1 = process.env.NEXT_PUBLIC_MARKET_V1 === "1" &&
+    !/^\/(v1|docs|native-preview|icon|apple-icon|opengraph-image)(\/|\.|$)/.test(path);
+  const url = request.nextUrl.clone();
+  url.pathname = "/v1" + (path === "/" ? "" : path);
+  const response = v1 ? NextResponse.rewrite(url, { request: { headers } }) : NextResponse.next({ request: { headers } });
   response.headers.set("content-security-policy", csp);
   return response;
 }
