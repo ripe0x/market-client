@@ -38,8 +38,8 @@ const env = {
   NEXT_PUBLIC_CHAIN_ID: String(chainId), NEXT_PUBLIC_NATIVE_MARKET_CHAIN_ID: String(chainId),
   NEXT_PUBLIC_RPC_URL: rpc, RPC_URL: rpc, PONDER_RPC_URL: rpc,
   NEXT_PUBLIC_INDEXER_URL: "/api/" + network, NEXT_PUBLIC_PREVIOUS_INDEXER_URL: "",
-  // The last Market 1.1.0 build of the Sepolia site, at its permanent Netlify address.
-  NEXT_PUBLIC_PREVIOUS_MARKET_URL: eth ? "" : "https://6b36d4a4852da1aec363f104--ripe-market-sepolia.netlify.app",
+  // A Market 1.1.0 build of the Sepolia site with the paced index scan, at its permanent Netlify address.
+  NEXT_PUBLIC_PREVIOUS_MARKET_URL: eth ? "" : "https://6b3817d32d6879e42c7645bc--ripe-market-sepolia.netlify.app",
   NEXT_PUBLIC_MARKET_DUAL: "0", NEXT_PUBLIC_COLLECTIONS: "", NEXT_PUBLIC_MARKET_RELEASE: "",
   NEXT_PUBLIC_SITE_URL: eth ? "https://market.ripe.wtf" : "https://sepolia.market.ripe.wtf",
   V1_PAYMENTS_ADDRESS: contracts.Payments.address, DATABASE_SCHEMA: schema,
