@@ -1,0 +1,80 @@
+{
+  "version": "1.0",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "rehearsal": false,
+  "contractRevision": "8d1754c4e37c8b95b4efff033159e70daf86ac84",
+  "marketStartBlock": 12457583,
+  "contracts": {
+    "RepriseRenderer": {
+      "address": "0xacaA40AC031125C60E554DAc687FE5D7ce56DA3b",
+      "blockNumber": 12457579,
+      "transactionHash": "0x3a57e47b704f30d01d736849888649cac2724349b329d8b14bcfa2c554b6e07d",
+      "runtimeHash": "0x051b5d8b68c470ef2c8c695c24a21592be60c371245a0b21031a4b024c554469",
+      "abi": "/docs/abi/1.0/RepriseRenderer.json"
+    },
+    "Metadata": {
+      "address": "0x005f94Dc11FB4D12715694600b42A5815711Cc0C",
+      "blockNumber": 12457581,
+      "transactionHash": "0x4982d5b6d844cf0beb33a5a33fc6aaa150064b0d96f0efccd88a12f3f873c5cc",
+      "runtimeHash": "0xbed8a60d0fd798ab1a7a4327e5fa2761fe39e8dfe96a90621a4036286b0bbfb0",
+      "abi": "/docs/abi/1.0/Metadata.json"
+    },
+    "Market": {
+      "address": "0x52aafE2FdF1212F3EEa117595D06448ECcdbf53F",
+      "blockNumber": 12457583,
+      "transactionHash": "0x7c68d0ab8b5e82aebb48a8cf5d72f113e833f6cb299e843e744e8fbcbfdfb399",
+      "runtimeHash": "0x908da9cebe49972ca331e0b02f6ecb5cc8d3359a4c1b56550e9f82857a268507",
+      "abi": "/docs/abi/1.0/Market.json"
+    },
+    "FeePolicy": {
+      "address": "0x446Db126FAaCBC21c7BB92A33A5F7220BB2CecA4",
+      "blockNumber": 12457586,
+      "transactionHash": "0xb48846c792b6c0d53c1cf213e4987abcd8fa000e8902d32ae5fc88fee74ff485",
+      "runtimeHash": "0x40baa4aaecc30e393262ba8581fc2e7127b2cd5c94ce3bdf67fd7959876f9826",
+      "abi": "/docs/abi/1.0/FeePolicy.json"
+    },
+    "NFTPolicy": {
+      "address": "0x21A802815688E446588394fcb102911e0F6d0ec3",
+      "blockNumber": 12457595,
+      "transactionHash": "0x2143bb0e06a8a078f489b2f92626d077e8bf6efcdfecf8d714650177ed65f171",
+      "runtimeHash": "0x976488d9fc8bfaf3028647aa5bf6e89214c159f3424d720c02d531148ddb4676",
+      "abi": "/docs/abi/1.0/NFTPolicy.json"
+    },
+    "NFTListings": {
+      "address": "0x36A2d6F03D5091Eb672c562a5B664A7f7520b026",
+      "blockNumber": 12457601,
+      "transactionHash": "0xc4d3171ea21ff1e35030ce9f25c263eafd217ea1f40aa9f5ad304ac75cfa2b2e",
+      "runtimeHash": "0x0d7c90b864523678fcdfe0a595f6fac95c784a8c089ca97a6a730091687506d4",
+      "abi": "/docs/abi/1.0/NFTListings.json"
+    },
+    "Payments": {
+      "address": "0x6C1239d1D34Cc3843E9B1dd13B0F83452E9B891d",
+      "blockNumber": 12457583,
+      "transactionHash": "0x7c68d0ab8b5e82aebb48a8cf5d72f113e833f6cb299e843e744e8fbcbfdfb399",
+      "runtimeHash": "0x2a4edb41b4bcbb4f129be6d83c223991dcaaebbc266ae21c9226ddd182089dab",
+      "abi": "/docs/abi/1.0/Payments.json"
+    },
+    "Action": {
+      "address": "0x7911D2Cc7553380a80Da6699ADE31bedF9Eef267",
+      "blockNumber": 12457583,
+      "transactionHash": "0x7c68d0ab8b5e82aebb48a8cf5d72f113e833f6cb299e843e744e8fbcbfdfb399",
+      "runtimeHash": "0x628c00669e5aba168e11f5b9f475da114c84223980a584bf5c71e64337f16eeb",
+      "abi": "/docs/abi/1.0/Action.json"
+    },
+    "Income": {
+      "address": "0x7a374277B7131dB216d7172085C79D5b2855e7D7",
+      "blockNumber": 12457590,
+      "transactionHash": "0xb18db8fc69cb56d9f38a055c286c7740062864343a2875335cade30d97e46d25",
+      "runtimeHash": "0x9bffb3c926a08499361ceb3890a213d5a5cd3d400c659114cbddd9fcf7d5c7b2",
+      "abi": "/docs/abi/1.0/Action.json"
+    },
+    "Rate": {
+      "address": "0x80C171459110340837AE56Ee5CF05E2209E79AA8",
+      "blockNumber": 12457590,
+      "transactionHash": "0xb18db8fc69cb56d9f38a055c286c7740062864343a2875335cade30d97e46d25",
+      "runtimeHash": "0x494491d987b45aa476f9c74a5b079a47d044978ff9127b088369e902ea6d4f4b",
+      "abi": "/docs/abi/1.0/Action.json"
+    }
+  }
+}
