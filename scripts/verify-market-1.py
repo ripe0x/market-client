@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
+from requests.adapters import HTTPAdapter, Retry
 from web3 import Web3
 
 REVISION = "8d1754c4e37c8b95b4efff033159e70daf86ac84"
@@ -37,6 +38,9 @@ def reader(net, port):
     url = net["rpc"] if port is None else f"http://127.0.0.1:{port}"
     session = requests.Session()
     session.trust_env = False
+    # The public gateway answers a burst of reads with 429. Every request here is a read, so wait and repeat.
+    session.mount("https://", HTTPAdapter(max_retries=Retry(
+        total=6, status_forcelist=[429], allowed_methods=["POST"], backoff_factor=2)))
     node = Web3(Web3.HTTPProvider(url, session=session, exception_retry_configuration=None,
                                   request_kwargs={"timeout": 30, "allow_redirects": False}))
     check(node.eth.chain_id == net["chain"], "chain ID")
