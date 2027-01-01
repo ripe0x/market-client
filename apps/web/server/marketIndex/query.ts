@@ -121,7 +121,8 @@ export async function respond(request: Request, collections: boolean, chain: 1 |
     return new Response(JSON.stringify(result, (_, v) => typeof v === "bigint" ? String(v) : v), {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
-  } catch {
+  } catch (error) {
+    console.error("Market index", error);
     return Response.json({ error: "Market index unavailable" }, { status: 503 });
   }
 }
