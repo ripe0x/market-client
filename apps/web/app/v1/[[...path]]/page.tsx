@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   } catch {
     return {}; // The page explains an unavailable version.
   }
-  const route = path.find(part => !/^\d+\.\d+\.\d+$/.test(part)) ?? "";
+  const route = path.find(part => !/^\d+\.\d+(?:\.\d+)?$/.test(part)) ?? "";
   if (!shared) return titles[route] ? { title: titles[route] + " · " + site } : {};
   const item = await shared.load();
   if (!item) return { title: "Action · " + site };

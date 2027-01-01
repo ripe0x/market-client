@@ -8,11 +8,11 @@ import { mainnet, sepolia } from "viem/chains";
 import { RPC_URL_OVERRIDE, sepoliaRpc } from "@/lib/env";
 import { publicRpc } from "@/lib/publicRpc";
 import { fromManifest } from "@/lib/marketRelease";
-import { ethereum } from "@/lib/mainnet";
+import { ethereum, payout } from "@/lib/mainnet";
 import testnet from "@/public/docs/sepolia-1.1.0.json";
 
 // One deployment per build. No request controls the RPC, contracts or block range.
-export const manifest = ethereum ?? testnet;
+export const manifest = payout ?? ethereum ?? testnet;
 const d = fromManifest(manifest);
 const payments = getAddress(manifest.contracts.Payments.address);
 const escrowAbi = parseAbi(["function totalBidEscrow() view returns (uint256)"]);

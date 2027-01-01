@@ -4,7 +4,7 @@ export type TradeIntent = "list" | "edit" | "cancel" | "accept" | "collect" | "o
 let pending: { id: string; intent: TradeIntent; release: string; time: number } | undefined;
 
 function release() {
-  return location.pathname.match(/^\/(1\.\d+\.\d+)(?:\/|$)/)?.[1];
+  return location.pathname.match(/^\/(1\.\d+(?:\.\d+)?)(?:\/|$)/)?.[1];
 }
 
 export function rememberIntent(id: string, intent: TradeIntent) {

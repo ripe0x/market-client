@@ -16,6 +16,7 @@ export const nativeMarketAbi = parseAbi([
   "function bidOf(uint256 id,address bidder) view returns (Order)",
   "function quoteBuy(uint256 id,address seller,address buyer,uint256 quantity) view returns (uint256 gross,uint256 net,uint256 orderId)",
   "function quoteSell(uint256 id,address seller,address bidder,uint256 quantity) view returns (uint256 gross,uint256 net,uint256 orderId)",
+  "function purchase(uint256 id,address seller,uint256 quantity,uint256 orderId,uint64 validUntil,uint256 useUnits,address beneficiary,uint256 number) payable returns (uint256 receiptId)",
   "function buy(uint256 id,address seller,uint256 quantity,uint256 orderId,uint64 validUntil) payable",
   "function buyAndExecute(uint256 id,address seller,uint256 quantity,uint256 orderId,uint64 validUntil,uint256 useUnits,address beneficiary,uint256 number) payable returns (uint256 receiptId)",
   "function sell(uint256 id,address bidder,uint256 quantity,uint256 orderId,uint256 minNet,uint64 validUntil)",
@@ -73,7 +74,7 @@ export const nativeNftPolicyAbi = parseAbi([
   "function actionForToken(address collection,uint256 tokenId) view returns(uint256 id)",
 ]);
 export type NativeIdentity = { address: Address; runtimeHash: Hex };
-export type NativeDeployment = { chainId: number; market: Address; runtimeHash: Hex; nftPolicy?:NativeIdentity; nftListings?:NativeIdentity };
+export type NativeDeployment = { sellerPayout?: boolean; chainId: number; market: Address; runtimeHash: Hex; nftPolicy?:NativeIdentity; nftListings?:NativeIdentity };
 export type NativeCall = { chainId: number; to: Address; account: Address; data: Hex; value: bigint; blockNumber: bigint; destination?:"payments"|"nftListings" };
 const MAX_UINT256 = (1n << 256n) - 1n;
 const MAX_UINT160 = (1n << 160n) - 1n;
@@ -162,15 +163,20 @@ export async function inspectNativeAction(pub: PublicClient,d:NativeDeployment,i
 export type NativeInspection=Awaited<ReturnType<typeof inspectNativeAction>>;
 export function positive(n:bigint){if(n<=0n||n>MAX_UINT256)throw new Error("Quantity must be positive.");}
 export function deadlineCheck(n:bigint){if(n<0n||n>MAX_UINT64)throw new Error("Invalid transaction deadline.");}
-export function nativeBuyData(input:{id:bigint;seller:Address;quantity:bigint;orderId:bigint;deadline:bigint;useUnits?:bigint;beneficiary?:Address;number?:bigint}) {
+export function nativeBuyData(input:{id:bigint;seller:Address;quantity:bigint;orderId:bigint;deadline:bigint;useUnits?:bigint;beneficiary?:Address;number?:bigint}, sellerPayout = false) {
   actionAddress(input.id);positive(input.quantity);positive(input.orderId);deadlineCheck(input.deadline);
-  if(input.useUnits===undefined)return encodeFunctionData({abi:nativeMarketAbi,functionName:"buy",args:[input.id,input.seller,input.quantity,input.orderId,input.deadline]});
+  const order = [input.id, input.seller, input.quantity, input.orderId, input.deadline] as const;
+  if (input.useUnits === undefined) {
+    return sellerPayout
+      ? encodeFunctionData({abi:nativeMarketAbi,functionName:"purchase",args:[...order, 0n, ZERO, 0n]})
+      : encodeFunctionData({abi:nativeMarketAbi,functionName:"buy",args:order});
+  }
   positive(input.useUnits);
   if(input.useUnits>input.quantity||!input.beneficiary||input.number===undefined)throw new Error("Invalid combined execution.");
-  return encodeFunctionData({abi:nativeMarketAbi,functionName:"buyAndExecute",args:[input.id,input.seller,input.quantity,input.orderId,input.deadline,input.useUnits,input.beneficiary,input.number]});
+  return encodeFunctionData({abi:nativeMarketAbi,functionName:sellerPayout ? "purchase" : "buyAndExecute",args:[...order,input.useUnits,input.beneficiary,input.number]});
 }
 export async function planNativeBuy(pub:PublicClient,d:NativeDeployment,input:{id:bigint;account:Address;seller:Address;quantity:bigint;orderId:bigint;expectedGross:bigint;deadline:bigint;useUnits?:bigint;beneficiary?:Address;number?:bigint}) {
-  const data=nativeBuyData(input);
+  const data=nativeBuyData(input, d.sellerPayout);
   const blockNumber=await nativeBlock(pub,d);
   const action=await knownAction(pub,d,input.id,blockNumber);
   const [gross,net,orderId]=await pub.readContract({address:d.market,abi:nativeMarketAbi,functionName:"quoteBuy",args:[input.id,input.seller,input.account,input.quantity],account:input.account,blockNumber});
@@ -231,7 +237,7 @@ export async function testNativePurchase(pub:PublicClient,d:NativeDeployment,inf
     const [block]=await pub.simulateBlocks({blockNumber,blocks:[{
       stateOverrides:[{address:buyer,balance:MAX_UINT128}],
       calls:[{account:buyer,to:d.market,value:ask.price+spec.valuePerUnit,data:nativeBuyData({id,seller,quantity:1n,
-        orderId:ask.orderId,deadline:0n,useUnits:1n,beneficiary:buyer,number:spec.minNumber})}],
+        orderId:ask.orderId,deadline:0n,useUnits:1n,beneficiary:buyer,number:spec.minNumber}, d.sellerPayout)}],
     }]});
     return block!.calls[0]?.status==="success"?"works":"fails";
   } catch { return "unknown"; }

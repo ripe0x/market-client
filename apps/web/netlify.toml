@@ -1,6 +1,6 @@
 # Ethereum marketplace at https://market.ripe.wtf. Netlify package directory is apps/web.
 [build]
-  command = 'if [ "$SITE_NAME" = "ripe-market-sepolia" ]; then MARKET_SEPOLIA_VERSION=1.1.0 SEPOLIA_INDEXER_URL=/api/sepolia node scripts/sepolia.mjs pnpm --filter @market/web build; elif [ "$SITE_NAME" = "ripe-market-v1" ] && [ "$CONTEXT" = "production" ]; then MAINNET_INDEXER_URL="${MAINNET_INDEXER_URL:-https://market-indexer-mainnet.fly.dev}" node scripts/mainnet.mjs pnpm --filter @market/web build --webpack; else pnpm --filter @market/web build; fi'
+  command = 'if [ "$SITE_NAME" = "ripe-market-v1" ] && [ "$CONTEXT" = "production" ]; then network=mainnet; else network=sepolia; fi; node scripts/market-1.mjs "$network" pnpm --filter @market/web build --webpack'
   publish = "apps/web/.next"
 
 [build.environment]

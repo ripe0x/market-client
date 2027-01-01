@@ -19,5 +19,5 @@ export function deployment() {
     },
   );
   if (d.chainId !== CHAIN_ID) throw new Error("Market and wallet networks differ.");
-  return d;
+  return process.env.NEXT_PUBLIC_SELLER_PAYOUT === "1" ? { ...d, sellerPayout: true } : d;
 }

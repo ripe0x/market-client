@@ -6,6 +6,16 @@ const seller="0x2222222222222222222222222222222222222222" as const;
 const buyer="0x3333333333333333333333333333333333333333" as const;
 const code="0x6000" as const;
 describe("native Market preparation",()=>{
+  it("selects seller payout only on the new deployment", () => {
+    const order = { id:7n, seller, quantity:3n, orderId:11n, deadline:0n };
+    const combined = { ...order, useUnits:2n, beneficiary:buyer, number:5n };
+    const decode = (data: ReturnType<typeof nativeBuyData>) => decodeFunctionData({abi:nativeMarketAbi,data});
+    expect(decode(nativeBuyData(order)).functionName).toBe("buy");
+    expect(decode(nativeBuyData(combined)).functionName).toBe("buyAndExecute");
+    expect(decode(nativeBuyData(order,true))).toEqual({functionName:"purchase",args:[7n,seller,3n,11n,0n,0n,"0x0000000000000000000000000000000000000000",0n]});
+    expect(decode(nativeBuyData(combined,true))).toEqual({functionName:"purchase",args:[7n,seller,3n,11n,0n,2n,buyer,5n]});
+    expect(() => nativeBuyData({...combined,useUnits:4n},true)).toThrow();
+  });
   it("distinguishes RPC throttling from failed contract checks", () => {
     expect(throttled(new Error("Call failed", { cause: { status: 429 } }))).toBe(true);
     expect(throttled({cause: {cause: {code: -32005, message: "rate limit exceeded"}}})).toBe(true);

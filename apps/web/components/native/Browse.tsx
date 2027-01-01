@@ -261,7 +261,7 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
   const { openAccountModal } = useAccountModal();
   const { d } = useMarket();
   const params = useSearchParams();
-  const pathname = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.\d+\.\d+(?=\/|$)/, "") || "/";
+  const pathname = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.\d+(?:\.\d+)?(?=\/|$)/, "") || "/";
   const router = useRouter();
   const path = (changes: Record<string, string> = {}) => {
     const next = new URLSearchParams(params);
