@@ -38,7 +38,7 @@ type Kind =
   | "cancelBid"
   | "transfer"
   | "sweepSurplus";
-export type Selection = { kind: Kind; title: string; maker?: Address; order?: native.NativeOrder };
+export type Selection = { kind: Kind; title: string; initialQuantity?: bigint; maker?: Address; order?: native.NativeOrder };
 export type TradeDraft = {
   qty: string;
   price: string;
@@ -185,7 +185,7 @@ export function Trade({
   const pricing = kind === "ask" || kind === "bid" || kind === "replaceBid";
   const partial = buying || kind === "sell";
   const showAmount = partial || pricing || kind === "use" || kind === "transfer";
-  const [qty, setQty] = useState(draft?.qty ?? (pricing && order?.orderId ? String(order.quantity) : "1"));
+  const [qty, setQty] = useState(draft?.qty ?? (pricing && order?.orderId ? String(order.quantity) : String(selected.initialQuantity ?? 1n)));
   const [price, setPrice] = useState(draft?.price ?? (pricing && order?.orderId ? formatEther(order.price) : ""));
   const [recipient, setRecipient] = useState(kind === "transfer" ? "" : draft?.recipient || account || "");
   const generic = nftId === undefined && !role;
@@ -214,7 +214,7 @@ export function Trade({
       return "";
     }
   });
-  const [units, setUnits] = useState(draft?.units ?? "1");
+  const [units, setUnits] = useState(draft?.units ?? String(selected.initialQuantity ?? 1n));
   useEffect(() => {
     if (!account) onDraft({ qty, price, recipient, number, units });
   }, [account, onDraft, qty, price, recipient, number, units]);

@@ -226,7 +226,9 @@ function ActionPanel({
   }, [account, selected, setResume]);
   const [success, setSuccess] = useState<{ message: string; hash: Hex; receiptId?: bigint; kind: Selection["kind"] }>();
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [asksOpen, setAsksOpen] = useState(false);
+  const [bidsOpen, setBidsOpen] = useState(false);
+  const [quantity, setQuantity] = useState<{ order: bigint; units: bigint }>();
   // Selecting an operation switches to a fresh direct inspection before
   // showing the transaction form. Never carry API terms into a signing flow.
   const preparing = !!selected && !!account && !!sharedViews(d);
@@ -264,7 +266,7 @@ function ActionPanel({
     retry: false,
   });
   // The index lists every maker. Hide the order book when it would only repeat the price and offer above.
-  const book = useBook({ id: String(id) }, "items", false).data?.pages[0]?.items.find(row => row.id === String(id));
+  const book = useBook({ id: String(id) }, "items", selected ? false : 18000).data?.pages[0]?.items.find(row => row.id === String(id));
   const best = info?.ask[1].orderId;
   const tested = useQuery({
     queryKey: ["market-v1", "use-test", d.chainId, d.market, String(id), String(best)],
@@ -346,11 +348,14 @@ function ActionPanel({
   const title = nft ? meta.data?.name || "NFT #" + String(nftId) : role?.name || text?.name || actionLabel(action);
   const generic = !nft && !role;
   const listed = live && !!ask.orderId;
-  const differentHolder = listed && seller.toLowerCase() !== issuer.toLowerCase();
-  const status = !live ? expired ? "Expired" : nft ? "Delivered" : "Used"
-    : nft ? (custody ? "" : "Unavailable") : role ? "Market fee" : spec.consumable ? "Single use" : "Reusable";
-  // An interface can load after an operation is chosen.
   const callSignature = selected?.signature || signature;
+  const count = generic && canBuy && quantity?.order === ask.orderId && quantity.units <= ask.quantity
+    ? quantity.units : 1n;
+  const fn = declaration(matchingSignature(spec, [nft ? deliverySignature : callSignature]) ?? "");
+  const call = fn ? fn.name + "(" + fn.inputs.map(input => input.name || input.type).join(", ") + ")" : undefined;
+  const status = !live ? expired ? "Expired" : nft ? "Delivered" : "Used"
+    : nft && !custody ? "Unavailable" : role ? "Market fee" : undefined;
+  const showSeller = listed && generic && !isAddressEqual(seller, issuer);
   // Shown once, on review. Anything the app can't match to a verified interface needs it.
   const caution = !generic || !selected || !["buy", "useOnBuy", "use", "bid", "replaceBid"].includes(selected.kind)
     ? undefined
@@ -363,40 +368,30 @@ function ActionPanel({
       (selected.kind === "useOnBuy" && emptyIncome))
   );
   return (
-    <article className={nft ? styles.wrap : styles.wrap + " " + styles.single}>
+    <article className={styles.wrap + " " + styles.listing}>
       <Link className={styles.back} href={back}>
         {back === "/" ? "← Listings" : "← Back"}
       </Link>
-      <div className={nft ? styles.layout : styles.content}>
-        {nft && (
-          <div className={styles.stack}>
-            {meta.data?.image ? (
-              <TokenMedia natural src={meta.data.image} alt={title} />
-            ) : !meta.isLoading && <p>NFT image unavailable</p>}
-            <p className={styles.mono}>
-              <Link href={"/c/" + spec.target} title={spec.target}><bdi>{collectionMeta.data?.name || "Collection"}</bdi> · {shortAddress(spec.target, 8, 6)}</Link>
-              {" · "}#{String(nftId)}
-            </p>
-          </div>
-        )}
+      <div className={styles.layout}>
+        <div className={styles.art}>
+          {nft ? meta.data?.image ? (
+            <TokenMedia natural src={meta.data.image} alt={title} />
+          ) : !meta.isLoading && <p>NFT image unavailable</p> : <Artwork natural id={id} />}
+        </div>
         <div className={styles.stack}>
           <div className={styles.intro}>
-            {status && (
-              <div className={styles.kicker}>
-                {status}
-                {generic && listed && spec.supply > 1n && " · " + ask.quantity + " available at this price"}
-              </div>
+            {nft ? (
+              <Link className={styles.mono} href={"/c/" + spec.target} title={spec.target}>
+                <bdi>{collectionMeta.data?.name || "Collection"}</bdi> ↗
+              </Link>
+            ) : generic && (
+              <span className={styles.mono}>Created by <Link href={"/a/" + issuer}>{shortAddress(issuer, 4, 4)} ↗</Link></span>
             )}
+            {status && <div className={styles.kicker}>{status}</div>}
             <h1><bdi>{title}</bdi></h1>
           </div>
-          {text && !role && (
-            <div className={styles.issuerText}>
-              {nft && <strong>Action · <bdi>{text.name}</bdi></strong>}
-              {text.description && <p dir="auto">{text.description}</p>}
-              <p className={styles.hint}>
-                Created by <Link href={"/a/" + issuer}>{shortAddress(issuer, 8, 6)}</Link>
-              </p>
-            </div>
+          {generic && text?.description && (
+            <div className={styles.issuerText}><p dir="auto">{text.description}</p></div>
           )}
           {role && (
             <>
@@ -442,37 +437,21 @@ function ActionPanel({
           {!selected && (
             <>
               {live && (
-                <div className={styles.price}>
-                  <div className={styles.row}>
-                    <span>{generic && listed ? (spec.supply > 1n ? "Buy and use per unit" : "Buy and use") : "Price"}</span>
-                    <strong>{listed ? eth(ask.price + (generic ? spec.valuePerUnit : 0n)) : "Unlisted"}</strong>
+                <div className={styles.quote}>
+                  <div>
+                    <span>{generic && spec.supply > 1n ? "Price per unit" : "Price"}</span>
+                    <strong>{listed ? eth(ask.price) : "Unlisted"}</strong>
                   </div>
-                  {generic && !!spec.valuePerUnit && (
-                    <p className={styles.hint}>
-                      {listed && eth(ask.price) + " to buy + "}{eth(spec.valuePerUnit)} to use per unit
-                    </p>
-                  )}
-                  {listed && (!text || differentHolder || role || own) && (
-                    <p className={styles.hint}>
-                      {seller.toLowerCase() === account?.toLowerCase() ? "Listed by you"
-                        : <>Seller · <Link href={"/a/" + seller}>{shortAddress(seller, 8, 6)}</Link></>}
-                    </p>
+                  {generic && canBuy && ask.quantity > 1n && (
+                    <div className={styles.quantity}>
+                      <button aria-label="Decrease quantity" disabled={count === 1n} onClick={() => setQuantity({ order: ask.orderId, units: count - 1n })}>−</button>
+                      <output aria-label="Quantity">{String(count)}</output>
+                      <button aria-label="Increase quantity" disabled={count >= ask.quantity} onClick={() => setQuantity({ order: ask.orderId, units: count + 1n })}>+</button>
+                    </div>
                   )}
                 </div>
               )}
               <dl className={styles.list}>
-                {live && !!bid.orderId && (
-                  <>
-                    <dt>{nft || role ? "Highest offer" : "Highest offer per unit"}</dt>
-                    <dd>{eth(bid.price)}</dd>
-                  </>
-                )}
-                {live && !!spec.deadline && (
-                  <>
-                    <dt>Expires</dt>
-                    <dd><Deadline deadline={spec.deadline} offset={info.clockOffset} /></dd>
-                  </>
-                )}
                 {!role && info.availableCredit !== undefined && (
                   <>
                     <dt>Action balance</dt>
@@ -502,6 +481,9 @@ function ActionPanel({
                   </>
                 )}
               </dl>
+              {showSeller && (
+                <p className={styles.hint}>Seller · <Link href={"/a/" + seller}>{own ? "you" : shortAddress(seller, 4, 4)}</Link></p>
+              )}
               {delivered && (
                 <p>
                   This NFT has left Market.{" "}
@@ -533,8 +515,10 @@ function ActionPanel({
                   {account && <OpenIntent id={id} choices={own && nft ? { ...choices, collect: choices.cancel } : choices} choose={choose} />}
                   <div id="trade" tabIndex={-1} className={styles.actions}>
                     {canBuy && !emptyIncome && (
-                      <Button size="medium" onClick={() => purchase(seller, ask)}>
-                        {buyLabel}
+                      <Button size="medium" onClick={() => generic
+                        ? choose({ kind: "buy", title: holdLabel, maker: seller, order: ask, initialQuantity: count })
+                        : purchase(seller, ask)}>
+                        {generic ? count === 1n ? "Buy unit" : "Buy " + count + " units · " + eth(count * ask.price) : buyLabel}
                       </Button>
                     )}
                     {option(choices.collect ?? choices.use, true)}
@@ -544,11 +528,22 @@ function ActionPanel({
                     {option(choices.cancel)}
                     {option(choices.cancelOffer)}
                   </div>
-                  {(canBuy || held || (!!account && !!surplus)) && (
+                  {generic && canBuy && (
+                    <div className={styles.immediate}>
+                      {count <= spec.maxUnits ? (
+                        <button aria-label="Buy and use" onClick={() => choose({
+                          kind: "useOnBuy", title: buyLabel, maker: seller, order: ask, initialQuantity: count,
+                        })}>
+                          Buy and use · {eth(count * (ask.price + spec.valuePerUnit))}
+                        </button>
+                      ) : <span>Up to {String(spec.maxUnits)} units per use</span>}
+                    </div>
+                  )}
+                  {((!generic && canBuy) || held || (!!account && !!surplus)) && (
                     <details className={styles.disclosure}>
                       <summary>More options</summary>
                       <div className={styles.actions}>
-                        {canBuy && <Button size="medium" variant="secondary" onClick={() => hold(seller, ask)}>{holdLabel}</Button>}
+                        {!generic && canBuy && <Button size="medium" variant="secondary" onClick={() => hold(seller, ask)}>{holdLabel}</Button>}
                         {held && option({ kind: "transfer", title: "Transfer" })}
                         {!!account && !!surplus && option({ kind: "sweepSurplus", title: "Sweep surplus" })}
                       </div>
@@ -584,91 +579,116 @@ function ActionPanel({
               }}
               onDone={(message, hash, receiptId) => {
                 setSuccess({ message, hash, receiptId, kind: selected.kind });
+                setQuantity(undefined);
                 setSelected(undefined);
               }}
             />
           ))}
-        </div>
-      </div>
-      {live && !selected && (!book || book.asks.length > 1 || book.bids.length > 1) && (
-        <details className={styles.fold} onToggle={(e) => setExpanded(e.currentTarget.open)}>
-          <summary>All listings and offers</summary>
-          {expanded && (
-            <div className={styles.books}>
-              <Book
-                id={id}
-                ctx={ctx}
-                side="ask"
-                sellable={held}
-                choose={!rehearsal && ready && !emptyIncome ? purchase : undefined}
-                buyLabel={buyLabel}
-                holdLabel={holdLabel}
-                hold={!rehearsal && ready ? hold : undefined}
-              />
-              <Book
-                id={id}
-                ctx={ctx}
-                side="bid"
-                sellable={held}
-                choose={account && ready ? accept : undefined}
-              />
+          {!selected && (
+            <div className={styles.ledger}>
+              <details open>
+                <summary><Mark icon="layers" />Action<span>{nft ? "NFT transfer" : "Contract call"}</span></summary>
+                <dl className={styles.facts}>
+                  <dt>Call</dt><dd>{call ?? "Unknown function"}{call && generic && manual.trim() && " (entered)"}</dd>
+                  <dt>Supply</dt><dd>{String(supply)} {supply === 1n ? "unit" : "units"}</dd>
+                  <dt>Use</dt><dd>{spec.consumable ? "Single use" : "Reusable"}</dd>
+                  {generic && listed && spec.supply > 1n && <><dt>At this price</dt><dd>{String(ask.quantity)} available</dd></>}
+                  {spec.maxUnits < supply && <><dt>Per use</dt><dd>Up to {String(spec.maxUnits)} units</dd></>}
+                  {!!spec.valuePerUnit && <><dt>Use cost</dt><dd>{eth(spec.valuePerUnit)} per unit</dd></>}
+                  <dt>Expiry</dt><dd>{spec.deadline ? <Deadline deadline={spec.deadline} offset={info.clockOffset} /> : "None"}</dd>
+                  {nft && live && <><dt>Custody</dt><dd>{custody ? "Verified" : "Unconfirmed"}</dd></>}
+                </dl>
+              </details>
+              {live && (!book || book.asks.length > 1) && (
+                <details onToggle={e => setAsksOpen(e.currentTarget.open)}>
+                  <summary><Mark icon="people" />Sellers<span>{book?.asks.length}</span></summary>
+                  {asksOpen && <Book id={id} ctx={ctx} side="ask" sellable={held}
+                    choose={!rehearsal && ready && !emptyIncome ? purchase : undefined}
+                    buyLabel={buyLabel} holdLabel={holdLabel}
+                    hold={!rehearsal && ready ? hold : undefined} />}
+                </details>
+              )}
+              {live && !!bid.orderId && (
+                <details onToggle={e => setBidsOpen(e.currentTarget.open)}>
+                  <summary><Mark icon="tag" />Highest offer<span>{eth(bid.price)}{spec.supply > 1n && " each"}</span></summary>
+                  {bidsOpen && <Book id={id} ctx={ctx} side="bid" sellable={held}
+                    choose={account && ready ? accept : undefined} />}
+                </details>
+              )}
+              <details onToggle={e => setHistoryOpen(e.currentTarget.open)}>
+                <summary><Mark icon="clock" />Activity</summary>
+                {historyOpen && (
+                  <div className={styles.stack}>
+                    {listed && !showSeller && <p className={styles.hint}>Listed by <Link href={"/a/" + seller}>{own ? "you" : shortAddress(seller, 4, 4)}</Link>
+                    </p>}
+                    <Browse section="detail" id={String(id)} />
+                  </div>
+                )}
+              </details>
             </div>
           )}
-        </details>
-      )}
-      <details className={styles.fold}>
-        <summary>Technical details</summary>
-        {generic ? (
-          <ActionCall
-            spec={spec}
-            signature={callSignature}
-            withdrawal={info.availableCredit !== undefined}
-            origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
-          >
-            {!selected && (
-              <>
-                <label>
-                  Solidity declaration (optional)
-                  <input
-                    value={manual}
-                    spellCheck={false}
-                    maxLength={4096}
-                    placeholder={published || "function mint(address to, uint256 quantity)"}
-                    onChange={(e) => setManual(e.target.value)}
-                  />
-                </label>
-                <p className={styles.hint}>
-                  {missingPayable
-                    ? "This Action sends ETH. Verify that the function is payable before using its declaration."
-                    : manual.trim() && !matchingSignature(spec, [manual])
-                      ? "Declaration does not match. Showing raw arguments." : null}
-                </p>
-              </>
+          <details className={styles.technical}>
+            <summary>Technical details</summary>
+            {generic ? (
+              <ActionCall
+                spec={spec}
+                signature={callSignature}
+                withdrawal={info.availableCredit !== undefined}
+                origin={manual.trim() ? "Entered declaration" : (lookup.data?.source ?? "Raw selector")}
+              >
+                {!selected && (
+                  <>
+                    <label>
+                      Solidity declaration (optional)
+                      <input
+                        value={manual}
+                        spellCheck={false}
+                        maxLength={4096}
+                        placeholder={published || "function mint(address to, uint256 quantity)"}
+                        onChange={(e) => setManual(e.target.value)}
+                      />
+                    </label>
+                    <p className={styles.hint}>
+                      {missingPayable
+                        ? "This Action sends ETH. Verify that the function is payable before using its declaration."
+                        : manual.trim() && !matchingSignature(spec, [manual])
+                          ? "Declaration does not match. Showing raw arguments." : null}
+                    </p>
+                  </>
+                )}
+              </ActionCall>
+            ) : (
+              <Invocation spec={spec} signature={nft ? deliverySignature : signature} />
             )}
-          </ActionCall>
-        ) : (
-          <Invocation spec={spec} signature={nft ? deliverySignature : signature} />
-        )}
-        <Terms spec={spec} />
-        <dl className={styles.list}>
-          <dt>Action</dt>
-          <dd>{action}</dd>
-          <dt>Issuer</dt>
-          <dd>{issuer}</dd>
-          <dt>Units outstanding</dt>
-          <dd>{String(supply)}</dd>
-          <dt>Commitment</dt>
-          <dd>{info.commitment}</dd>
-          <dt>Observed block</dt>
-          <dd>{String(info.blockNumber)}</dd>
-        </dl>
-      </details>
-      {!selected && (
-        <details className={styles.fold} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
-          <summary>Activity</summary>
-          {historyOpen && <Browse section="detail" id={String(id)} />}
-        </details>
-      )}
+            <Terms spec={spec} />
+            <dl className={styles.list}>
+              {nft && <><dt>NFT ID</dt><dd>{String(nftId)}</dd></>}
+              {nft && text && <><dt>Action name</dt><dd>{text.name}</dd><dt>Description</dt><dd>{text.description}</dd></>}
+              <dt>Action</dt>
+              <dd>{action}</dd>
+              <dt>Issuer</dt>
+              <dd>{issuer}</dd>
+              <dt>Units outstanding</dt>
+              <dd>{String(supply)}</dd>
+              <dt>Commitment</dt>
+              <dd>{info.commitment}</dd>
+              <dt>Observed block</dt>
+              <dd>{String(info.blockNumber)}</dd>
+            </dl>
+          </details>
+        </div>
+      </div>
     </article>
+  );
+}
+
+function Mark({ icon }: { icon: "layers" | "people" | "tag" | "clock" }) {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+      {icon === "layers" && <path d="m12 3 10 5-10 5L2 8z M2 13l10 5 10-5 M2 17l10 5 10-5" />}
+      {icon === "people" && <><circle cx="8" cy="8" r="4" /><path d="M1 20a7 6 0 0 1 14 0M15 4a4 4 0 0 1 0 8M17 14a6 6 0 0 1 5 6" /></>}
+      {icon === "tag" && <><path d="M2 14 13 3h8v8L10 22Z" /><circle cx="16.5" cy="7.5" r="1" /></>}
+      {icon === "clock" && <><circle cx="12" cy="12" r="9.5" /><path d="M12 6v6l4 2" /></>}
+    </svg>
   );
 }

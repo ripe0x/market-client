@@ -113,7 +113,7 @@ test("Sepolia 1.1.0 · search by name, discovery and account activity", async ({
 });
 
 const repaint = "/1.1.0/action/1280118056464565035121252351041889678883632428089";
-test("Sepolia 1.1.0 · listings show NFT images and keep other Actions text-only", async ({ page }) => {
+test("Sepolia 1.1.0 · only the detail page adds generated artwork to a non-NFT Action", async ({ page }) => {
   await page.goto("/1.1.0");
   const action = page.locator('main a[href^="' + repaint + '"]');
   const nft = page.locator('main a[href^="/1.1.0/action/"]').filter({ hasText: /Market Print #1/ }).first();
@@ -127,7 +127,14 @@ test("Sepolia 1.1.0 · listings show NFT images and keep other Actions text-only
   }
   await action.click();
   await expect(page.getByRole("button", { name: "Buy and use" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Action artwork" })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "Action artwork" })).toBeVisible();
+  const facts = page.locator("main details").filter({ has: page.locator("summary", { hasText: "Contract call" }) });
+  await expect(facts.locator("dt").filter({ hasText: /^Supply$/ })).toHaveCSS("font-size", "11px");
+  await expect(facts.locator("dd").filter({ hasText: /^(Reusable|Single use)$/ })).toBeVisible();
+  await facts.locator("summary").click();
+  await expect(facts.locator("dl")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Buy unit", exact: true })).toBeVisible();
+  await fit(page);
 });
 
 const gateway = "https://gateway.tenderly.co/public/sepolia";
