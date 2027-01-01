@@ -191,9 +191,11 @@ async function refresh() {
   const prior = last && last.header.number < blockNumber &&
     (await client.getBlock({ blockNumber: last.header.number })).hash === last.header.hash ? last : undefined;
   const logs = prior ? prior.logs.slice() : [];
-  for (let fromBlock = prior ? prior.header.number + 1n : BigInt(manifest.marketStartBlock);
-    fromBlock <= blockNumber; fromBlock += 1200n) {
+  const start = prior ? prior.header.number + 1n : BigInt(manifest.marketStartBlock);
+  for (let fromBlock = start; fromBlock <= blockNumber; fromBlock += 1200n) {
     const toBlock = fromBlock + 1199n < blockNumber ? fromBlock + 1199n : blockNumber;
+    // The public gateway throttles a burst and the fallback has pruned older logs, so pace a long scan.
+    if (fromBlock !== start) await new Promise(r => setTimeout(r, 250));
     const rows = await client.getLogs({ address: [d.market, payments], fromBlock, toBlock });
     // Some providers omit blockTimestamp. Resolve it once per new block.
     const missing = new Set(rows.filter(r => r.blockTimestamp == null).map(r => r.blockNumber));
