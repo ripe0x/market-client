@@ -1,6 +1,6 @@
 # Market V1 client
 
-The V1 marketplace supports Ethereum 1.1.0 and Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49`. Sepolia 1.0.0 is no longer supported. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
+The V1 marketplace supports Ethereum 1.1.0 and Sepolia 1.1.0 at `9ede5eb550958d634b819b0837cc2632771a8c49`, and [Market 1.0 on Sepolia](#market-10). Sepolia 1.0.0 is no longer supported. An Action has its own address. Its numeric address is the ERC1155 ID. The V1 marketplace trades units of that ID. The signed routes and the separate read-only inspector at `/native-preview` share one planner.
 
 ## Ethereum 1.1.0
 
@@ -46,6 +46,34 @@ Ponder joins `ActionNamed` to `Created` by Action ID within one deployment. Choo
 The local Print Studio and two-wallet ColorField browser test below require a Market built from the same named Action sources. Compile the ABI checks against those artifacts too. A manifest from the original V1 deployment cannot enable these features.
 
 ## Sepolia
+
+### Market 1.0
+
+The [1.0 manifest](apps/web/public/docs/sepolia-1.0.json) pins Market `0x52aafE2FdF1212F3EEa117595D06448ECcdbf53F` on chain 11155111 from block 12,457,583, built from contracts at `8d1754c4e37c8b95b4efff033159e70daf86ac84`. The app buys with `purchase`, which tries to send the seller's whole balance to their wallet in the buyer's transaction. Market 1.0 is the newer release. It is not the retired 1.0.0.
+
+With Web3.py 7 installed, the read-only verifier rebuilds the manifest from the protocol's deployment journal once the receipts are finalized. It refuses a fork journal, a changed plan or a runtime that differs.
+
+```sh
+R="$MARKET_REPO/broadcast/market-1.0/sepolia"
+python3 -EPB scripts/verify-market-1.py sepolia "$R/unsigned-plan.json" "$R"
+```
+
+`scripts/market-1.mjs sepolia` configures one build for Market 1.0 only and fails without that manifest. It serves no 1.1.0 route. The footer links a Market 1.1.0 build at its own address, where 1.1.0 balances, receipts and listings stay reachable.
+
+```sh
+node scripts/market-1.mjs sepolia pnpm --filter @market/web build --webpack
+```
+
+[sepolia.market.ripe.wtf](https://sepolia.market.ripe.wtf) is this build on Netlify project `ripe-market-sepolia`, deployed from a clean clone with `netlify deploy --filter @market/web --prod`. Its index is the same-origin `/api/sepolia` replay of the two contracts' logs from the Market's first block. A cold start scans 1,200 blocks per request with a quarter second between requests, because the public gateway throttles a burst and the fallback node has pruned older logs. The scan grows by about six requests, or two seconds, for each day of history. Move to a persistent index before a cold start outlasts the function time limit, which is days to weeks away.
+
+The private browser check forks the live deployment and runs the same build against the fork.
+
+```sh
+anvil --host 127.0.0.1 --port 18773 --chain-id 11155111 --hardfork amsterdam --fork-url https://sepolia.gateway.tenderly.co --allow-origin http://127.0.0.1:3181 --mnemonic-random --silent
+NEXT_DIST_DIR=.next-10fork node scripts/market-1.mjs sepolia env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18773 RPC_URL=http://127.0.0.1:18773 pnpm --filter @market/web build --webpack
+NEXT_DIST_DIR=.next-10fork node scripts/market-1.mjs sepolia env NEXT_PUBLIC_RPC_URL=http://127.0.0.1:18773 RPC_URL=http://127.0.0.1:18773 pnpm --filter @market/web exec next start --hostname 127.0.0.1 --port 3181
+SEPOLIA_10_UI=1 SEPOLIA_FORK_RPC=http://127.0.0.1:18773 E2E_BASE_URL=http://127.0.0.1:3181 pnpm --filter @market/web exec playwright test e2e/v1-market.spec.ts --workers=1 --grep 'Market 1.0 fork'
+```
 
 ### Market 1.1.0
 
