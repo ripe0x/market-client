@@ -29,6 +29,13 @@ const manifestPath = process.env.MARKET_NATIVE_LOCAL_MANIFEST;
 const artifactPath = process.env.MARKET_NATIVE_LOCAL_NFT_ARTIFACT;
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+// The 1.1.0 private-fork suite below reruns against Market 1.0 when SEPOLIA_10_UI=1: same flows,
+// a different URL prefix and manifest, and the seller paid straight to their wallet on a UI purchase.
+const ten = process.env.SEPOLIA_10_UI === "1";
+const forkPrefix = ten ? "/1.0" : "/1.1.0";
+const forkManifest = ten ? "/docs/sepolia-1.0.json" : "/docs/sepolia-1.1.0.json";
+const notForkRun = process.env.SEPOLIA_FORK_UI !== "1" || (process.env.SEPOLIA_110_UI !== "1" && !ten);
+
 // Expose just one of Anvil's unlocked accounts per page load. Anvil returns the
 // chain, accounts and transaction results. No private keys or simulated batches.
 async function inject(page: Page, actors: Address[], rpcUrl = rpc) {
@@ -710,9 +717,9 @@ test("Transfer permissions, batch and single transfers, deposits and withdrawal 
 test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, baseURL, request }) => {
   test.skip(process.env.SEPOLIA_FORK_UI !== "1", "Requires a private Anvil fork and matching app");
   const current = process.env.SEPOLIA_110_UI === "1";
-  const prefix = current ? "/1.1.0" : "/1.0.0";
-  if (!current) expect(baseURL).toBe("http://127.0.0.1:3121");
-  const url = current ? forkRpc(baseURL) : "http://127.0.0.1:18688";
+  const prefix = ten ? "/1.0" : current ? "/1.1.0" : "/1.0.0";
+  if (!current && !ten) expect(baseURL).toBe("http://127.0.0.1:3121");
+  const url = current || ten ? forkRpc(baseURL) : "http://127.0.0.1:18688";
   const pub = createPublicClient({ transport: http(url), cacheTime: 0 });
   expect(await pub.getChainId()).toBe(11155111);
   expect(await pub.request({ method: "web3_clientVersion" })).toMatch(/^anvil\//i);
@@ -720,7 +727,7 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
   const [seller, buyer] = accounts;
   if (!seller || !buyer || seller === buyer) throw new Error("Two disposable accounts required");
   for (const address of [seller, buyer]) expect(await pub.getCode({ address })).toBeUndefined();
-  const manifest = await (await request.get(current ? "/docs/sepolia-1.1.0.json" : "/docs/sepolia.json")).json();
+  const manifest = await (await request.get(ten ? forkManifest : current ? "/docs/sepolia-1.1.0.json" : "/docs/sepolia.json")).json();
   expect("/" + manifest.version).toBe(prefix);
   for (const c of Object.values(manifest.contracts) as { address: Address; runtimeHash: string }[]) {
     expect(keccak256((await pub.getCode({ address: c.address }))!)).toBe(c.runtimeHash);
@@ -758,10 +765,13 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
   await expect(button(page, "Buy now, collect later")).toBeHidden();
   await page.getByText("More options", { exact: true }).click();
   await expect(button(page, "Buy now, collect later")).toBeVisible();
+  const sellerBefore = await pub.getBalance({ address: seller });
   await trade(page, "Buy NFT");
   await expect(page.getByText(/The NFT is in your wallet/)).toBeVisible();
   expect(await owner()).toBe(buyer);
-  expect(await credit(seller)).toBe(before[0] + parseEther("0.0099"));
+  // Market 1.0 sends the seller's whole Payments balance to their wallet inside the purchase;
+  // 1.1.0 leaves it as credit to withdraw later. Income is credited the fee either way.
+  expect(await credit(seller)).toBe(ten ? 0n : before[0] + parseEther("0.0099"));
   expect(await credit(income)).toBe(before[1] + parseEther("0.0001"));
   const events = await pub.getLogs({
     address: getAddress(manifest.contracts.Market.address),
@@ -802,10 +812,16 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
     await openAs(page, 1, prefix + "/a/" + seller, payout);
     await capture(page, "payout");
   }
-  const balance = await pub.getBalance({ address: seller });
-  if (current) await button(page, payout).click();
-  else await page.getByRole("button", { name: /^Withdraw .* ETH to my wallet$/ }).click();
-  if (current) await expect(page.getByText(/Paid .* to 0x/i)).toBeVisible();
+  // 1.0 already paid the seller during the purchase (buyer's tx, no seller gas); the other
+  // releases pay out now — 1.1.0 via the Action's payout page (buyer triggers it), 1.0.0 via
+  // the seller's own withdrawal. Either way exactly one Withdrawn(seller, seller) is expected.
+  const balance = ten ? sellerBefore : await pub.getBalance({ address: seller });
+  if (current) {
+    await button(page, payout).click();
+    await expect(page.getByText(/Paid .* to 0x/i)).toBeVisible();
+  } else if (!ten) {
+    await page.getByRole("button", { name: /^Withdraw .* ETH to my wallet$/ }).click();
+  }
   await expect.poll(() => credit(seller)).toBe(0n);
   const withdrawals = await pub.getLogs({
     address: getAddress(manifest.contracts.Payments.address), fromBlock: firstBlock, toBlock: "latest",
@@ -816,9 +832,9 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
   const withdrawal = withdrawals[0]!;
   expect(withdrawal.args.amount).toBe(before[0] + parseEther("0.0099"));
   const paid = await pub.getTransactionReceipt({ hash: withdrawal.transactionHash });
-  expect(getAddress(paid.from)).toBe(current ? buyer : seller);
+  expect(getAddress(paid.from)).toBe(current || ten ? buyer : seller);
   expect(await pub.getBalance({ address: seller })).toBe(
-    balance + withdrawal.args.amount - (current ? 0n : paid.gasUsed * paid.effectiveGasPrice),
+    balance + withdrawal.args.amount - (current || ten ? 0n : paid.gasUsed * paid.effectiveGasPrice),
   );
 });
 
@@ -1204,14 +1220,14 @@ async function privateSepolia(baseURL: string | undefined, request: APIRequestCo
   expect(await pub.request({ method: "web3_clientVersion" })).toMatch(/^anvil\//i);
   const local = createTestClient({ chain: sepolia, mode: "anvil", transport: http(url) });
   const wallet = createWalletClient({ chain: sepolia, transport: http(url) });
-  const { contracts: c } = (await (await request.get("/docs/sepolia-1.1.0.json")).json()) as typeof import("../public/docs/sepolia-1.1.0.json");
+  const { contracts: c } = (await (await request.get(forkManifest)).json()) as typeof import("../public/docs/sepolia-1.1.0.json");
   const market = { address: getAddress(c.Market.address), abi: native.nativeMarketAbi };
   expect(keccak256((await pub.getCode({ address: market.address }))!)).toBe(c.Market.runtimeHash);
   return { pub, wallet, market, local, c, url };
 }
 
 test("Sepolia roles · change and restore the rate, then withdraw Income", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, local, c, url } = await privateSepolia(baseURL, request);
   const [, , holder, recipient] = await wallet.getAddresses();
   if (!holder || !recipient || holder === recipient) throw new Error("Disposable accounts required");
@@ -1255,14 +1271,14 @@ test("Sepolia roles · change and restore the rate, then withdraw Income", async
   try {
     await inject(page, [holder], url);
     for (const [value, bps] of [["0.25", 25], ["1", 100]] as const) {
-      await openAs(page, 0, "/1.1.0/action/" + ids[0], "Change fee");
+      await openAs(page, 0, forkPrefix + "/action/" + ids[0], "Change fee");
       await button(page, "Change fee").click();
       await page.getByLabel("New Market fee, 0 to 1 (%)").fill(value);
       await capture(page, "rate-" + bps);
       await finish("The Market fee is now " + value + "%");
       expect(await rate()).toBe(bps);
     }
-    await openAs(page, 0, "/1.1.0/action/" + ids[1], "Withdraw fees");
+    await openAs(page, 0, forkPrefix + "/action/" + ids[1], "Withdraw fees");
     await button(page, "Withdraw fees").click();
     await page.getByLabel("Withdrawal amount (ETH)").fill("0.00001");
     await page.getByLabel("Recipient", { exact: true }).fill(recipient);
@@ -1278,7 +1294,7 @@ test("Sepolia roles · change and restore the rate, then withdraw Income", async
 });
 
 test("Sepolia recovery · release expired escrow and withdraw to the connected wallet", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, local, c, url } = await privateSepolia(baseURL, request);
   const [owner, , , , bidder] = await wallet.getAddresses();
   if (!owner || !bidder || owner === bidder) throw new Error("Disposable accounts required");
@@ -1306,9 +1322,12 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
   });
   expect(await credit()).toBe(0n);
   await inject(page, [bidder], url);
-  const path = "/1.1.0/action/" + id;
+  const path = forkPrefix + "/action/" + id;
   await openAs(page, 0, path, "Make offer");
-  await expect(page.getByText("0.003 ETH", { exact: true })).toBeVisible();
+  // Price 0.002 plus 0.001 use cost. 1.0 renders the combined total inside the Buy-and-use button
+  // rather than as a standalone node; either way it must read 0.003 ETH.
+  if (ten) await expect(button(page, "Buy and use")).toContainText("0.003 ETH");
+  else await expect(page.getByText("0.003 ETH", { exact: true })).toBeVisible();
   const nonce = await pub.getTransactionCount({ address: bidder });
   await disconnect(page);
   await expect(page.locator("header").getByRole("button", { name: "Connect", exact: true })).toBeVisible();
@@ -1325,7 +1344,7 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
   await expect(page.getByText(/No refund after that/)).toBeVisible();
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Offer submitted.");
-  await openAs(page, 0, "/1.1.0/account", "Account");
+  await openAs(page, 0, forkPrefix + "/account", "Account");
   await expect(page.getByRole("button", { name: /In offers/ })).toContainText("0.001 ETH");
   await local.setNextBlockTimestamp({ timestamp: deadline });
   await local.mine({ blocks: 1 });
@@ -1339,7 +1358,7 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Offer canceled.");
   expect(await credit()).toBe(parseEther("0.001"));
-  await openAs(page, 0, "/1.1.0/account", "Account");
+  await openAs(page, 0, forkPrefix + "/account", "Account");
   await button(page, "Withdraw another amount or to another wallet").click();
   const funds = page.locator("section").filter({ hasText: "Balance" }).first();
   await funds.getByLabel("Send to", { exact: true }).fill(owner);
@@ -1361,7 +1380,7 @@ test("Sepolia recovery · release expired escrow and withdraw to the connected w
 });
 
 test("Sepolia vouchers · direct ETH, deposits, and zero-value use have different consequences", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
   const [owner, recipient] = await wallet.getAddresses();
   if (!owner || !recipient || owner === recipient) throw new Error("Disposable accounts required");
@@ -1388,7 +1407,7 @@ test("Sepolia vouchers · direct ETH, deposits, and zero-value use have differen
   const supply = () => pub.readContract({ ...market, functionName: "totalSupply", args: [id] });
   const previous = await credit(owner);
   await inject(page, [owner, recipient], url);
-  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await openAs(page, 0, forkPrefix + "/create", "Review listing");
   await page.getByText(/^Advanced settings/).click();
   await page.getByLabel("Expiry (optional, local time)").fill("2030-04-10T12:20");
   await expect(page.getByText(/2030.*UTC/).first()).toBeVisible();
@@ -1399,7 +1418,7 @@ test("Sepolia vouchers · direct ETH, deposits, and zero-value use have differen
   await expect(button(page, "Review listing")).toHaveCount(0);
   await page.getByLabel("List now").check();
   await expect(page.getByLabel("Who gets it?")).toHaveCount(0);
-  await openAs(page, 0, "/1.1.0/account", "Account");
+  await openAs(page, 0, forkPrefix + "/account", "Account");
   await page.getByText("Add ETH to a balance", { exact: true }).click();
   const add = page.locator("details").filter({ hasText: "Add ETH to a balance" }).last();
   await expect(add.getByLabel("Add to the balance of")).toHaveValue(owner);
@@ -1427,10 +1446,10 @@ test("Sepolia vouchers · direct ETH, deposits, and zero-value use have differen
   await funds.getByRole("button", { name: "Withdraw", exact: true }).click();
   await expect(funds.getByRole("status")).toContainText("Withdrew");
   expect(await credit(owner)).toBe(previous);
-  await page.goto("/1.1.0/a/" + voucher + "?localActor=1");
+  await page.goto(forkPrefix + "/a/" + voucher + "?localActor=1");
   await expect(page.getByText(/This belongs to an Action/)).toBeVisible();
   await expect(button(page, "Pay out balance")).toHaveCount(0);
-  await openAs(page, 0, "/1.1.0/action/" + id, "Use Action");
+  await openAs(page, 0, forkPrefix + "/action/" + id, "Use Action");
   await button(page, "Use Action").click();
   const quantity = page.getByLabel("Withdrawal amount (ETH)");
   await quantity.fill("0");
@@ -1455,28 +1474,29 @@ test("Sepolia vouchers · direct ETH, deposits, and zero-value use have differen
 });
 
 test("Sepolia custody · cross-version warning, collection prefill and cancellation", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
+  test.skip(ten, "The cross-version 'different Market' deposit warning cannot exist on a 1.0-only build that serves no other release");
   const { pub, wallet, market, url } = await privateSepolia(baseURL, request);
   const [seller] = await wallet.getAddresses();
   if (!seller) throw new Error("Disposable seller required");
   const old = await (await request.get("/docs/sepolia.json")).json();
   await inject(page, [seller], url);
-  await openAs(page, 0, "/1.1.0/account", "Account");
+  await openAs(page, 0, forkPrefix + "/account", "Account");
   await page.getByText("Add ETH to a balance", { exact: true }).click();
   const add = page.locator("details").filter({ hasText: "Add ETH to a balance" }).last();
   await add.getByLabel("Amount (ETH)").fill("0.0001");
   await add.getByLabel("Add to the balance of").fill(old.contracts.Income.address);
   await add.getByRole("button", { name: "Review", exact: true }).click();
   await expect(add.getByRole("status")).toContainText("different Market");
-  await openAs(page, 0, "/1.1.0/prints", "Deploy test collection");
+  await openAs(page, 0, forkPrefix + "/prints", "Deploy test collection");
   await button(page, "Deploy test collection").click();
-  await expect(page).toHaveURL(/\/1\.1\.0\/prints\/0x[\da-f]{40}/i);
+  await expect(page).toHaveURL(new RegExp(forkPrefix.replaceAll(".", "\\.") + "/prints/0x[\\da-f]{40}", "i"));
   const nft = getAddress(new URL(page.url()).pathname.split("/").at(-1)!);
   await button(page, "Mint print").click();
   await expect(page.getByRole("link", { name: "List print #1" })).toBeVisible();
   const owner = () => pub.readContract({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [1n] });
   expect(await owner()).toBe(seller);
-  await page.goto("/1.1.0/c/" + nft + "?localActor=0");
+  await page.goto(forkPrefix + "/c/" + nft + "?localActor=0");
   await page.getByRole("link", { name: "Sell an NFT", exact: true }).click();
   await expect(page.getByLabel("Contract address")).toHaveValue(nft);
   await page.getByLabel("NFT ID", { exact: true }).fill("1");
@@ -1498,7 +1518,7 @@ test("Sepolia custody · cross-version warning, collection prefill and cancellat
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Listing canceled. The NFT is still in Market.");
   expect(await owner()).toBe(custody);
-  await openAs(page, 0, "/1.1.0/account", "Account");
+  await openAs(page, 0, forkPrefix + "/account", "Account");
   const nfts = page.getByRole("button", { name: /NFTs in Market/ });
   await expect(nfts).toContainText("1");
   await nfts.click();
@@ -1513,19 +1533,19 @@ test("Sepolia custody · cross-version warning, collection prefill and cancellat
   expect(await pub.getTransactionCount({ address: seller })).toBe(beforeReturn + 1);
   expect(await owner()).toBe(seller);
   expect((await ask()).quantity).toBe(0n);
-  await openAs(page, 0, "/1.1.0/account", "Account");
+  await openAs(page, 0, forkPrefix + "/account", "Account");
   await expect(nfts).toHaveCount(0);
 });
 
 test("Sepolia listing · sell a named Action with one confirmation", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
   const [seller] = await wallet.getAddresses();
   if (!seller) throw new Error("Disposable seller required");
   await inject(page, [seller], url);
-  await openAs(page, 0, "/1.1.0/sell", "Your NFTs");
+  await openAs(page, 0, forkPrefix + "/sell", "Your NFTs");
   await page.getByRole("link", { name: "Create an Action", exact: true }).click();
-  await expect(page).toHaveURL(/\/1\.1\.0\/sell\?tab=new/);
+  await expect(page).toHaveURL(new RegExp(forkPrefix.replaceAll(".", "\\.") + "/sell\\?tab=new"));
   await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue("1");
   await expect(page.getByLabel("Who gets it?")).toHaveCount(0);
   await expect(page.getByLabel("Set up first")).not.toBeChecked();
@@ -1546,7 +1566,7 @@ test("Sepolia listing · sell a named Action with one confirmation", async ({ pa
   const before = await pub.getTransactionCount({ address: seller });
   await button(page, "List Action").click();
   const link = page.getByRole("link", { name: "View listing", exact: true });
-  await expect(link).toHaveAttribute("href", /^\/1\.1\.0\/action\/\d+$/);
+  await expect(link).toHaveAttribute("href", new RegExp("^" + forkPrefix.replaceAll(".", "\\.") + "/action/\\d+$"));
   await expect(button(page, "Share listing")).toBeVisible();
   const id = BigInt((await link.getAttribute("href"))!.split("/").at(-1)!);
   expect(await pub.getTransactionCount({ address: seller })).toBe(before + 1);
@@ -1563,7 +1583,7 @@ test("Sepolia listing · sell a named Action with one confirmation", async ({ pa
 });
 
 test("Sepolia portfolio · buy from token lookup and accept an edited offer", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
   const [, , , , , seller, buyer] = await wallet.getAddresses();
   if (!seller || !buyer) throw new Error("Two local wallets required");
@@ -1571,6 +1591,7 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
     address: getAddress(c.Payments.address), abi: native.nativePaymentsAbi, functionName: "creditOf", args: [owner],
   });
   const initial = await credit(seller);
+  const fromBlock = (await pub.getBlockNumber()) + 1n;
   await inject(page, [seller, buyer], url);
   await openAs(page, 0, "/prints", "Deploy test collection");
   await button(page, "Deploy test collection").click();
@@ -1578,7 +1599,7 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
   const nft = getAddress(new URL(page.url()).pathname.split("/").at(-1)!);
   const owner = (i: number) => pub.readContract({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(i)] });
   for (const i of [1, 2]) {
-    await openAs(page, 0, "/1.1.0/prints/" + nft, "Mint print");
+    await openAs(page, 0, forkPrefix + "/prints/" + nft, "Mint print");
     await button(page, "Mint print").click();
     await page.getByRole("link", { name: "List print #" + i }).click();
     await page.getByLabel("Price in ETH").fill("0.01");
@@ -1587,7 +1608,7 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
     await expect(listing).toBeVisible();
     const path = (await listing.getAttribute("href"))!;
     const id = BigInt(path.split("/").at(-1)!);
-    await openAs(page, 1, "/1.1.0/c/" + nft + "/" + i, "Buy NFT");
+    await openAs(page, 1, forkPrefix + "/c/" + nft + "/" + i, "Buy NFT");
     await expect.poll(() => new URL(page.url()).pathname).toBe(path);
     if (i === 1) {
       await trade(page, "Buy NFT");
@@ -1595,7 +1616,7 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
     } else {
       await trade(page, "Make offer", "0.006");
       await trade(page, "Edit offer", "0.008");
-      await openAs(page, 0, "/1.1.0/account", "Account");
+      await openAs(page, 0, forkPrefix + "/account", "Account");
       await page.getByRole("link", { name: /Offers on/ }).click();
       await page.getByRole("link", { name: "Accept offer", exact: true }).click();
       await expect(button(page, "Confirm")).toHaveCount(0);
@@ -1609,16 +1630,30 @@ test("Sepolia portfolio · buy from token lookup and accept an edited offer", as
     }
     expect(await owner(i)).toBe(buyer);
   }
-  expect((await credit(seller)) - initial).toBe(parseEther("0.01782"));
+  if (ten) {
+    // In 1.0 the Buy NFT sale (i=1) paid the seller's whole balance to their wallet during the
+    // purchase; the accepted offer (i=2) is unchanged and stays as credit. So only i=2 remains.
+    expect(await credit(seller)).toBe(parseEther("0.00792"));
+    const paid = await pub.getLogs({
+      address: getAddress(c.Payments.address), fromBlock, toBlock: "latest",
+      event: parseAbiItem("event Withdrawn(address indexed owner,address indexed recipient,uint256 amount)"),
+      args: { owner: seller, recipient: seller }, strict: true,
+    });
+    expect(paid).toHaveLength(1);
+    expect(paid[0]!.args.amount).toBe(initial + parseEther("0.0099"));
+    expect(getAddress((await pub.getTransaction({ hash: paid[0]!.transactionHash })).from)).toBe(buyer);
+  } else {
+    expect((await credit(seller)) - initial).toBe(parseEther("0.01782"));
+  }
 });
 
 test("Sepolia listing · warn before publishing a call that fails", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
   const [seller] = await wallet.getAddresses();
   if (!seller) throw new Error("Disposable seller required");
   await inject(page, [seller], url);
-  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await openAs(page, 0, forkPrefix + "/create", "Review listing");
   await page.getByLabel("Target contract").fill(getAddress(c.Payments.address));
   const fn = page.getByLabel("Function declaration");
   const warning = page.getByRole("alert").filter({ hasText: "This call currently fails" });
@@ -1648,7 +1683,7 @@ test("Sepolia listing · warn before publishing a call that fails", async ({ pag
   expect((await pub.readContract({ ...market, functionName: "askOf", args: [id, seller] })).quantity).toBe(0n);
 
   // A range passes when either end works. A bool is encoded as 0 or 1.
-  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await openAs(page, 0, forkPrefix + "/create", "Review listing");
   await page.getByLabel("Target contract").fill(market.address);
   await fn.fill("function setApprovalForAll(address operator, bool approved)");
   await page.getByLabel("Who decides this?").first().selectOption("Beneficiary");
@@ -1659,7 +1694,7 @@ test("Sepolia listing · warn before publishing a call that fails", async ({ pag
   await expect(warning).toHaveCount(0);
 
   // The test service can be unavailable without blocking or approving the listing.
-  await page.route("http://127.0.0.1:18752/**", async (route) => {
+  await page.route(url + "/**", async (route) => {
     if (route.request().postData()?.includes("eth_simulateV1")) return route.abort("connectionfailed");
     await route.continue();
   });
@@ -1670,7 +1705,7 @@ test("Sepolia listing · warn before publishing a call that fails", async ({ pag
   await page.unrouteAll({ behavior: "wait" });
 
   // A range that fails at both ends is not proof that every number fails.
-  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await openAs(page, 0, forkPrefix + "/create", "Review listing");
   await page.getByLabel("Target contract").fill(getAddress(c.Payments.address));
   await fn.fill("function missing(uint256 value)");
   await page.getByLabel("Who decides this?").first().selectOption("Number");
@@ -1684,7 +1719,7 @@ test("Sepolia listing · warn before publishing a call that fails", async ({ pag
 });
 
 test("Sepolia preview · show what a purchase moves and warn when it fails", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
   const accounts = await wallet.getAddresses();
   const seller = accounts[5]!, buyer = accounts[6]!, friend = accounts[9]!;
@@ -1694,7 +1729,7 @@ test("Sepolia preview · show what a purchase moves and warn when it fails", asy
   });
   await inject(page, [seller, buyer], url);
   const list = async (name: string, target: Address, fn: string, sources: string[], cost: string, confirm: string) => {
-    await openAs(page, 0, "/1.1.0/create", "Review listing");
+    await openAs(page, 0, forkPrefix + "/create", "Review listing");
     await page.getByLabel("Action name").fill(name);
     await page.getByLabel("Target contract").fill(target);
     await page.getByLabel("Function declaration").fill(fn);
@@ -1731,7 +1766,14 @@ test("Sepolia preview · show what a purchase moves and warn when it fails", asy
   await button(page, "Buy and use").click();
   await page.getByLabel("approved").selectOption("1");
   await button(page, "Review").click();
-  await expect(page.getByText("This moves no NFTs, coins or ETH to anyone.")).toBeVisible();
+  if (ten) {
+    // The setApprovalForAll call moves nothing, but in 1.0 the purchase pays the seller the
+    // 0.0001 ETH price straight to their wallet, so the preview shows that one movement.
+    await expect(result).toContainText("receives");
+    await expect(result).toContainText("0.0001 ETH");
+  } else {
+    await expect(page.getByText("This moves no NFTs, coins or ETH to anyone.")).toBeVisible();
+  }
 
   // The warning needs no wallet choice. Review still refuses the purchase.
   const broken = await list("Missing function", payments, "function mint(address to, uint256 quantity)",
@@ -1745,7 +1787,7 @@ test("Sepolia preview · show what a purchase moves and warn when it fails", asy
 });
 
 test("Sepolia setup · issue privately, list from Your Actions, edit and buy and use", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_110_UI !== "1" || process.env.SEPOLIA_FORK_UI !== "1", "Private fork only");
+  test.skip(notForkRun, "Private fork only");
   const { pub, wallet, market, c, url } = await privateSepolia(baseURL, request);
   const accounts = await wallet.getAddresses();
   const seller = accounts[7]!, buyer = accounts[8]!;
@@ -1754,7 +1796,7 @@ test("Sepolia setup · issue privately, list from Your Actions, edit and buy and
   });
   const before = await Promise.all([credit(seller), credit(buyer)]);
   await inject(page, [seller, buyer], url);
-  await openAs(page, 0, "/1.1.0/create", "Review listing");
+  await openAs(page, 0, forkPrefix + "/create", "Review listing");
   await page.getByLabel("Action name").fill("Deposit on use");
   await page.getByLabel("Target contract").fill(getAddress(c.Payments.address));
   await page.getByLabel("Function declaration").fill("function depositFor(address to) payable");
@@ -1769,8 +1811,8 @@ test("Sepolia setup · issue privately, list from Your Actions, edit and buy and
   const id = BigInt(path.split("/").at(-1)!);
   const ask = () => pub.readContract({ ...market, functionName: "askOf", args: [id, seller] });
   expect((await ask()).quantity).toBe(0n);
-  await openAs(page, 0, "/1.1.0/sell", "Your NFTs");
-  await page.goto("/1.1.0/sell?tab=actions&localActor=0");
+  await openAs(page, 0, forkPrefix + "/sell", "Your NFTs");
+  await page.goto(forkPrefix + "/sell?tab=actions&localActor=0");
   await page.getByRole("link", { name: "List for sale", exact: true }).first().click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(path);
   for (const price of ["0.0002", "0.0001"]) {
@@ -1781,13 +1823,30 @@ test("Sepolia setup · issue privately, list from Your Actions, edit and buy and
     await expect(page.locator("#trade-success")).toContainText(price === "0.0001" ? "Listing updated" : "Listed for sale");
     expect((await ask()).price).toBe(parseEther(price));
   }
+  const sellerWalletBefore = await pub.getBalance({ address: seller });
+  const buyBlock = (await pub.getBlockNumber()) + 1n;
   await openAs(page, 1, path, "Buy and use");
   await button(page, "Buy and use").click();
   await button(page, "Review").click();
   await expect(page.getByText("0.0006 ETH", { exact: true }).first()).toBeVisible();
   await button(page, "Confirm").click();
   await expect(page.locator("#trade-success")).toContainText("Purchased and used");
-  expect((await credit(seller)) - before[0]!).toBe(parseEther("0.0001"));
+  if (ten) {
+    // 1.0 pays the seller's 0.0001 sale proceeds (plus any prior balance) to their wallet in the
+    // buyer's purchase tx; nothing is left as credit. The buyer's use still deposits 0.0005 credit.
+    expect(await credit(seller)).toBe(0n);
+    const paid = await pub.getLogs({
+      address: getAddress(c.Payments.address), fromBlock: buyBlock, toBlock: "latest",
+      event: parseAbiItem("event Withdrawn(address indexed owner,address indexed recipient,uint256 amount)"),
+      args: { owner: seller, recipient: seller }, strict: true,
+    });
+    expect(paid).toHaveLength(1);
+    expect(paid[0]!.args.amount).toBe(before[0]! + parseEther("0.0001"));
+    expect(getAddress((await pub.getTransaction({ hash: paid[0]!.transactionHash })).from)).toBe(buyer);
+    expect(await pub.getBalance({ address: seller })).toBe(sellerWalletBefore + before[0]! + parseEther("0.0001"));
+  } else {
+    expect((await credit(seller)) - before[0]!).toBe(parseEther("0.0001"));
+  }
   expect((await credit(buyer)) - before[1]!).toBe(parseEther("0.0005"));
   expect(await pub.readContract({ ...market, functionName: "totalSupply", args: [id] })).toBe(0n);
 });
