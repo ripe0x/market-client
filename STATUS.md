@@ -1,3 +1,15 @@
+# Market 1.0 on Sepolia · January 1, 2027
+
+Local branch `release/market-1.0`. [sepolia.market.ripe.wtf](https://sepolia.market.ripe.wtf) runs it at `b126aab` against Market `0x52aafE2FdF1212F3EEa117595D06448ECcdbf53F`, deployed from block 12,457,583. The [manifest](apps/web/public/docs/sepolia-1.0.json) came from seven finalized receipts through `scripts/verify-market-1.py`. Ethereum still runs Market 1.1.0 and nothing here changes it. [Setup and commands](NATIVE-INTEGRATION.md#market-10).
+
+**What changed for people.** Buying through the app uses `purchase`, so the seller's whole balance reaches their wallet in the buyer's transaction. Account activity calls that Paid to wallet. About Market explains it under Get paid. The footer links a Market 1.1.0 build at its own address for older balances, receipts and listings.
+
+**Index.** The old 1.1.0 site's index had been failing: Netlify's reads were throttled partway through the log scan, and the fallback node has pruned logs that old. The scan now waits a quarter second between requests, and a 1.1.0 build with that change works again. The scan still grows with history, so Sepolia needs a persistent index within days to weeks. The failure reason is now logged.
+
+**Checks.** Type and style checks and 64 web tests passed. On a private fork of the live deployment, 20 browser checks passed across desktop and mobile and the cross-version custody check was skipped, because one build serves one release. They ran on the build before the scan pacing and the new footer address. The hosted site was read on desktop and mobile. No purchase has been made on public Sepolia. A seller that refuses ETH was checked against the contracts on a fork, not in the browser.
+
+**Not done.** No Ethereum manifest, index or build. `scripts/market-1.mjs mainnet` points the app at the same log replay, which will not last on Ethereum. The older sales indexer test did not run in this worktree.
+
 # Interface copy fixes · December 31, 2026
 
 Local branch `claude/copy-review`, based on `c9028ef`. Deployed to sepolia.market.ripe.wtf only. `CLAUDE.md` holds the copy rules.
