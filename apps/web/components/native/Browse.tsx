@@ -12,7 +12,7 @@ import { native } from "@market/protocol";
 import { Button, Hero, TokenMedia, Toolbar } from "@/components/ui";
 import { marketView } from "@/lib/marketView";
 import { useMarket } from "./useMarket";
-import { isV110, marketPath } from "@/lib/marketRelease";
+import { isRelease, marketPath } from "@/lib/marketRelease";
 import { History } from "./History";
 import { type PositionFilter } from "./portfolio";
 import { Transfers } from "./Transfers";
@@ -285,20 +285,20 @@ export function Browse({ section, owner, collection, id, tokenId, search, sellin
   const filter = params.get("filter");
   const position = !show && filter === "nfts" ? "nfts" : show === "offers" && filter === "release" ? "release" : undefined;
   const q = useBook({
-    ...(section === "listings" ? { listed: "1", sort: sort === "newest" && isV110(d) ? "recent" : sort }
+    ...(section === "listings" ? { listed: "1", sort: sort === "newest" && isRelease(d) ? "recent" : sort }
       : section === "offers" ? { offered: "1" } : discover && !includePast || selling ? { live: "1" } : {}),
     ...(search ? { name: search } : {}),
     ...(scope !== "all" && !history ? { type: scope } : {}),
     ...(id ? { id } : {}),
-    ...(owner ? { account: owner, ...(isV110(d) && (position || show || selling) ? { position: position || show || "owned" } : {}) }
-      : section === "offers" && address && isV110(d) ? { viewer: address } : {}),
+    ...(owner ? { account: owner, ...(isRelease(d) && (position || show || selling) ? { position: position || show || "owned" } : {}) }
+      : section === "offers" && address && isRelease(d) ? { viewer: address } : {}),
     ...(collection ? { collection } : {}),
     ...(tokenId ? { tokenId } : {}),
   }, history ? "activity" : "items");
   const { data } = useToken(collection ?? null, tokenId ?? null);
   const pages = q.data?.pages;
   const items = (pages?.flatMap(p => p.items) ?? []).filter(i => {
-    if (!owner || isV110(d)) return true;
+    if (!owner || isRelease(d)) return true;
     const mine = (o: { maker: Address }) => isAddressEqual(owner, o.maker);
     if (show === "listed") return i.live && i.asks.some(mine);
     if (show === "received") return i.live && BigInt(i.balance) > 0n && i.bids.some(o => !mine(o));

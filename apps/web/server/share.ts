@@ -17,7 +17,7 @@ async function read(d: native.NativeDeployment, id: bigint): Promise<Shared | nu
   const action = { address, abi: native.nativeActionAbi, blockNumber } as const;
   const [spec, text, [, ask]] = await Promise.all([
     client.readContract({ ...action, functionName: "spec" }),
-    // Market 1.0.0 Actions have no published text.
+    // An Action can have no published text.
     client.readContract({ ...action, functionName: "actionText" }).catch(() => null),
     client.readContract({ address: d.market, abi: native.nativeMarketAbi, functionName: "bestAsk", args: [id], blockNumber }),
   ]);

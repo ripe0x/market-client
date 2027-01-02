@@ -116,7 +116,7 @@ export function useActionTextSupport({ pub, d }: Reader, verifiedBlock?: bigint,
     staleTime: Infinity,
     retry: false,
     queryFn: async () => {
-      if (sharedViews(d)) return true; // The pinned 1.1.0 release supports named issuance.
+      if (sharedViews(d)) return true; // The pinned release supports named issuance.
       const blockNumber = verifiedBlock ?? await native.nativeBlock(pub, d);
       try {
         const [name, description] = await pub.readContract({
@@ -173,7 +173,7 @@ export const when = (n: string) =>
   BigInt(n) > 8640000000000n ? n + " Unix seconds" : new Date(Number(n) * 1000).toLocaleString();
 
 export async function read<T>(d: native.NativeDeployment, path: string, signal: AbortSignal): Promise<T> {
-  const INDEXER_URL = marketIndex(d);
+  const INDEXER_URL = marketIndex();
   if (!INDEXER_URL) {
     console.error("NEXT_PUBLIC_INDEXER_URL is not set.");
     throw new Error("Market data is temporarily unavailable.");

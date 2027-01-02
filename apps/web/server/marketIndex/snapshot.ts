@@ -9,7 +9,7 @@ import { RPC_URL_OVERRIDE, sepoliaRpc } from "@/lib/env";
 import { publicRpc } from "@/lib/publicRpc";
 import { fromManifest } from "@/lib/marketRelease";
 import { ethereum, payout } from "@/lib/mainnet";
-import testnet from "@/public/docs/sepolia-1.1.0.json";
+import testnet from "@/public/docs/sepolia-1.0.json";
 
 // One deployment per build. No request controls the RPC, contracts or block range.
 export const manifest = payout ?? ethereum ?? testnet;

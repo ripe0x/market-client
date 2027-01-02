@@ -29,12 +29,11 @@ const manifestPath = process.env.MARKET_NATIVE_LOCAL_MANIFEST;
 const artifactPath = process.env.MARKET_NATIVE_LOCAL_NFT_ARTIFACT;
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-// The 1.1.0 private-fork suite below reruns against Market 1.0 when SEPOLIA_10_UI=1: same flows,
-// a different URL prefix and manifest, and the seller paid straight to their wallet on a UI purchase.
+// The private-fork suite runs against Market 1.0 when SEPOLIA_10_UI=1. A UI purchase pays the seller's wallet.
 const ten = process.env.SEPOLIA_10_UI === "1";
-const forkPrefix = ten ? "/1.0" : "/1.1.0";
-const forkManifest = ten ? "/docs/sepolia-1.0.json" : "/docs/sepolia-1.1.0.json";
-const notForkRun = process.env.SEPOLIA_FORK_UI !== "1" || (process.env.SEPOLIA_110_UI !== "1" && !ten);
+const forkPrefix = "/1.0";
+const forkManifest = "/docs/sepolia-1.0.json";
+const notForkRun = process.env.SEPOLIA_FORK_UI !== "1" || !ten;
 
 // Expose just one of Anvil's unlocked accounts per page load. Anvil returns the
 // chain, accounts and transaction results. No private keys or simulated batches.
@@ -715,11 +714,10 @@ test("Transfer permissions, batch and single transfers, deposits and withdrawal 
 });
 
 test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, baseURL, request }) => {
-  test.skip(process.env.SEPOLIA_FORK_UI !== "1", "Requires a private Anvil fork and matching app");
-  const current = process.env.SEPOLIA_110_UI === "1";
-  const prefix = ten ? "/1.0" : current ? "/1.1.0" : "/1.0.0";
-  if (!current && !ten) expect(baseURL).toBe("http://127.0.0.1:3121");
-  const url = current || ten ? forkRpc(baseURL) : "http://127.0.0.1:18688";
+  test.skip(notForkRun, "Requires a private Anvil fork of Market 1.0 and matching app");
+  const current = false;
+  const prefix = forkPrefix;
+  const url = forkRpc(baseURL);
   const pub = createPublicClient({ transport: http(url), cacheTime: 0 });
   expect(await pub.getChainId()).toBe(11155111);
   expect(await pub.request({ method: "web3_clientVersion" })).toMatch(/^anvil\//i);
@@ -727,7 +725,7 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
   const [seller, buyer] = accounts;
   if (!seller || !buyer || seller === buyer) throw new Error("Two disposable accounts required");
   for (const address of [seller, buyer]) expect(await pub.getCode({ address })).toBeUndefined();
-  const manifest = await (await request.get(ten ? forkManifest : current ? "/docs/sepolia-1.1.0.json" : "/docs/sepolia.json")).json();
+  const manifest = await (await request.get(forkManifest)).json();
   expect("/" + manifest.version).toBe(prefix);
   for (const c of Object.values(manifest.contracts) as { address: Address; runtimeHash: string }[]) {
     expect(keccak256((await pub.getCode({ address: c.address }))!)).toBe(c.runtimeHash);
@@ -800,7 +798,7 @@ test("Sepolia fork · deploy, mint, list and take delivery", async ({ page, base
     if (!await search.isVisible()) await button(page, "Search").click();
     await search.fill(buyer);
     await search.press("Enter");
-    await expect(page).toHaveURL(new RegExp("/1.1.0/a/" + buyer, "i"));
+    await expect(page).toHaveURL(new RegExp(prefix + "/a/" + buyer, "i"));
     await openAs(page, 0, prefix + "/account", "Account");
   }
   await capture(page, "yours");
@@ -1220,7 +1218,7 @@ async function privateSepolia(baseURL: string | undefined, request: APIRequestCo
   expect(await pub.request({ method: "web3_clientVersion" })).toMatch(/^anvil\//i);
   const local = createTestClient({ chain: sepolia, mode: "anvil", transport: http(url) });
   const wallet = createWalletClient({ chain: sepolia, transport: http(url) });
-  const { contracts: c } = (await (await request.get(forkManifest)).json()) as typeof import("../public/docs/sepolia-1.1.0.json");
+  const { contracts: c } = (await (await request.get(forkManifest)).json()) as typeof import("../public/docs/sepolia-1.0.json");
   const market = { address: getAddress(c.Market.address), abi: native.nativeMarketAbi };
   expect(keccak256((await pub.getCode({ address: market.address }))!)).toBe(c.Market.runtimeHash);
   return { pub, wallet, market, local, c, url };
@@ -1471,70 +1469,6 @@ test("Sepolia vouchers · direct ETH, deposits, and zero-value use have differen
   expect(await pub.getBalance({ address: recipient })).toBe(balance + parseEther("0.0001"));
   expect(await credit(voucher)).toBe(0n);
   expect(await supply()).toBe(0n);
-});
-
-test("Sepolia custody · cross-version warning, collection prefill and cancellation", async ({ page, baseURL, request }) => {
-  test.skip(notForkRun, "Private fork only");
-  test.skip(ten, "The cross-version 'different Market' deposit warning cannot exist on a 1.0-only build that serves no other release");
-  const { pub, wallet, market, url } = await privateSepolia(baseURL, request);
-  const [seller] = await wallet.getAddresses();
-  if (!seller) throw new Error("Disposable seller required");
-  const old = await (await request.get("/docs/sepolia.json")).json();
-  await inject(page, [seller], url);
-  await openAs(page, 0, forkPrefix + "/account", "Account");
-  await page.getByText("Add ETH to a balance", { exact: true }).click();
-  const add = page.locator("details").filter({ hasText: "Add ETH to a balance" }).last();
-  await add.getByLabel("Amount (ETH)").fill("0.0001");
-  await add.getByLabel("Add to the balance of").fill(old.contracts.Income.address);
-  await add.getByRole("button", { name: "Review", exact: true }).click();
-  await expect(add.getByRole("status")).toContainText("different Market");
-  await openAs(page, 0, forkPrefix + "/prints", "Deploy test collection");
-  await button(page, "Deploy test collection").click();
-  await expect(page).toHaveURL(new RegExp(forkPrefix.replaceAll(".", "\\.") + "/prints/0x[\\da-f]{40}", "i"));
-  const nft = getAddress(new URL(page.url()).pathname.split("/").at(-1)!);
-  await button(page, "Mint print").click();
-  await expect(page.getByRole("link", { name: "List print #1" })).toBeVisible();
-  const owner = () => pub.readContract({ address: nft, abi: erc721Abi, functionName: "ownerOf", args: [1n] });
-  expect(await owner()).toBe(seller);
-  await page.goto(forkPrefix + "/c/" + nft + "?localActor=0");
-  await page.getByRole("link", { name: "Sell an NFT", exact: true }).click();
-  await expect(page.getByLabel("Contract address")).toHaveValue(nft);
-  await page.getByLabel("NFT ID", { exact: true }).fill("1");
-  await button(page, "Add NFT").click();
-  await page.getByLabel("Price in ETH").fill("0.01");
-  await expect(page.getByText(/Up to 2 wallet confirmations/)).toBeVisible();
-  await button(page, "List NFT").click();
-  const link = page.getByRole("link", { name: "View listing" });
-  await expect(link).toBeVisible();
-  const path = (await link.getAttribute("href"))!;
-  const custody = native.actionAddress(BigInt(path.split("/").at(-1)!));
-  expect(await owner()).toBe(custody);
-  await openAs(page, 0, path, "Cancel listing");
-  await expect(button(page, "Return NFT to wallet")).toHaveCount(0);
-  await button(page, "Cancel listing").click();
-  await page.getByLabel("Keep it in Market to list again").check();
-  await button(page, "Review").click();
-  await expect(page.getByText("Stays in Market", { exact: true })).toBeVisible();
-  await button(page, "Confirm").click();
-  await expect(page.locator("#trade-success")).toContainText("Listing canceled. The NFT is still in Market.");
-  expect(await owner()).toBe(custody);
-  await openAs(page, 0, forkPrefix + "/account", "Account");
-  const nfts = page.getByRole("button", { name: /NFTs in Market/ });
-  await expect(nfts).toContainText("1");
-  await nfts.click();
-  await page.locator('main a[href^="' + path + '?from="]').first().click();
-  await expect(button(page, "Collect NFT")).toBeVisible();
-  await trade(page, "List for sale", "0.01");
-  const ask = () => pub.readContract({ ...market, functionName: "askOf", args: [BigInt(custody), seller] });
-  expect((await ask()).quantity).toBe(1n);
-  const beforeReturn = await pub.getTransactionCount({ address: seller });
-  await trade(page, "Cancel listing", undefined, "Returns to your wallet");
-  await expect(page.locator("#trade-success")).toContainText("The NFT is in your wallet.");
-  expect(await pub.getTransactionCount({ address: seller })).toBe(beforeReturn + 1);
-  expect(await owner()).toBe(seller);
-  expect((await ask()).quantity).toBe(0n);
-  await openAs(page, 0, forkPrefix + "/account", "Account");
-  await expect(nfts).toHaveCount(0);
 });
 
 test("Sepolia listing · sell a named Action with one confirmation", async ({ page, baseURL, request }) => {

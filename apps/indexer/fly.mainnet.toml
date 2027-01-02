@@ -6,7 +6,6 @@ primary_region = "iad"
   build-target = "mainnet"
 
 [env]
-  MAINNET_INDEXER_URL = "https://market-indexer-mainnet.fly.dev"
   PONDER_TELEMETRY_DISABLED = "1"
 
 [deploy]

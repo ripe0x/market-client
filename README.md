@@ -1,6 +1,6 @@
 # Market client
 
-**Market V1 review** · [Run the V1 marketplace](NATIVE-INTEGRATION.md) · [V1 indexer](apps/indexer/README.md) · [Verification](STATUS.md). Sepolia 1.1.0 uses contracts `9ede5eb` and a separate index. Sepolia 1.0.0 is no longer supported. Set `NEXT_PUBLIC_MARKET_V1=1` only for a matched V1 build. Public deployment settings are unchanged.
+**Market V1 review** · [Run the V1 marketplace](NATIVE-INTEGRATION.md) · [V1 indexer](apps/indexer/README.md) · [Verification](STATUS.md). Market 1.0 is the only supported release. Set `NEXT_PUBLIC_MARKET_V1=1` only for a matched V1 build. Public deployment settings are unchanged.
 
 ## Earlier marketplace releases
 

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { getAddress, parseAbi, type Hex } from "viem";
 import { actions } from "@market/protocol";
 import { controls, functionsFromAbi, matchingSignature } from "./actionInterface";
-import deployment from "../public/docs/sepolia.json";
-import payments from "../public/docs/abi/Payments.json";
+import deployment from "../public/docs/sepolia-1.0.json";
+import payments from "../public/docs/abi/1.0/Payments.json";
 
 const { Payments, Income } = deployment.contracts;
 const settings = {

@@ -5,7 +5,7 @@ import { rehearsal } from "@/lib/mainnet";
 import { useSearchParams } from "next/navigation";
 import { demo } from "@/lib/localDemo";
 import Link, { MarketContext, useDeployment } from "./MarketLink";
-import { isV110, marketRoute } from "@/lib/marketRelease";
+import { isRelease, marketRoute } from "@/lib/marketRelease";
 import dynamic from "next/dynamic";
 import { CHAIN_ID } from "@/lib/env";
 import { useAccount } from "wagmi";
@@ -47,7 +47,7 @@ function Screen({ path }: { path: string[] }) {
       case "activity":
         return <Browse section={route} />;
       case "actions":
-        if (search && (!d || !isV110(d)))
+        if (search && (!d || !isRelease(d)))
           return <Hero><h1 className={s.title}>Name search is unavailable here</h1><Link href="/actions">Browse Actions</Link></Hero>;
         return <Browse key={search} section="actions" search={search || undefined} />;
       case "collections":

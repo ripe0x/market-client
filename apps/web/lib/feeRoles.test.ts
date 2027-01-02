@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getAddress, maxUint256, parseAbi, type Hex } from "viem";
 import { actions } from "@market/protocol";
 import { feeInput, feePercent, roleCandidate } from "./feeRoles";
-import sepolia from "../public/docs/sepolia-1.1.0.json";
+import sepolia from "../public/docs/sepolia-1.0.json";
 
 const c = sepolia.contracts;
 const issuer = getAddress(c.FeePolicy.address);

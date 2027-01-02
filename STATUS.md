@@ -1,3 +1,11 @@
+# Market 1.0 only · January 1, 2027
+
+The owner decided that no earlier release is supported anywhere. The app now holds one Market per network. Removed: the Sepolia 1.1.0 and 1.0.0 manifests, the Ethereum 1.1.0 manifest and its JSON route, both older ABI sets, the 1.1.0 build and verify scripts, the 1.1.0 browser spec, the footer link to the 1.1.0 build and the cross-release banner and deposit warning. `scripts/market-1.mjs` no longer compares against an earlier manifest.
+
+**Ethereum.** The build reads `apps/web/public/docs/mainnet-1.0.json`, which exists only after deployment, and uses the persistent index at `https://market-indexer-mainnet.fly.dev`. `Dockerfile.indexer` starts that index for Market 1.0 through the same script. The live Ethereum site and index still serve 1.1.0 until the 1.0 build replaces them. The index has not yet been run against Market 1.0.
+
+**Checks.** Type and style checks and 64 web tests passed. The Sepolia build has no earlier address in its output, the removed paths return 404 and `/1.1.0` reports that the version is unavailable. The private-fork browser suite was not rerun.
+
 # Market 1.0 on Sepolia · January 1, 2027
 
 Local branch `release/market-1.0`. [sepolia.market.ripe.wtf](https://sepolia.market.ripe.wtf) runs it at `b126aab` against Market `0x52aafE2FdF1212F3EEa117595D06448ECcdbf53F`, deployed from block 12,457,583. The [manifest](apps/web/public/docs/sepolia-1.0.json) came from seven finalized receipts through `scripts/verify-market-1.py`. Ethereum still runs Market 1.1.0 and nothing here changes it. [Setup and commands](NATIVE-INTEGRATION.md#market-10).

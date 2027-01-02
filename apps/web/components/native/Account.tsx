@@ -12,7 +12,7 @@ import { Button, Hero } from "@/components/ui";
 import { readMessage, rpcMessage } from "@/lib/rpcError";
 import { useMarket } from "./useMarket";
 import { amount, hrefFor, short, useActionText, usePublicSource, useToken, when, type Portfolio } from "./data";
-import { isV110, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
+import { isRelease, otherMarketAction, releaseManifest } from "@/lib/marketRelease";
 import { deliveryNftId } from "./receiptSource";
 import { paidAmount, type PositionFilter } from "./portfolio";
 import { TxLink } from "./TxLink";
@@ -145,7 +145,7 @@ export function Deposit({ owner }: { owner: Address }) {
 }
 
 function useVault(d: native.NativeDeployment) {
-  const identity = isV110(d) ? releaseManifest(d)?.contracts.Payments : undefined;
+  const identity = isRelease(d) ? releaseManifest(d)?.contracts.Payments : undefined;
   return native.optionalNativeIdentity(identity?.address, identity?.runtimeHash);
 }
 
@@ -161,9 +161,7 @@ function useBalance(owner: Address) {
       if (vault && !isAddressEqual(vault.address, current.payments))
         throw new Error("This account belongs to a different Payments deployment.");
       const action = !!vault && await native.registeredAction(pub, d, owner, current.blockNumber);
-      const earlier = !action && !!vault && current.credit > 0n && !mine &&
-        await otherMarketAction(pub, d, owner, current.blockNumber);
-      return { ...current, action, earlier };
+      return { ...current, action };
     }),
   });
 }
@@ -274,7 +272,6 @@ export function Credits({ owner, portfolio, indexedCredit, filter, onFilter, sta
             Sends the full balance to {short(owner)}.
             {!rehearsal && (account ? " You pay only gas." : " Connect a wallet to pay the gas.")}
           </p>
-          {current?.earlier && <p role="alert">This is a 1.0.0 Action. Its surplus recipient can receive this ETH.</p>}
           {account && <Button disabled={busy} onClick={payOwner}>Pay out balance</Button>}
         </>
       )}

@@ -1,10 +1,10 @@
 import type { Address, PublicClient } from "viem";
 import { native } from "@market/protocol";
-import original from "../public/docs/sepolia.json";
-import current from "../public/docs/sepolia-1.1.0.json";
-import { ethereum, payout } from "./mainnet";
+import current from "../public/docs/sepolia-1.0.json";
+import { payout } from "./mainnet";
 
-export const releases = payout ? [payout] : ethereum ? [ethereum, current, original] : [current, original];
+// One Market per build: the verified 1.0 deployment for its network.
+export const releases = payout ? [payout] : [current];
 type Deployment = native.NativeDeployment;
 export function releaseManifest(d: Deployment) {
   return releases.find(({ chainId, contracts }) =>
@@ -12,7 +12,7 @@ export function releaseManifest(d: Deployment) {
     contracts.Market.address.toLowerCase() === d.market.toLowerCase() &&
     contracts.Market.runtimeHash.toLowerCase() === d.runtimeHash.toLowerCase());
 }
-export const isV110 = (d: Deployment) => ["1.1.0", "1.0"].includes(releaseManifest(d)?.version ?? "");
+export const isRelease = (d: Deployment) => !!releaseManifest(d);
 
 export function fromManifest({ chainId, contracts: c, version }: typeof current): Deployment {
   const d = native.nativeDeployment(String(chainId), c.Market.address, c.Market.runtimeHash, {
@@ -41,12 +41,9 @@ export function marketRoute(configured: Deployment, path: string[]) {
   if (payout && ["receipt", "action", "a", "c"].includes(version ?? "")) throw new Error("This version requires an explicit Market URL.");
   if (version && /^\d+\.\d+(?:\.\d+)?$/.test(version)) {
     if (active?.version === version) return { d: configured, path: path.slice(1) };
-    if (active === current && current.version === "1.1.0" && version === original.version)
-      return { d: fromManifest(original), path: path.slice(1) };
     throw new Error("This version is not available on the selected network.");
   }
-  const legacy = active === current && current.version === "1.1.0" && ["receipt", "action", "a", "c"].includes(version ?? "");
-  return { d: legacy ? fromManifest(original) : configured, path };
+  return { d: configured, path };
 }
 
 export function marketPath(d: Deployment | undefined, href: string) {
@@ -55,11 +52,7 @@ export function marketPath(d: Deployment | undefined, href: string) {
   return "/" + release.version + (href === "/" ? "" : href);
 }
 
-export function marketIndex(d: Deployment) {
-  const previous = releaseManifest(d) === original &&
-    process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS?.toLowerCase() === current.contracts.Market.address.toLowerCase();
-  return previous ? process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL : process.env.NEXT_PUBLIC_INDEXER_URL;
-}
+export const marketIndex = () => process.env.NEXT_PUBLIC_INDEXER_URL;
 
 // Direct ETH has different consequences than a deposit into Payments.
 // An older Action can receive ETH from the current Market, and vice versa.

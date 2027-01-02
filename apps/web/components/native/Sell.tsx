@@ -14,7 +14,7 @@ import { IndexError } from "./Browse";
 import { ShareListing } from "./ShareListing";
 import marketStyles from "./Market.module.css";
 import { hrefFor, useBook, useCollections, useToken, type Item } from "./data";
-import { isV110 } from "@/lib/marketRelease";
+import { isRelease } from "@/lib/marketRelease";
 import { rememberIntent } from "./tradeIntent";
 import { holdingCollections } from "@/lib/env";
 import { rpcMessage } from "@/lib/rpcError";
@@ -135,7 +135,7 @@ function Listing({
   const { pub, d, list, pending } = ctx;
   const holdings = useHoldings(account, d);
   // NFTs in Market and Actions aren't in the wallet. The index has them.
-  const market = useBook({ account, live: "1", ...(isV110(d) ? { position: "owned" } : {}) }, "items");
+  const market = useBook({ account, live: "1", ...(isRelease(d) ? { position: "owned" } : {}) }, "items");
   const held = (market.data?.pages.flatMap(p => p.items) ?? []).filter(i => BigInt(i.balance) > 0n);
   const [selection, setSelection] = useState<NFT[]>(initial ? [initial] : []);
   const [collection, setCollection] = useState<string>(initial?.collection ?? (isAddress(collectionHint) ? getAddress(collectionHint) : ""));

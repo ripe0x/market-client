@@ -28,7 +28,6 @@ export function middleware(request: NextRequest) {
   const connect = [
     "'self'",
     origin(process.env.NEXT_PUBLIC_INDEXER_URL),
-    origin(process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL),
     origin(process.env.NEXT_PUBLIC_RPC_URL),
     "https://*.gateway.tenderly.co",
     ...backupRpcs(CHAIN_ID, RPC_URL_OVERRIDE ?? sepoliaRpc),

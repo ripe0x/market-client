@@ -4,7 +4,7 @@ import { useAccount } from "wagmi";
 import { actorKey, demo } from "@/lib/localDemo";
 import Link, { useDeployment } from "./MarketLink";
 import { ethereum, rehearsal } from "@/lib/mainnet";
-import { fromManifest, isV110, marketPath, releaseManifest } from "@/lib/marketRelease";
+import { fromManifest, marketPath, releaseManifest } from "@/lib/marketRelease";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
@@ -107,15 +107,10 @@ function WalletPicker() {
   );
 }
 
-// Each Market keeps its own balances and receipts. The earlier release stays at its own address.
-const previousMarket = process.env.NEXT_PUBLIC_PREVIOUS_MARKET_URL;
-
 export function NativeFrame({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/^\/v1(?=\/|$)/, "").replace(/^\/1\.\d+(?:\.\d+)?(?=\/|$)/, "") || "/";
   const d = useDeployment() ?? (ethereum && fromManifest(ethereum));
   const version = d && releaseManifest(d)?.version;
-  const dual = CHAIN_ID === 11155111 && process.env.NEXT_PUBLIC_PREVIOUS_INDEXER_URL && version && process.env.NEXT_PUBLIC_MARKET_DUAL === "1";
-  const other = d && isV110(d) ? "1.0.0" : "1.1.0";
   const docsOnly = process.env.NEXT_PUBLIC_DOCS_ONLY === "1";
   const [searching, setSearching] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -181,12 +176,6 @@ export function NativeFrame({ children }: { children: ReactNode }) {
           <span>Local Anvil · Test ETH only</span>
         </div>
       )}
-      {dual && version === "1.0.0" && (
-        <div className={s.previous}>
-          <span>Market 1.0.0 · Your orders, receipts and balance stay here.</span>
-          <Link href="/1.1.0">Open 1.1.0 ↗</Link>
-        </div>
-      )}
       <main className="page">{children}</main>
       <footer className={s.bottom}>
         <nav aria-label="More" className={s.footerLinks}>
@@ -197,8 +186,6 @@ export function NativeFrame({ children }: { children: ReactNode }) {
         </nav>
         {!docsOnly && (
           <>
-            {dual && <Link href={"/" + other + (path === "/yours" || path === "/account" ? "/yours" : "")}>Market {other} ↗</Link>}
-            {previousMarket && <a href={previousMarket}>Market 1.1.0 ↗</a>}
             {CHAIN_ID !== 11155111 && <span>{CHAIN_ID === 31337 ? "Local Anvil" : CHAIN_ID === 1 ? (rehearsal ? "Ethereum fork" : "Ethereum") + (version ? " " + version : "") : "Chain " + CHAIN_ID}</span>}
           </>
         )}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import sepolia from "../public/docs/sepolia.json" with { type: "json" };
+import sepolia from "../public/docs/sepolia-1.0.json" with { type: "json" };
 
 test.skip(process.env.SEPOLIA_READ_UI !== "1", "Needs the Sepolia marketplace and a synced index");
 
@@ -27,15 +27,15 @@ test("listings recover from a hung index request and keep the last snapshot on r
 });
 
 test("Sepolia discovery, Action art, and market history", async ({ page }) => {
-  await page.goto("/1.0.0/actions");
+  await page.goto("/1.0/actions");
   if (page.viewportSize()!.width <= 767) await page.getByRole("button", { name: "Search", exact: true }).click();
   const search = page.getByRole("searchbox");
   await expect(search).toHaveCSS("font-size", "15px");
-  await expect(page.locator("header").getByText("Sepolia 1.0.0", { exact: true })).toHaveCSS("position", "absolute");
+  await expect(page.locator("header").getByText("Sepolia 1.0", { exact: true })).toHaveCSS("position", "absolute");
   await expect(page.getByLabel("Include past Actions")).not.toBeChecked();
   await page.getByLabel("Include past Actions").check();
   await expect(page.getByText("Indexed through", { exact: false })).toBeVisible();
-  const total = await page.locator('main a[href^="/1.0.0/action/"]').count();
+  const total = await page.locator('main a[href^="/1.0/action/"]').count();
   expect(total).toBeGreaterThan(0);
   await page.getByLabel("Include past Actions").uncheck();
   await expect(page.locator("main").getByText("Spent", { exact: true })).toHaveCount(0);

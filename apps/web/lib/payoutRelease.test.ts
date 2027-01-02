@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import previous from "../public/docs/sepolia-1.1.0.json";
+import previous from "../public/docs/sepolia-1.0.json";
 
 afterEach(() => {
   vi.unstubAllEnvs();

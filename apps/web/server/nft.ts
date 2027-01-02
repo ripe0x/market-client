@@ -1,8 +1,7 @@
 import { payout } from "@/lib/mainnet";
 // Server-only NFT discovery and metadata. Listing review checks current ownership independently.
-import previous from "@/public/docs/sepolia.json";
-import current from "@/public/docs/sepolia-1.1.0.json";
-const sepolia = payout?.chainId === 11155111 ? payout : process.env.NEXT_PUBLIC_NATIVE_MARKET_ADDRESS?.toLowerCase() === current.contracts.Market.address.toLowerCase() ? current : previous;
+import current from "@/public/docs/sepolia-1.0.json";
+const sepolia = payout?.chainId === 11155111 ? payout : current;
 import { deploymentFor, erc721Abi, MULTICALL3 } from "@market/protocol";
 import { ContractFunctionRevertedError, createPublicClient, getAddress, isAddress, parseAbiItem, type Address } from "viem";
 import { sepoliaRpc } from "../lib/env";

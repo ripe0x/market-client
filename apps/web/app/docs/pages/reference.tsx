@@ -209,7 +209,7 @@ const payments: Doc = {
           <p>Only the credited account can choose the destination and amount. Check <C>creditOf(account)</C> first. A failed transfer restores the credit.</p>
         </Fn>
         <Fn sig="withdrawFor(address account)">
-          <p>In 1.1.0, anyone can send the full credit to the account owed. The caller pays gas. An empty balance does nothing. If the recipient rejects ETH, the credit stays available. The original Sepolia 1.0.0 deployment lacks this function.</p>
+          <p>Anyone can send the full credit to the account owed. The caller pays gas. An empty balance does nothing. If the recipient rejects ETH, the credit stays available.</p>
           <p>This Market’s registered Actions are excluded, even after expiry or exhaustion. Income and voucher holders exercise their units to withdraw. A predicted address has no protection until registration.</p>
           <p>Someone else can trigger payment before your planned withdrawal. Check the Payments contract’s <C>Withdrawn</C> events and current credit before retrying.</p>
         </Fn>

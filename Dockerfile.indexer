@@ -14,7 +14,6 @@ WORKDIR /app/apps/indexer
 ENV NODE_ENV=production
 EXPOSE 42069
 FROM base AS mainnet
-COPY scripts/mainnet.mjs /app/scripts/mainnet.mjs
-COPY apps/web/data/mainnet.json /app/apps/web/data/mainnet.json
-COPY apps/web/public/docs/sepolia-1.1.0.json /app/apps/web/public/docs/sepolia-1.1.0.json
-CMD ["node", "/app/scripts/mainnet.mjs", "./node_modules/.bin/ponder", "--root", "v1", "start", "--hostname", "0.0.0.0", "--port", "42069"]
+COPY scripts/market-1.mjs /app/scripts/market-1.mjs
+COPY apps/web/public/docs/mainnet-1.0.json /app/apps/web/public/docs/mainnet-1.0.json
+CMD ["node", "/app/scripts/market-1.mjs", "mainnet", "./node_modules/.bin/ponder", "--root", "v1", "start", "--hostname", "0.0.0.0", "--port", "42069"]
