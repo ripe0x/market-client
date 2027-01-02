@@ -1,3 +1,13 @@
+# Market 1.0 on Ethereum · January 1, 2027
+
+[market.ripe.wtf](https://market.ripe.wtf) serves Market 1.0 only, from `933ab0d`, Netlify deploy `6b387e3a388b9b5ce12e6ae1`. Market is `0x677B56222b6Ee04A4EA8A1aA10bb6644801Ea03D` from block 26,762,035. The [manifest](apps/web/public/docs/mainnet-1.0.json) came from the owner's seven finalized receipts through `scripts/verify-market-1.py`, and the live copy is byte-identical.
+
+**Index.** `fly deploy -c apps/indexer/fly.mainnet.toml` moved `market-indexer-mainnet` to Market 1.0 in schema `market_1_26762035`. It serves two Actions, Income and Rate, and their four activity rows, with the site's origin allowed. The Market 1.1.0 schema is still in the database, unused.
+
+**Checks.** Type checks, 64 web tests and the Ethereum build passed. Live: no page carries an earlier address or version, the removed paths return 404, activity and the contracts page render on desktop and mobile. No wallet transaction has been made through the Ethereum site.
+
+**Deploying.** Use `netlify deploy --filter @market/web --prod --site <id>` in one step. A separate `netlify build` followed by `netlify deploy --no-build` published pages without static files, and the site was unstyled for about two minutes until the one-step deploy replaced it.
+
 # Market 1.0 only · January 1, 2027
 
 The owner decided that no earlier release is supported anywhere. The app now holds one Market per network. Removed: the Sepolia 1.1.0 and 1.0.0 manifests, the Ethereum 1.1.0 manifest and its JSON route, both older ABI sets, the 1.1.0 build and verify scripts, the 1.1.0 browser spec, the footer link to the 1.1.0 build and the cross-release banner and deposit warning. `scripts/market-1.mjs` no longer compares against an earlier manifest.

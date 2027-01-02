@@ -54,7 +54,7 @@ SEPOLIA_10_UI=1 SEPOLIA_FORK_RPC=http://127.0.0.1:18773 E2E_BASE_URL=http://127.
 
 [Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs)
 
-Use a clean shell without a database URL for local PGlite. Netlify builds the interactive app for site `ripe-market-sepolia`. The production documentation project `ripe-market-v1` stays docs-only. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. Keep all RPC URLs on Tenderly.
+Use a clean shell without a database URL for local PGlite. Netlify builds the interactive app for site `ripe-market-sepolia`. Project `ripe-market-v1` builds the Ethereum app for its production context. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. Keep all RPC URLs on Tenderly.
 
 ### First sale
 
