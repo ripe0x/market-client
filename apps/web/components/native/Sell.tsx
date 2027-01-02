@@ -13,7 +13,7 @@ import { Create } from "./Create";
 import { IndexError } from "./Browse";
 import { ShareListing } from "./ShareListing";
 import marketStyles from "./Market.module.css";
-import { hrefFor, useBook, useCollections, useToken, type Item } from "./data";
+import { actionLabel, hrefFor, useBook, useCollections, useToken, type Item } from "./data";
 import { isRelease } from "@/lib/marketRelease";
 import { rememberIntent } from "./tradeIntent";
 import { holdingCollections } from "@/lib/env";
@@ -535,13 +535,13 @@ function Held({ item, account }: { item: Item; account: Address }) {
       <Link href={href}>
         <span className={form.nftMedia}>
           {item.collection ? <TokenMedia nft={item.collection} tokenId={item.tokenId!} src={token.data?.image ?? null} />
-            : <span className={styles.actionCard}><bdi>{item.name || "Action"}</bdi></span>}
+            : <span className={styles.actionCard}><bdi>{item.name || actionLabel(item.address)}</bdi></span>}
         </span>
       </Link>
       <span className={form.nftMeta}>
         <span>
           {item.collection ? <>{collection?.name || shortAddress(item.collection)}{" "}
-            <span className={form.nftId}>#{item.tokenId}</span></> : <bdi>{item.name || "Action"}</bdi>}
+            <span className={form.nftId}>#{item.tokenId}</span></> : <bdi>{item.name || actionLabel(item.address)}</bdi>}
         </span>
         <Link className={styles.link} href={href + "&intent=" + intent} onClick={() => rememberIntent(item.id, intent)}>
           {listing ? "Edit price" : "List for sale"}
