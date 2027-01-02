@@ -22,7 +22,7 @@ NETWORKS = {
                     forks={12456473: "e99ba52aba6c56aaf2c77ab9e61640646e3d2e617b2ecf4b8da6db873296d0c0"}),
     "mainnet": dict(chain=1, rpc="https://mainnet.gateway.tenderly.co", hardfork="osaka",
                     plan="210574df0f41a16b3f9040100c2247253e2aa55a82129c0dcd83586c57defaa5",
-                    forks={26758600: "b64f628e7665971c0d8a8a7d18fefb84fae217254e0a35488fbd7f697a7dc72d"}),
+                    forks={26761302: "88344db7b8ceb4434e7b49caae9e109828896f9dd2676068f740291e4bf7e98b"}),
 }
 PUBLIC = Path(__file__).resolve().parents[1] / "apps/web/public"
 
