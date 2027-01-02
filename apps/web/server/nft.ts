@@ -7,6 +7,7 @@ import { ContractFunctionRevertedError, createPublicClient, getAddress, isAddres
 import { sepoliaRpc } from "../lib/env";
 import { publicRpc } from "../lib/publicRpc";
 import { safeUrl } from "./media";
+import { ETHERSCAN_ROWS, received, type Row } from "./received";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
 const rpcUrl = chainId === sepolia.chainId
@@ -116,6 +117,27 @@ async function transfers(owner: Address, collections: Address[], before?: bigint
   return { found, next };
 }
 
+// Etherscan's free ERC721 transfer list covers a wallet's whole history, unlike the log scan.
+async function indexedTransfers(owner: Address, collections: Address[], before?: bigint) {
+  const key = process.env.ETHERSCAN_API_KEY;
+  if (!key || !ALCHEMY_NETWORK[chainId] || collections.length > 1) throw new Error("No transfer index for this query");
+  const q = new URLSearchParams({
+    chainid: String(chainId), module: "account", action: "tokennfttx", address: owner,
+    page: "1", offset: String(ETHERSCAN_ROWS), sort: "desc", apikey: key,
+  });
+  if (collections[0]) q.set("contractaddress", collections[0]);
+  if (before !== undefined) q.set("endblock", String(before - 1n));
+  const r = await fetch(`https://api.etherscan.io/v2/api?${q}`, {
+    cache: "no-store", signal: AbortSignal.timeout(6_000), redirect: "error",
+  });
+  if (!r.ok) throw new Error("Transfer index unavailable");
+  const data = (await r.json()) as { status?: unknown; message?: unknown; result?: unknown };
+  if (!Array.isArray(data.result) || (data.status !== "1" && data.message !== "No transactions found")) {
+    throw new Error("Transfer index unavailable");
+  }
+  return received(data.result as Row[], owner, data.result.length >= ETHERSCAN_ROWS);
+}
+
 type Holdings = { items: OwnedToken[]; pageKey?: string; before?: bigint; fromTransfers?: boolean };
 export function validPageKey(key: unknown): key is string {
   return typeof key === "string" && /^[!-~]{1,256}$/.test(key);
@@ -162,7 +184,9 @@ async function indexedHoldings(owner: Address, collections: Address[], pageKey?:
 
 export async function ownedTokens(owner: Address, collections: Address[], before?: bigint, pageKey?: string): Promise<Holdings> {
   if (pageKey) return indexedHoldings(owner, collections, pageKey);
-  const scan = async () => {
+  const scan = async (): Promise<Holdings> => {
+    const index = await indexedTransfers(owner, collections, before).catch(() => null);
+    if (index) return { items: await ownedFromTransfers(owner, index.found), before: index.next };
     const { found, next } = await transfers(owner, collections, before);
     return { items: await ownedFromTransfers(owner, found), before: next, fromTransfers: true };
   };

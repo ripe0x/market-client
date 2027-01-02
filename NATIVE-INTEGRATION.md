@@ -54,7 +54,7 @@ SEPOLIA_10_UI=1 SEPOLIA_FORK_RPC=http://127.0.0.1:18773 E2E_BASE_URL=http://127.
 
 [Interactive application](https://sepolia.market.ripe.wtf) · [Documentation](https://market.ripe.wtf/docs)
 
-Use a clean shell without a database URL for local PGlite. Netlify builds the interactive app for site `ripe-market-sepolia`. Project `ripe-market-v1` builds the Ethereum app for its production context. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. Keep all RPC URLs on Tenderly.
+Use a clean shell without a database URL for local PGlite. Netlify builds the interactive app for site `ripe-market-sepolia`. Project `ripe-market-v1` builds the Ethereum app for its production context. Public configuration changes need a rebuild. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` only for a project that allows this host. Set `ALCHEMY_API_KEY` as a production Functions secret on the Sepolia project only. It is used only for Alchemy’s `getNFTsForOwner`. `ETHERSCAN_API_KEY`, also a Functions secret, is the free fallback on either project: it is used only for Etherscan’s `tokennfttx`. Keep all RPC URLs on Tenderly.
 
 ### First sale
 
@@ -63,7 +63,7 @@ Use a clean shell without a database URL for local PGlite. Netlify builds the in
 3. Use another funded wallet to buy. **Buy NFT** delivers the NFT. **Buy the Action only** lets the buyer relist the Action or take delivery later. To undo an unsold listing, cancel the ask and take delivery.
 4. Check **Yours** for credits, receipts, and withdrawals. Use the collection address and token ID in **Sell** if a print hasn’t appeared yet.
 
-**Sell** uses Alchemy to find wallet NFTs. **Load more NFTs** follows the provider cursor, up to 100 results per page before filtering to ERC721. The first page also includes Tenderly transfer results for fresh mints and launch activity. The wallet deduplicates by contract and token ID. Listing review checks current ownership onchain through Tenderly.
+**Sell** uses Alchemy to find wallet NFTs. **Load more NFTs** follows the provider cursor, up to 100 results per page before filtering to ERC721. The first page also includes Tenderly transfer results for fresh mints and launch activity. The wallet deduplicates by contract and token ID. Without an Alchemy key, or when Alchemy fails, Sell reads the wallet’s ERC721 transfers from Etherscan, newest first, about 48 NFTs per page, and confirms each owner onchain. Without either key it scans the last 1,200 blocks of transfers. Listing review checks current ownership onchain through Tenderly.
 
 If the first indexed lookup fails or no key is configured, Sell checks incoming ERC721 transfers and current ownership through Tenderly. The first scan covers the latest 1,200 blocks and up to 1,200 blocks from Market creation. **Search older transfers** reads another window. Each scan considers up to 48 candidates and may miss others in the same block. A failed later index page can be retried without losing loaded NFTs. Manual entry works independently.
 
